@@ -1,0 +1,384 @@
+.vietcoin-page {
+    display: grid;
+    max-inline-size: 68rem;
+    margin-inline: auto;
+    gap: clamp(1rem, 2.7vw, 1.8rem);
+}
+
+.vietcoin-title-bar,
+.vietcoin-statement-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ui-space-sm);
+}
+
+.vietcoin-title-bar h1 {
+    font-size: clamp(2rem, 4.5vw, 3.35rem);
+    line-height: 1.05;
+    letter-spacing: -0.055em;
+}
+
+.vietcoin-overview {
+    display: grid;
+    grid-template-columns: minmax(0, 1.04fr) minmax(0, 1fr);
+    gap: clamp(0.85rem, 2.3vw, 1.5rem);
+}
+
+.vietcoin-page .vietcoin-bank-card {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    min-block-size: 13rem;
+    aspect-ratio: 1.68;
+    overflow: hidden;
+    padding: clamp(1rem, 3.5vw, 2.2rem);
+    border: 1px solid var(--palette-brand-line);
+    border-radius: clamp(0.85rem, 2.2vw, 1.35rem);
+    background:
+        radial-gradient(
+            ellipse at 106% 0%,
+            var(--palette-wallet-card-glow),
+            transparent 58%
+        ),
+        linear-gradient(
+            140deg,
+            var(--palette-brand-end) 28%,
+            var(--palette-wallet-card-edge)
+        );
+    color: var(--palette-brand-foreground);
+    box-shadow: var(--ui-shadow-panel);
+}
+
+.vietcoin-bank-card::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: repeating-radial-gradient(
+        ellipse at 106% 4%,
+        transparent 0 13px,
+        var(--palette-wallet-card-gold) 13.6px 14px,
+        transparent 14.5px 19px
+    );
+    mask-image: linear-gradient(
+        105deg,
+        transparent 26%,
+        var(--palette-wallet-card-ink) 88%
+    );
+    opacity: 0.19;
+    pointer-events: none;
+    content: '';
+}
+
+.vietcoin-bank-top,
+.vietcoin-bank-number > div {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+}
+
+.vietcoin-bank-top {
+    justify-content: space-between;
+}
+
+.vietcoin-bank-top .game-logo {
+    --game-logo-accent: var(--palette-brand-accent);
+    color: var(--palette-brand-foreground);
+}
+
+.vietcoin-bank-mark {
+    color: var(--palette-wallet-card-gold);
+    font-size: clamp(0.75rem, 1.7vw, 0.9rem);
+    font-weight: 700;
+}
+
+.vietcoin-bank-number {
+    align-self: center;
+    margin-block: clamp(0.82rem, 2vw, 1.2rem);
+}
+
+.vietcoin-bank-number > p,
+.vietcoin-bank-holder > p:first-child {
+    color: var(--palette-brand-muted);
+}
+
+.vietcoin-account-text,
+.vietcoin-reference,
+.vietcoin-wallet-balance {
+    font-variant-numeric: tabular-nums;
+}
+
+.vietcoin-bank-number .vietcoin-account-text {
+    color: var(--palette-brand-foreground);
+    font-family: var(--font-mono);
+    font-size: clamp(1.13rem, 3vw, 1.95rem);
+    font-weight: 650;
+    letter-spacing: 0.025em;
+    user-select: all;
+}
+
+.vietcoin-bank-card .ui-button {
+    border-color: var(--palette-brand-line);
+    background: var(--palette-wallet-card-ink);
+    color: var(--palette-brand-foreground);
+}
+
+.vietcoin-bank-card .ui-button:hover {
+    border-color: var(--palette-wallet-card-gold);
+}
+
+.vietcoin-bank-holder > p + p {
+    margin-block-start: 0.17rem;
+    overflow-wrap: anywhere;
+}
+
+.vietcoin-page .vietcoin-wallet-overview {
+    align-content: center;
+    justify-items: start;
+    gap: clamp(0.85rem, 2.4vw, 1.55rem);
+    padding: clamp(1.1rem, 3vw, 2.15rem);
+    border-radius: clamp(0.85rem, 2.2vw, 1.35rem);
+}
+
+.vietcoin-wallet-balance {
+    font-size: clamp(1.65rem, 4.2vw, 2.95rem);
+    line-height: 1.04;
+    letter-spacing: -0.04em;
+    overflow-wrap: anywhere;
+}
+
+.vietcoin-statement {
+    overflow: hidden;
+}
+
+.vietcoin-statement-head {
+    padding: clamp(0.75rem, 2vw, 1.2rem) clamp(0.75rem, 2.4vw, 1.5rem);
+}
+
+.vietcoin-statement-columns,
+.vietcoin-statement .vietcoin-entry {
+    display: grid;
+    width: 100%;
+    grid-template-columns:
+        minmax(0, 1.18fr) minmax(0, 1.13fr) minmax(0, 0.8fr)
+        minmax(0, 0.84fr) minmax(0, 0.86fr) 1rem;
+    align-items: center;
+    column-gap: clamp(0.45rem, 1.28vw, 0.9rem);
+    padding-inline: clamp(0.75rem, 2.4vw, 1.5rem);
+    text-align: start;
+}
+
+.vietcoin-statement-columns {
+    min-block-size: 2.5rem;
+    border-block: 1px solid var(--palette-line);
+    background: var(--palette-subtle);
+    color: var(--palette-muted);
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+
+.vietcoin-statement-columns span:nth-child(4),
+.vietcoin-statement-columns span:nth-child(5),
+.vietcoin-amount,
+.vietcoin-entry-balance {
+    text-align: end;
+}
+
+.vietcoin-entries {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.vietcoin-entries li + li {
+    border-top: 1px solid var(--palette-line);
+}
+
+.vietcoin-statement .vietcoin-entry {
+    min-block-size: 4.35rem;
+    border: 0;
+    border-radius: 0;
+    padding-block: 0.7rem;
+    background: transparent;
+    font-weight: normal;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.vietcoin-statement .vietcoin-entry:hover {
+    background: var(--palette-subtle);
+}
+
+.vietcoin-statement .vietcoin-entry:focus-visible {
+    outline-offset: -3px;
+}
+
+.vietcoin-entry-name {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(0.4rem, 1.1vw, 0.75rem);
+}
+
+.vietcoin-entry-name > span:last-child,
+.vietcoin-party {
+    display: grid;
+    gap: 0.13rem;
+}
+
+.vietcoin-entry-icon {
+    display: grid;
+    inline-size: 2rem;
+    aspect-ratio: 1;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--palette-subtle);
+    color: var(--palette-foreground);
+}
+
+.vietcoin-entry-icon[data-incoming] {
+    background: color-mix(
+        in srgb,
+        var(--palette-success) 12%,
+        var(--palette-surface)
+    );
+    color: var(--palette-success);
+}
+
+.vietcoin-amount[data-incoming] {
+    color: var(--palette-success);
+}
+
+.vietcoin-entry-balance > span:first-child {
+    display: none;
+}
+
+.vietcoin-entry-chevron {
+    color: var(--palette-muted);
+}
+
+.vietcoin-statement-empty {
+    display: grid;
+    justify-items: center;
+    min-block-size: 8rem;
+    align-content: center;
+    gap: 0.55rem;
+    padding: 1rem;
+    border-top: 1px solid var(--palette-line);
+    color: var(--palette-muted);
+    text-align: center;
+}
+
+.vietcoin-statement-pages {
+    padding: 0.75rem clamp(0.75rem, 2.4vw, 1.5rem);
+    border-top: 1px solid var(--palette-line);
+}
+
+#vietcoin-statement-title {
+    scroll-margin-block-start: 7rem;
+}
+
+.vietcoin-details {
+    display: grid;
+    gap: 0;
+    margin: 0;
+}
+
+.vietcoin-details > div {
+    display: grid;
+    grid-template-columns: minmax(6rem, 0.72fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 0.5rem 1rem;
+    padding-block: 0.6rem;
+    border-bottom: 1px solid var(--palette-line);
+}
+
+.vietcoin-details dt {
+    color: var(--palette-muted);
+    font-size: 0.85rem;
+}
+
+.vietcoin-details dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+    font-size: 0.9rem;
+}
+
+.vietcoin-reference {
+    font-family: var(--font-mono);
+    user-select: all;
+}
+
+.vietcoin-transfer-amount {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    padding: 0.75rem;
+    border-radius: var(--ui-radius-control);
+    background: var(--palette-subtle);
+    overflow-wrap: anywhere;
+}
+
+.vietcoin-transfer-amount > span {
+    display: grid;
+    flex: none;
+    inline-size: 2rem;
+    aspect-ratio: 1;
+    place-items: center;
+}
+
+.vietcoin-transfer-amount[data-success] {
+    color: var(--palette-success);
+}
+
+@media (max-width: 51rem) {
+    .vietcoin-overview {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .vietcoin-page .vietcoin-bank-card {
+        aspect-ratio: auto;
+        min-block-size: clamp(12rem, 42vw, 17.5rem);
+    }
+
+    .vietcoin-statement-columns,
+    .vietcoin-entry-chevron {
+        display: none;
+    }
+
+    .vietcoin-entries {
+        border-top: 1px solid var(--palette-line);
+    }
+
+    .vietcoin-statement .vietcoin-entry {
+        grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+        row-gap: 0.34rem;
+    }
+
+    .vietcoin-entry-name {
+        grid-area: 1 / 1;
+    }
+
+    .vietcoin-entry-party {
+        grid-area: 2 / 1;
+    }
+
+    .vietcoin-entry-date {
+        grid-area: 3 / 1 / auto / -1;
+    }
+
+    .vietcoin-entry .vietcoin-amount {
+        grid-area: 1 / 2;
+    }
+
+    .vietcoin-entry-balance {
+        grid-area: 2 / 2;
+    }
+
+    .vietcoin-entry-balance > span:first-child {
+        display: inline;
+    }
+}

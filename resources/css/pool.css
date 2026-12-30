@@ -1,0 +1,677 @@
+.pool-page {
+    display: grid;
+    max-width: 65rem;
+    margin-inline: auto;
+    padding-block: 0.35rem 2rem;
+}
+
+.arcade-match-tools .pool-orientation-button {
+    display: none;
+}
+
+.pool-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(15rem, 17rem);
+    align-items: start;
+    gap: clamp(0.8rem, 2vw, 1.5rem);
+}
+
+.pool-main,
+.pool-sidebar {
+    display: grid;
+    min-width: 0;
+    gap: 0.9rem;
+}
+
+.pool-score {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+}
+
+.pool-player {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+    padding: 0.65rem;
+    border: 1px solid var(--palette-border);
+    border-radius: 0.75rem;
+    background: var(--palette-surface);
+}
+
+.pool-player[data-active] {
+    border-color: var(--palette-success);
+    box-shadow: inset 0 -2px var(--palette-success);
+}
+
+.pool-player-icon {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.55rem;
+    background: var(--palette-subtle);
+    color: var(--palette-muted);
+}
+
+.pool-player[data-active] .pool-player-icon {
+    color: var(--palette-success);
+}
+
+.pool-player-label {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.pool-score-balls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.21rem;
+}
+
+.pool-status {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.55rem;
+    min-width: 0;
+    padding-inline: 0.2rem;
+}
+
+.pool-status-dot {
+    width: 0.54rem;
+    height: 0.54rem;
+    flex: none;
+    margin-top: 0.48rem;
+    border-radius: 50%;
+    background: var(--palette-muted);
+}
+
+.pool-status-dot[data-playing] {
+    background: var(--palette-success);
+}
+
+.pool-stage {
+    --pool-felt-light: var(--palette-pool-felt-light);
+    --pool-felt-dark: var(--palette-pool-felt-dark);
+    --pool-cushion: var(--palette-pool-cushion);
+    --pool-tilt: 19deg;
+    --pool-surface-filter: none;
+    display: grid;
+    justify-items: center;
+    min-width: 0;
+    padding: clamp(0.2rem, 0.85vw, 0.6rem);
+    border-radius: var(--ui-radius-panel);
+    background:
+        center / cover var(--arcade-scene),
+        var(--palette-chess-studio);
+}
+
+.pool-stage[data-board='marble'] {
+    --pool-felt-light: var(--palette-pool-blue-felt-light);
+    --pool-felt-dark: var(--palette-pool-blue-felt-dark);
+    --pool-cushion: var(--palette-pool-blue-felt-dark);
+}
+
+.pool-stage[data-board='slate'] {
+    --pool-felt-light: var(--palette-pool-wine-felt-light);
+    --pool-felt-dark: var(--palette-pool-wine-felt-dark);
+    --pool-cushion: var(--palette-pool-wine-felt-dark);
+}
+
+.pool-stage[data-pieces='alloy'] {
+    --pool-surface-filter: contrast(1.3) saturate(0.53);
+}
+
+.pool-stage[data-pieces='jade'] {
+    --pool-surface-filter: contrast(0.85) saturate(1.3);
+}
+
+.pool-stage[data-camera='table'] {
+    --pool-tilt: 32deg;
+}
+
+.pool-stage[data-camera='tactical'] {
+    --pool-tilt: 10deg;
+}
+
+.pool-stage[data-view='3d'] .pool-table {
+    transform: rotateX(var(--pool-tilt)) skewX(-7deg) scaleX(0.94);
+    box-shadow:
+        0 0.85rem 0 var(--palette-pool-rail-dark),
+        0 1.4rem 1.5rem var(--palette-pool-shadow);
+}
+
+.pool-stage[data-detail='high'] .pool-felt .pool-ball {
+    filter: drop-shadow(0.07em 0.18em 0.12em var(--palette-pool-shadow));
+}
+
+.pool-stage .pool-ball-surface {
+    filter: var(--pool-surface-filter);
+}
+
+.pool-plane-corner {
+    position: absolute;
+    inset: 0 auto auto 0;
+    inline-size: 0;
+    block-size: 0;
+    pointer-events: none;
+}
+
+.pool-plane-corner:nth-child(2) {
+    inset-inline-start: 100%;
+}
+
+.pool-plane-corner:nth-child(3) {
+    inset-block-start: 100%;
+}
+
+.pool-table {
+    width: 100%;
+    container-type: inline-size;
+    padding: clamp(8px, 2.15%, 22px);
+    border: 1px solid var(--palette-pool-metal);
+    border-radius: clamp(0.55rem, 1.9vw, 1.1rem);
+    background:
+        repeating-linear-gradient(
+            164deg,
+            transparent 0 7px,
+            var(--palette-shadow) 9px 10px,
+            transparent 12px 16px
+        ),
+        linear-gradient(
+            150deg,
+            var(--palette-pool-rail-light),
+            var(--palette-pool-rail-dark) 54%,
+            var(--palette-pool-rail-light)
+        );
+    box-shadow:
+        0 0.45rem 0 var(--palette-pool-rail-dark),
+        0 0.9rem 1.3rem -0.6rem var(--palette-pool-shadow);
+    margin-bottom: 0.52rem;
+    user-select: none;
+}
+
+.pool-felt-frame {
+    position: relative;
+    aspect-ratio: 2 / 1;
+}
+
+.pool-felt {
+    position: absolute;
+    inset: 0;
+    isolation: isolate;
+    container-type: inline-size;
+    border-radius: 0.3rem;
+    background:
+        repeating-linear-gradient(
+            36deg,
+            transparent 0 2px,
+            var(--palette-shadow) 3px 4px
+        ),
+        radial-gradient(
+            ellipse at 48% 35%,
+            var(--pool-felt-light),
+            var(--pool-felt-dark) 88%
+        );
+    outline: clamp(2px, 0.62cqw, 7px) solid
+        var(--pool-cushion, var(--palette-pool-cushion));
+    box-shadow: inset 0 0 1.6rem var(--palette-pool-shadow);
+    overflow: clip;
+    overflow-clip-margin: 1.6cqw;
+    touch-action: pan-y pinch-zoom;
+}
+
+.pool-table[data-aiming] .pool-felt {
+    cursor: crosshair;
+    touch-action: none;
+}
+
+.pool-table[data-placing] .pool-felt {
+    cursor: copy;
+}
+
+.pool-table[data-aiming] .pool-felt[data-pulling] {
+    cursor: grabbing;
+}
+
+.pool-pull-meter {
+    position: absolute;
+    z-index: 1;
+    inset-block-start: clamp(0.35rem, 1.2cqw, 0.75rem);
+    inset-inline-start: clamp(0.75rem, 3.3cqw, 1.85rem);
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.25rem 0.48rem;
+    border: 1px solid var(--palette-pool-guide);
+    border-radius: 0.35rem;
+    background: var(--palette-pool-hole);
+    color: var(--palette-pool-ivory);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    pointer-events: none;
+}
+
+.pool-pull-meter span {
+    min-inline-size: 2.2rem;
+    text-align: end;
+}
+
+.pool-pull-track {
+    inline-size: clamp(2.5rem, 9cqw, 4.75rem);
+    block-size: 0.32rem;
+    overflow: hidden;
+    border-radius: 1rem;
+    background: var(--pool-cushion, var(--palette-pool-cushion));
+}
+
+.pool-pull-fill {
+    block-size: 100%;
+    border-radius: inherit;
+    background: linear-gradient(
+        90deg,
+        var(--palette-pool-green),
+        var(--palette-pool-yellow),
+        var(--palette-pool-orange)
+    );
+}
+
+.pool-head-line {
+    position: absolute;
+    inset: 0 auto 0 25%;
+    border-left: 1px dashed var(--palette-pool-guide);
+    opacity: 0.24;
+}
+
+.pool-spot,
+.pool-pocket {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    pointer-events: none;
+}
+
+.pool-spot {
+    width: 0.55%;
+    aspect-ratio: 1;
+    background: var(--palette-pool-guide);
+    opacity: 0.5;
+}
+
+.pool-pocket {
+    width: 5.1%;
+    aspect-ratio: 1;
+    border: 1px solid var(--pool-cushion, var(--palette-pool-cushion));
+    background: radial-gradient(
+        circle at 48% 74%,
+        var(--palette-pool-shadow),
+        var(--palette-pool-hole) 70%
+    );
+    box-shadow:
+        inset 0 0 0.4rem var(--palette-pool-hole),
+        0 0 0 1px var(--palette-pool-shadow);
+}
+
+.pool-ball {
+    --pool-ball-color: var(--palette-pool-ivory);
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 1.09rem;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background:
+        radial-gradient(
+            circle at 30% 23%,
+            var(--palette-pool-gloss),
+            transparent 24%
+        ),
+        radial-gradient(
+            circle at 32% 26%,
+            transparent 42%,
+            var(--palette-pool-shadow) 112%
+        ),
+        var(--pool-ball-color);
+    box-shadow: 0 1px 3px var(--palette-pool-shadow);
+}
+
+.pool-ball[data-ball='1'],
+.pool-ball[data-ball='9'] {
+    --pool-ball-color: var(--palette-pool-yellow);
+}
+.pool-ball[data-ball='2'],
+.pool-ball[data-ball='10'] {
+    --pool-ball-color: var(--palette-pool-blue);
+}
+.pool-ball[data-ball='3'],
+.pool-ball[data-ball='11'] {
+    --pool-ball-color: var(--palette-pool-red);
+}
+.pool-ball[data-ball='4'],
+.pool-ball[data-ball='12'] {
+    --pool-ball-color: var(--palette-pool-berry);
+}
+.pool-ball[data-ball='5'],
+.pool-ball[data-ball='13'] {
+    --pool-ball-color: var(--palette-pool-orange);
+}
+.pool-ball[data-ball='6'],
+.pool-ball[data-ball='14'] {
+    --pool-ball-color: var(--palette-pool-green);
+}
+.pool-ball[data-ball='7'],
+.pool-ball[data-ball='15'] {
+    --pool-ball-color: var(--palette-pool-brown);
+}
+.pool-ball[data-ball='8'] {
+    --pool-ball-color: var(--palette-pool-hole);
+}
+
+.pool-ball[data-stripe] {
+    background:
+        radial-gradient(
+            circle at 30% 23%,
+            var(--palette-pool-gloss),
+            transparent 25%
+        ),
+        radial-gradient(
+            circle at 26% 25%,
+            transparent 42%,
+            var(--palette-pool-shadow) 112%
+        ),
+        linear-gradient(
+            151deg,
+            var(--palette-pool-ivory) 23%,
+            var(--pool-ball-color) 25% 74%,
+            var(--palette-pool-ivory) 76%
+        );
+}
+
+.pool-ball[data-ghost] {
+    opacity: 0.66;
+    outline: 1px dashed var(--palette-pool-guide);
+    outline-offset: 2px;
+}
+
+.pool-ball-number {
+    display: grid;
+    place-items: center;
+    width: 54%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--palette-pool-ivory);
+    color: var(--palette-pool-ink);
+    font-size: 0.51rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.pool-felt .pool-ball {
+    position: absolute;
+    width: 2.2%;
+    transform: translate(-50%, -50%) scale(var(--pool-ball-scale, 1));
+    pointer-events: none;
+}
+
+.pool-ball-surface {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+}
+
+.pool-ball:has(.pool-ball-surface[data-painted]) {
+    background: transparent;
+}
+
+.pool-ball:has(.pool-ball-surface[data-painted]) .pool-ball-number {
+    visibility: hidden;
+}
+
+.pool-felt .pool-ball-number {
+    font-size: 0.82cqw;
+}
+
+.pool-aim {
+    position: absolute;
+    width: 0;
+    height: 0;
+    transform: rotate(var(--pool-angle));
+    pointer-events: none;
+}
+
+.pool-guide {
+    position: absolute;
+    left: 1.15cqw;
+    top: -0.5px;
+    width: var(--pool-guide-length);
+    border-top: 1px dashed var(--palette-pool-guide);
+    mask-image: linear-gradient(
+        to right,
+        var(--palette-pool-hole),
+        transparent
+    );
+}
+
+.pool-cue {
+    position: absolute;
+    right: var(--pool-draw);
+    top: -0.3cqw;
+    width: 28cqw;
+    height: 0.6cqw;
+    border-radius: 0.2rem;
+    background: linear-gradient(
+        90deg,
+        var(--palette-pool-rail-dark) 24%,
+        var(--palette-pool-metal) 25% 95%,
+        var(--palette-pool-blue) 96%
+    );
+    box-shadow: 0 1px 2px var(--palette-pool-shadow);
+}
+
+.pool-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+    align-items: center;
+    gap: 0.85rem;
+}
+
+.pool-control-hint {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 0.7rem;
+    margin-top: 0.6rem;
+}
+
+.pool-rules {
+    display: grid;
+    gap: 0.65rem;
+    padding-inline-start: 1.25rem;
+    list-style: decimal;
+}
+
+@media (max-width: 820px) {
+    .pool-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pool-sidebar {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+        align-items: start;
+    }
+}
+
+@media (max-width: 520px) {
+    .pool-player {
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .pool-score-balls {
+        grid-column: 1 / -1;
+    }
+
+    .pool-felt .pool-ball-number {
+        font-size: max(0.82cqw, 2.55px);
+    }
+
+    .pool-controls {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .pool-controls > button {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 48rem), (max-width: 68rem) and (max-height: 33rem) {
+    .pool-main {
+        gap: 0.55rem;
+    }
+
+    .pool-page {
+        padding-block: 0;
+    }
+
+    .pool-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pool-layout[data-waiting] .pool-sidebar {
+        order: -1;
+    }
+
+    .pool-score {
+        gap: 0.38rem;
+    }
+
+    .pool-player {
+        gap: 0.15rem 0.35rem;
+        padding: 0.32rem 0.42rem;
+        border-radius: 0.55rem;
+    }
+
+    .pool-player-icon {
+        width: 1.6rem;
+        height: 1.6rem;
+    }
+
+    .pool-player-icon svg {
+        width: 0.9rem;
+    }
+
+    .pool-player-label p {
+        font-size: 0.82rem;
+        line-height: 1.25;
+    }
+
+    .pool-player-label p + p {
+        font-size: 0.74rem;
+    }
+
+    .pool-score-balls {
+        grid-column: 1 / -1;
+    }
+
+    .pool-status {
+        gap: 0.4rem;
+    }
+
+    .pool-break-hint {
+        display: none;
+    }
+
+    .pool-table {
+        width: min(100%, 48rem);
+        padding: clamp(0.34rem, 1.4%, 0.62rem);
+        margin-block-end: 0.35rem;
+    }
+
+    .pool-controls .ui-slider {
+        min-block-size: 2.75rem;
+        --ui-slider-thumb: 1.25rem;
+    }
+
+    .pool-controls > button,
+    .pool-sidebar .ui-button {
+        min-block-size: 2.75rem;
+    }
+}
+
+@media (orientation: portrait) and (max-width: 40rem) {
+    .arcade-match-tools .pool-orientation-button {
+        display: inline-flex;
+    }
+
+    .pool-table:not([data-horizontal]) {
+        width: min(100%, max(12.5rem, calc((100svh - 13.25rem) / 2 + 0.5rem)));
+    }
+
+    .pool-table:not([data-horizontal]) .pool-felt-frame {
+        aspect-ratio: 1 / 2;
+    }
+
+    .pool-table:not([data-horizontal]) .pool-felt {
+        inset: 50% auto auto 50%;
+        width: 200%;
+        height: 50%;
+        transform: translate(-50%, -50%) rotate(90deg);
+    }
+}
+
+@media (orientation: landscape) and (min-width: 34rem) and (max-height: 33rem) and (max-width: 68rem) {
+    .pool-page:has(.pool-layout:not([data-waiting])) {
+        grid-template-columns: minmax(
+                0,
+                min(70%, calc((100svh - 4rem) * 2))
+            ) minmax(0, 1fr);
+        align-items: start;
+        gap: 0.4rem 0.75rem;
+    }
+
+    .pool-layout:not([data-waiting]),
+    .pool-layout:not([data-waiting]) .pool-main {
+        display: contents;
+    }
+
+    .pool-page:has(.pool-layout:not([data-waiting])) .arcade-match-header {
+        grid-area: 1 / 2;
+        margin: 0;
+        min-width: 0;
+    }
+
+    .pool-layout:not([data-waiting]) .pool-stage {
+        grid-area: 1 / 1 / span 4 / 2;
+        width: 100%;
+    }
+
+    .pool-layout:not([data-waiting]) .pool-score {
+        grid-area: 2 / 2;
+    }
+
+    .pool-layout:not([data-waiting]) .pool-status {
+        grid-area: 3 / 2;
+    }
+
+    .pool-layout:not([data-waiting])
+        .pool-main
+        > :is(.ui-card, .ui-stack, .ui-error, .vietcoin-notice),
+    .pool-layout:not([data-waiting]) .pool-sidebar {
+        grid-column: 2;
+    }
+
+    .pool-layout:not([data-waiting]) .pool-controls {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .pool-layout:not([data-waiting]) .pool-controls > button {
+        grid-column: 1 / -1;
+    }
+}

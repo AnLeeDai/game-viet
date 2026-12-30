@@ -1,0 +1,605 @@
+import {
+    Bot,
+    CircleHelp,
+    Crosshair,
+    ScanLine,
+    Smartphone,
+    UsersRound,
+    Volume2,
+    VolumeX,
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Button, Card, Modal, Slider, Stack, Text } from '@/components';
+import {
+    MatchHeader,
+    MatchSetup,
+    SoloControls,
+} from '@/components/arcade/match-setup';
+import { ArcadeLayout } from '@/components/arcade-layout';
+import { ResignButton, RoomControls } from '@/components/chess/controls';
+import { GraphicsControls } from '@/components/chess/graphics-controls';
+import { useGameGraphics } from '@/components/chess/graphics-preferences';
+import type { GraphicsPreferences } from '@/components/chess/graphics-preferences';
+import type { Color } from '@/components/chess/types';
+import { FormError } from '@/components/form-error';
+import { GameResultDialog } from '@/components/game-result-dialog';
+import type { GameResult } from '@/components/game-result-dialog';
+import { AnimatedPoolTable } from '@/components/pool/animated-table';
+import {
+    playPoolResult,
+    preloadPoolAudio,
+    unlockPoolAudio,
+} from '@/components/pool/audio';
+import { PoolBall } from '@/components/pool/table';
+import type {
+    Group,
+    Motion,
+    Point,
+    PoolGame,
+    ShotAim,
+} from '@/components/pool/types';
+import { foulNames } from '@/components/pool/types';
+import type { PoolProps } from '@/components/pool/use-match';
+import { usePoolMatch } from '@/components/pool/use-match';
+import { VietcoinMatchNotice } from '@/components/vietcoin';
+import { index as gamesIndex } from '@/routes/games';
+import { index as roomsIndex } from '@/routes/games/pool/rooms';
+
+const groupNames: Record<Group, string> = {
+    solid: 'Bi trơn',
+    stripe: 'Bi sọc',
+};
+const groupBalls = {
+    solid: [1, 2, 3, 4, 5, 6, 7],
+    stripe: [9, 10, 11, 12, 13, 14, 15],
+};
+
+const poolOutcomeReasons = {
+    resigned: 'Ván kết thúc do đầu hàng.',
+    eight: 'Bi số 8 vào lỗ hợp lệ.',
+    earlyEight: 'Bi số 8 vào lỗ trong cú đánh không hợp lệ.',
+} as const;
+
+function playerName(game: PoolGame, seat: Color) {
+    if (game.mode === 'local')
+        return seat === 'w' ? 'Người chơi 1' : 'Người chơi 2';
+    if (game.playerColor === seat) return 'Bạn';
+    return game.mode === 'computer' ? 'Máy' : 'Đối thủ';
+}
+
+function Scoreboard({ game, playing }: { game: PoolGame; playing: boolean }) {
+    return (
+        <div className="pool-score">
+            {(['w', 'b'] as const).map((seat) => {
+                const group = game.groups[seat];
+                const remaining = group
+                    ? groupBalls[group].filter((number) =>
+                          game.balls.some((ball) => ball[0] === number),
+                      )
+                    : [];
+                const active = game.turn === seat && playing && !game.winner;
+                const Icon =
+                    game.mode === 'computer' && game.playerColor !== seat
+                        ? Bot
+                        : UsersRound;
+                return (
+                    <div
+                        className="pool-player"
+                        key={seat}
+                        data-active={active || undefined}
+                    >
+                        <span className="pool-player-icon">
+                            <Icon size={18} aria-hidden="true" />
+                        </span>
+                        <div className="pool-player-label">
+                            <Text weight="bold">{playerName(game, seat)}</Text>
+                            <Text size="sm" tone="muted">
+                                {group ? groupNames[group] : 'Chưa chia nhóm'}
+                            </Text>
+                        </div>
+                        {group && (
+                            <div
+                                className="pool-score-balls"
+                                aria-label={`Còn ${remaining.length} bi nhóm`}
+                            >
+                                {(remaining.length ? remaining : [8]).map(
+                                    (number) => (
+                                        <PoolBall
+                                            key={number}
+                                            number={number}
+                                        />
+                                    ),
+                                )}
+                            </div>
+                        )}
+                    </div>
+                );
+            })}
+        </div>
+    );
+}
+
+function Station({
+    game,
+    motion,
+    disabled,
+    sound,
+    horizontal,
+    graphics,
+    onFinish,
+    onShot,
+}: {
+    game: PoolGame;
+    motion: Motion | null;
+    disabled: boolean;
+    sound: boolean;
+    horizontal: boolean;
+    graphics: GraphicsPreferences;
+    onFinish: () => void;
+    onShot: (shot: ShotAim & { x?: number; y?: number }) => void;
+}) {
+    const [angle, setAngle] = useState(0);
+    const [power, setPower] = useState(game.breaking ? 100 : 58);
+    const [position, setPosition] = useState(game.placement);
+    const [placed, setPlaced] = useState(false);
+    const [version, setVersion] = useState(game.version);
+    if (version !== game.version) {
+        setVersion(game.version);
+        setAngle(0);
+        setPower(game.breaking ? 100 : 58);
+        setPosition(game.placement);
+        setPlaced(false);
+    }
+    const playable = game.canShoot && !disabled && !motion;
+    const placing = playable && Boolean(position && !placed);
+
+    function aim([x, y]: Point) {
+        const cue =
+            position ?? game.balls.find((ball) => ball[0] === 0)?.slice(1);
+        if (!cue || Math.hypot(x - cue[0], y - cue[1]) < 2) return;
+        const degrees = (Math.atan2(y - cue[1], x - cue[0]) * 180) / Math.PI;
+        setAngle(Math.round(degrees * 10) / 10);
+    }
+
+    function shoot(shot: ShotAim) {
+        if (!playable || placing) return;
+        onShot({ ...shot, x: position?.[0], y: position?.[1] });
+    }
+
+    return (
+        <>
+            <AnimatedPoolTable
+                balls={game.balls}
+                angle={angle}
+                power={power}
+                aiming={playable}
+                placement={playable ? position : null}
+                placing={placing}
+                motion={motion}
+                sound={sound}
+                horizontal={horizontal}
+                graphics={graphics}
+                onFinish={onFinish}
+                onAim={aim}
+                onPullShot={shoot}
+                onPlace={(point) => {
+                    setPosition(point);
+                    setPlaced(true);
+                }}
+            />
+            {game.canShoot && (
+                <Card padding="md">
+                    <div className="pool-controls">
+                        {placing && position ? (
+                            <>
+                                <Slider
+                                    label="Vị trí ngang"
+                                    min={11}
+                                    max={989}
+                                    value={position[0]}
+                                    onChange={(event) =>
+                                        setPosition([
+                                            event.currentTarget.valueAsNumber,
+                                            position[1],
+                                        ])
+                                    }
+                                />
+                                <Slider
+                                    label="Vị trí dọc"
+                                    min={11}
+                                    max={489}
+                                    value={position[1]}
+                                    onChange={(event) =>
+                                        setPosition([
+                                            position[0],
+                                            event.currentTarget.valueAsNumber,
+                                        ])
+                                    }
+                                />
+                                <Button
+                                    icon={ScanLine}
+                                    onClick={() => setPlaced(true)}
+                                >
+                                    Đặt bi cái
+                                </Button>
+                            </>
+                        ) : (
+                            <>
+                                <Slider
+                                    label="Góc ngắm"
+                                    min={-180}
+                                    max={180}
+                                    step={0.1}
+                                    value={angle}
+                                    disabled={!playable}
+                                    formatValue={(value) => `${value}°`}
+                                    onChange={(event) =>
+                                        setAngle(
+                                            event.currentTarget.valueAsNumber,
+                                        )
+                                    }
+                                />
+                                <Slider
+                                    label="Lực đánh"
+                                    min={1}
+                                    max={100}
+                                    value={power}
+                                    disabled={!playable}
+                                    formatValue={(value) => `${value}%`}
+                                    onChange={(event) =>
+                                        setPower(
+                                            event.currentTarget.valueAsNumber,
+                                        )
+                                    }
+                                />
+                                <Button
+                                    icon={Crosshair}
+                                    disabled={!playable}
+                                    onClick={() => shoot({ angle, power })}
+                                >
+                                    {game.breaking ? 'Phá bi' : 'Đánh bi'}
+                                </Button>
+                            </>
+                        )}
+                    </div>
+                    {playable && (
+                        <div className="pool-control-hint">
+                            <Text size="sm" tone="muted">
+                                {placing
+                                    ? 'Chạm hoặc kéo bi cái tới vị trí muốn đặt.'
+                                    : 'Giữ trên bàn, kéo ngược hướng muốn đánh rồi thả. Chạm nhẹ để ngắm.'}
+                            </Text>
+                            {position && placed && (
+                                <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    icon={ScanLine}
+                                    onClick={() => setPlaced(false)}
+                                >
+                                    Đổi vị trí bi cái
+                                </Button>
+                            )}
+                        </div>
+                    )}
+                </Card>
+            )}
+        </>
+    );
+}
+
+function Rules() {
+    return (
+        <Modal
+            title="Luật bi-a 8 bóng"
+            trigger={
+                <Button
+                    variant="outline"
+                    size="sm"
+                    icon={CircleHelp}
+                    aria-label="Luật chơi"
+                    title="Luật chơi"
+                    iconOnly
+                />
+            }
+        >
+            <ol className="pool-rules">
+                <li>
+                    Phá rack bằng cú đưa ít nhất bốn bi mục tiêu chạm băng hoặc
+                    một bi vào lỗ. Bi số 8 vào ở lượt phá được đặt lại trên bàn.
+                </li>
+                <li>
+                    Cú vào bi hợp lệ đầu tiên sau lượt phá xác định nhóm của
+                    bạn. Đánh trúng nhóm mình trước và vào bi nhóm mình để giữ
+                    lượt.
+                </li>
+                <li>
+                    Sau khi chạm bi, cần có bi vào lỗ hoặc chạm băng. Khi phạm
+                    lỗi, đối thủ được chọn vị trí đặt bi cái.
+                </li>
+                <li>
+                    Dọn hết nhóm của bạn rồi đưa bi số 8 vào lỗ bất kỳ để thắng.
+                    Bạn thua nếu đưa bi số 8 vào quá sớm hoặc phạm lỗi trong cú
+                    vào bi số 8.
+                </li>
+            </ol>
+        </Modal>
+    );
+}
+
+export default function Pool(props: PoolProps) {
+    const [sound, setSound] = useState(true);
+    const [horizontal, setHorizontal] = useState(false);
+    const [dismissed, setDismissed] = useState(false);
+    const match = usePoolMatch(props, sound);
+    const { game, room, motion, pending, unavailable, message, vietcoin } =
+        match;
+    const graphics = useGameGraphics('pool');
+    const [setupOpen, setSetupOpen] = useState(vietcoin.awaitingStart);
+    const activeStake =
+        vietcoin.wager?.status === 'held' ? vietcoin.wager.stake : 0;
+    const replacing = (game.version > 0 || activeStake > 0) && !game.winner;
+    const disabled = Boolean(pending || motion || unavailable);
+    const playing = room
+        ? room.status === 'playing'
+        : !vietcoin.awaitingStart && game.status === 'playing';
+
+    useEffect(() => {
+        if (!sound) return;
+        preloadPoolAudio();
+        document.addEventListener('pointerdown', unlockPoolAudio, {
+            once: true,
+        });
+        document.addEventListener('keydown', unlockPoolAudio, { once: true });
+        return () => {
+            document.removeEventListener('pointerdown', unlockPoolAudio);
+            document.removeEventListener('keydown', unlockPoolAudio);
+        };
+    }, [sound]);
+
+    let status =
+        game.mode !== 'local' && game.turn === game.playerColor
+            ? 'Đến lượt bạn'
+            : `Đến lượt ${playerName(game, game.turn)}`;
+    if (vietcoin.awaitingStart) status = 'Chưa bắt đầu';
+    if (room?.status === 'waiting') status = 'Đang chờ đối thủ';
+    if (room?.status === 'ready') status = 'Cả hai hãy xác nhận sẵn sàng';
+    if (room?.status === 'closed') status = 'Phòng đã đóng';
+    if (game.winner && room?.status !== 'closed')
+        status = `${playerName(game, game.winner)} thắng`;
+    if (pending === 'shot' || motion) status = 'Cú đánh đang diễn ra';
+    if (pending === 'computer') status = 'Máy đang chọn cú đánh';
+
+    const result: GameResult | null =
+        !motion &&
+        !pending &&
+        game.winner &&
+        game.reason &&
+        (!room || room.status === 'finished')
+            ? {
+                  id: game.id,
+                  outcome:
+                      game.mode === 'local' || game.winner === game.playerColor
+                          ? 'win'
+                          : 'loss',
+                  reason: poolOutcomeReasons[game.reason],
+                  winnerName:
+                      game.mode === 'local'
+                          ? playerName(game, game.winner)
+                          : undefined,
+              }
+            : null;
+
+    const resign = () => void match.request('resign');
+
+    return (
+        <ArcadeLayout
+            title={room ? `${room.name} · Bi-a 8 bóng` : 'Bi-a 8 bóng'}
+            activePage="games"
+            boardPage
+        >
+            <section className="pool-page" aria-labelledby="arcade-match-title">
+                <MatchHeader
+                    name="Bi-a 8 bóng"
+                    backHref={room ? roomsIndex.url() : gamesIndex.url()}
+                    backLabel={room ? 'Về sảnh' : 'Game Online'}
+                    roomsHref={roomsIndex.url()}
+                    online={Boolean(room)}
+                >
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        iconOnly
+                        icon={Smartphone}
+                        className="pool-orientation-button"
+                        aria-label={
+                            horizontal ? 'Xoay bàn dọc' : 'Xoay bàn ngang'
+                        }
+                        title={horizontal ? 'Xoay bàn dọc' : 'Xoay bàn ngang'}
+                        onClick={() => setHorizontal(!horizontal)}
+                    />
+                    <Rules />
+                    <GraphicsControls game="pool" graphics={graphics} />
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        iconOnly
+                        icon={sound ? Volume2 : VolumeX}
+                        aria-label={sound ? 'Tắt âm thanh' : 'Bật âm thanh'}
+                        aria-pressed={sound}
+                        onClick={() => {
+                            if (!sound) unlockPoolAudio();
+                            setSound(!sound);
+                        }}
+                    />
+                </MatchHeader>
+                <div
+                    className="pool-layout"
+                    data-waiting={
+                        room?.status === 'waiting' ||
+                        room?.status === 'ready' ||
+                        undefined
+                    }
+                >
+                    <div className="pool-main">
+                        <Scoreboard game={game} playing={playing && !motion} />
+                        <div className="pool-status" role="status">
+                            <span
+                                className="pool-status-dot"
+                                data-playing={playing || undefined}
+                            />
+                            <div>
+                                <Text weight="bold">{status}</Text>
+                                {!motion && game.winner && game.reason && (
+                                    <Text size="sm" tone="muted">
+                                        {poolOutcomeReasons[game.reason]}
+                                    </Text>
+                                )}
+                                {!motion &&
+                                    !game.winner &&
+                                    playing &&
+                                    game.last?.foul && (
+                                        <Text size="sm" tone="muted">
+                                            {foulNames[game.last.foul]} Đối thủ
+                                            được đặt lại bi cái.
+                                        </Text>
+                                    )}
+                                {!motion && playing && !game.last && (
+                                    <Text
+                                        size="sm"
+                                        tone="muted"
+                                        className="pool-break-hint"
+                                    >
+                                        Phá bi để bắt đầu ván.
+                                    </Text>
+                                )}
+                            </div>
+                        </div>
+                        <VietcoinMatchNotice
+                            wager={vietcoin.wager}
+                            guestReward={motion ? null : vietcoin.guestReward}
+                        />
+                        {unavailable && <FormError message={unavailable} />}
+                        {match.connectionLost && !unavailable && (
+                            <FormError message="Mất kết nối với phòng. Đang tự kết nối lại." />
+                        )}
+                        {message && (
+                            <Stack gap="xs">
+                                <FormError message={message} />
+                                {game.computerTurn && (
+                                    <Button
+                                        variant="outline"
+                                        onClick={() =>
+                                            void match.request('computer')
+                                        }
+                                    >
+                                        Thử lại lượt máy
+                                    </Button>
+                                )}
+                            </Stack>
+                        )}
+                        <Station
+                            key={game.id}
+                            game={game}
+                            motion={motion}
+                            sound={sound}
+                            horizontal={horizontal}
+                            graphics={graphics}
+                            disabled={disabled || vietcoin.awaitingStart}
+                            onFinish={match.finishMotion}
+                            onShot={(shot) => void match.request('shot', shot)}
+                        />
+                    </div>
+                    <aside className="pool-sidebar">
+                        {room ? (
+                            <RoomControls
+                                room={room}
+                                color={game.playerColor}
+                                disabled={disabled}
+                                onResign={resign}
+                                onClose={() => void match.request('close')}
+                                onRematch={(action, stake) =>
+                                    void match.request('rematch', {
+                                        action,
+                                        offer: room.rematch?.id,
+                                        stake,
+                                    })
+                                }
+                                onReady={(ready) =>
+                                    void match.request('ready', { ready })
+                                }
+                                onLeave={() => void match.leave()}
+                            />
+                        ) : (
+                            <SoloControls
+                                disabled={disabled}
+                                awaitingStart={vietcoin.awaitingStart}
+                                onSetup={() => {
+                                    match.clearMessage();
+                                    setSetupOpen(true);
+                                }}
+                            >
+                                <ResignButton
+                                    disabled={
+                                        disabled ||
+                                        vietcoin.awaitingStart ||
+                                        Boolean(game.winner)
+                                    }
+                                    onResign={resign}
+                                />
+                            </SoloControls>
+                        )}
+                    </aside>
+                </div>
+            </section>
+            <GameResultDialog
+                result={result}
+                wager={vietcoin.wager}
+                guestReward={vietcoin.guestReward}
+                onSound={(outcome) => {
+                    if (sound) playPoolResult(outcome);
+                }}
+            />
+            {!room && setupOpen && (
+                <MatchSetup
+                    name="Bi-a 8 bóng"
+                    open={setupOpen}
+                    busy={pending === 'start'}
+                    error={message}
+                    initialMode={game.mode === 'local' ? 'local' : 'computer'}
+                    initialColor={game.playerColor}
+                    seat={{
+                        label: 'Quyền phá bi',
+                        red: 'Bạn phá bi',
+                        black: 'Máy phá bi',
+                    }}
+                    roomsHref={roomsIndex.url()}
+                    replacing={replacing}
+                    activeStake={activeStake}
+                    onClose={() => setSetupOpen(false)}
+                    onStart={(settings) =>
+                        void match.request('start', settings).then((ok) => {
+                            if (ok) setSetupOpen(false);
+                        })
+                    }
+                />
+            )}
+            <Modal
+                title="Đã hết 30 phút chờ"
+                description="Bạn có thể về sảnh để tạo hoặc chọn phòng khác."
+                size="sm"
+                open={Boolean(room?.timedOut && !dismissed)}
+                onOpenChange={(open) => {
+                    if (!open) setDismissed(true);
+                }}
+                footer={
+                    <Button
+                        icon={UsersRound}
+                        onClick={() => void match.leave()}
+                    >
+                        Về sảnh
+                    </Button>
+                }
+            />
+        </ArcadeLayout>
+    );
+}

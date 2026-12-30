@@ -1,0 +1,24 @@
+import type { Auth } from '@/types/auth';
+import type { Team } from '@/types/teams';
+
+declare module 'react' {
+    interface InputHTMLAttributes<T> {
+        passwordrules?: string;
+    }
+}
+
+declare module '@inertiajs/core' {
+    export interface InertiaConfig {
+        sharedPageProps: {
+            vietcoinBalance: number | null;
+            vietcoinMaxStake: number;
+            name: string;
+            auth: Auth;
+            canRegister: boolean;
+            sidebarOpen: boolean;
+            currentTeam: Team | null;
+            teams: Team[];
+            [key: string]: unknown;
+        };
+    }
+}

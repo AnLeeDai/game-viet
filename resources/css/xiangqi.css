@@ -1,0 +1,331 @@
+.chess-stage.xiangqi-stage {
+    display: block;
+    container-type: inline-size;
+    aspect-ratio: 9 / 10;
+    padding: 0;
+    --xiangqi-surface-light: var(--palette-xiangqi-maple);
+    --xiangqi-surface-dark: var(--palette-xiangqi-edge);
+    --xiangqi-ink: var(--palette-xiangqi-line);
+    --xiangqi-rim: var(--palette-chess-rim);
+    --xiangqi-tilt: 21deg;
+    border: 0;
+    background:
+        center / cover var(--arcade-scene),
+        var(--palette-chess-studio);
+}
+
+.xiangqi-surface {
+    position: absolute;
+    inset: 0;
+    border: clamp(3px, 0.75vw, 7px) solid var(--xiangqi-rim);
+    border-radius: inherit;
+    background:
+        repeating-linear-gradient(
+            7deg,
+            transparent 0 8px,
+            color-mix(in srgb, var(--palette-chess-dark) 10%, transparent) 9px,
+            transparent 11px 16px
+        ),
+        radial-gradient(
+            ellipse at 46% 30%,
+            var(--xiangqi-surface-light),
+            var(--xiangqi-surface-dark)
+        );
+}
+
+.xiangqi-lattice {
+    position: absolute;
+    inset: 5% 5.5556%;
+    display: grid;
+    grid-template-rows: 4fr 1fr 4fr;
+    border-inline: 1px solid var(--xiangqi-ink);
+    pointer-events: none;
+}
+
+.xiangqi-half {
+    border-block: 1px solid var(--xiangqi-ink);
+    background-image:
+        linear-gradient(to right, var(--xiangqi-ink) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--xiangqi-ink) 1px, transparent 1px);
+    background-size: 12.5% 25%;
+    background-position: -1px -1px;
+}
+
+.xiangqi-river {
+    display: flex;
+    align-items: center;
+    justify-content: space-evenly;
+    background: color-mix(in srgb, var(--palette-chess-dark) 18%, transparent);
+    color: var(--xiangqi-ink);
+    font:
+        700 clamp(0.8rem, 4.2cqw, 1.65rem) / 1.1 'Songti TC',
+        'Noto Serif CJK TC',
+        'Microsoft JhengHei',
+        serif;
+    letter-spacing: 0.55em;
+}
+
+.xiangqi-palace {
+    position: absolute;
+    inset-inline-start: 37.5%;
+    inset-block-start: 0;
+    inline-size: 25%;
+    block-size: 22.2222%;
+    background:
+        linear-gradient(
+            45deg,
+            transparent calc(50% - 0.5px),
+            var(--xiangqi-ink) 50%,
+            transparent calc(50% + 0.5px)
+        ),
+        linear-gradient(
+            -45deg,
+            transparent calc(50% - 0.5px),
+            var(--xiangqi-ink) 50%,
+            transparent calc(50% + 0.5px)
+        );
+}
+
+.xiangqi-palace:last-child {
+    inset-block: auto 0;
+}
+
+.xiangqi-points {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template: repeat(10, minmax(0, 1fr)) / repeat(9, minmax(0, 1fr));
+}
+
+.xiangqi-point {
+    position: relative;
+    display: grid;
+    min-inline-size: 0;
+    min-block-size: 0;
+    place-items: center;
+    appearance: none;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    user-select: none;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.xiangqi-point:focus-visible {
+    z-index: 2;
+    outline: 2px solid var(--palette-chess-point);
+    outline-offset: -1px;
+}
+
+.xiangqi-point:is([data-selectable], [data-target]) {
+    cursor: pointer;
+}
+
+.xiangqi-point::before {
+    position: absolute;
+    inset: 8%;
+    border-radius: 50%;
+    pointer-events: none;
+    content: '';
+}
+
+.xiangqi-point[data-last]::before {
+    background: color-mix(
+        in srgb,
+        var(--palette-chess-highlight) 70%,
+        transparent
+    );
+}
+
+.xiangqi-point[aria-pressed='true']::before {
+    background: var(--palette-chess-highlight);
+    box-shadow: 0 0 0 2px var(--palette-chess-point);
+}
+
+.xiangqi-point[data-checked]::before {
+    background: var(--palette-chess-alert);
+    box-shadow: 0 0 0 2px var(--palette-xiangqi-red);
+}
+
+.xiangqi-point[data-target]::after {
+    position: absolute;
+    z-index: 1;
+    inline-size: 25%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--xiangqi-ink);
+    pointer-events: none;
+    content: '';
+}
+
+.xiangqi-point[data-capture]::after {
+    inline-size: 88%;
+    border: 2px solid var(--palette-xiangqi-red);
+    background: transparent;
+}
+
+.xiangqi-disc {
+    position: relative;
+    display: grid;
+    inline-size: 82%;
+    aspect-ratio: 1;
+    font-size: 5.9cqw;
+    pointer-events: none;
+}
+
+.xiangqi-disc[draggable='true'] {
+    cursor: grab;
+    pointer-events: auto;
+}
+
+.xiangqi-disc[data-motion] {
+    z-index: 3;
+    animation: xiangqi-move 205ms cubic-bezier(0.22, 0.65, 0.3, 1) both;
+}
+
+@keyframes xiangqi-move {
+    from {
+        transform: translate(var(--xiangqi-dx), var(--xiangqi-dy));
+    }
+
+    to {
+        transform: translate(0, 0);
+    }
+}
+
+.xiangqi-piece {
+    position: relative;
+    display: grid;
+    inline-size: 1.5em;
+    aspect-ratio: 1;
+    place-items: center;
+    border: 1px solid var(--palette-xiangqi-line);
+    border-radius: 50%;
+    background: radial-gradient(
+        circle at 35% 22%,
+        var(--palette-chess-white),
+        var(--palette-xiangqi-maple) 80%
+    );
+    color: var(--palette-chess-black);
+    box-shadow: 0 0.1em 0 var(--palette-chess-rim);
+    font-family: 'Songti TC', 'Noto Serif CJK TC', 'Microsoft JhengHei', serif;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.xiangqi-piece::before {
+    position: absolute;
+    inset: 8%;
+    border: 1px solid currentColor;
+    border-radius: inherit;
+    opacity: 0.48;
+    pointer-events: none;
+    content: '';
+}
+
+.xiangqi-disc .xiangqi-piece {
+    inline-size: 100%;
+}
+
+.xiangqi-piece[data-color='w'] {
+    color: var(--palette-xiangqi-red);
+}
+
+@media (orientation: portrait) and (max-width: 22rem) and (max-height: 37rem) {
+    .chess-page[data-variant='xiangqi'] .arcade-match-header {
+        gap: 0.18rem;
+        margin-block-end: 0.28rem;
+    }
+
+    .chess-page[data-variant='xiangqi'] :is(.chess-arena, .chess-table) {
+        gap: 0.14rem;
+    }
+
+    .chess-page[data-variant='xiangqi'] .chess-status {
+        padding-block: 0.36rem;
+    }
+}
+
+@media (orientation: landscape) and (min-width: 34rem) and (max-height: 33rem) and (max-width: 68rem) {
+    .chess-page[data-variant='xiangqi']:has(.chess-arena:not([data-waiting])) {
+        grid-template-columns: minmax(
+                0,
+                min(55%, calc((100svh - 3.75rem) * 0.9))
+            ) minmax(0, 1fr);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .xiangqi-disc[data-motion] {
+        animation: none;
+    }
+}
+
+.xiangqi-stage[data-board='marble'] {
+    --xiangqi-surface-light: var(--palette-chess-marble-light);
+    --xiangqi-surface-dark: var(--palette-arcade-stone);
+    --xiangqi-ink: var(--palette-chess-marble-rim);
+    --xiangqi-rim: var(--palette-chess-marble-rim);
+}
+
+.xiangqi-stage[data-board='slate'] {
+    --xiangqi-surface-light: var(--palette-chess-slate-light);
+    --xiangqi-surface-dark: var(--palette-arcade-slate);
+    --xiangqi-ink: var(--palette-chess-slate-rim);
+    --xiangqi-rim: var(--palette-chess-slate-rim);
+}
+
+.xiangqi-stage[data-view='2d']:not([data-backdrop='plain']) .xiangqi-surface {
+    inset: clamp(0.18rem, 0.65vw, 0.55rem);
+}
+
+.xiangqi-stage[data-view='3d'] .xiangqi-surface {
+    inset: 7% 9%;
+    transform: perspective(110rem) rotateX(var(--xiangqi-tilt));
+    box-shadow:
+        0 0.65rem 0 var(--xiangqi-rim),
+        0 1rem 1.4rem var(--palette-chess-scrim);
+}
+
+.xiangqi-stage[data-camera='table'] {
+    --xiangqi-tilt: 32deg;
+}
+
+.xiangqi-stage[data-camera='tactical'] {
+    --xiangqi-tilt: 11deg;
+}
+
+.xiangqi-stage[data-view='3d'] .xiangqi-disc .xiangqi-piece {
+    box-shadow:
+        0 0.18em 0 var(--palette-chess-rim),
+        0 0.29em 0.26em var(--palette-chess-scrim);
+}
+
+.xiangqi-stage[data-detail='high'] .xiangqi-disc .xiangqi-piece {
+    box-shadow:
+        inset 0 0.06em 0 var(--palette-chess-white),
+        0 0.15em 0.16em var(--palette-chess-scrim);
+}
+
+.chess-page[data-variant='xiangqi'][data-pieces='alloy'] .xiangqi-piece,
+.chess-page[data-variant='xiangqi'][data-pieces='jade'] .xiangqi-piece {
+    background: radial-gradient(
+        circle at 33% 24%,
+        var(--chess-piece-white),
+        var(--chess-piece-trim)
+    );
+}
+
+.chess-page[data-variant='xiangqi'][data-pieces='alloy']
+    .xiangqi-piece[data-color='w'],
+.chess-page[data-variant='xiangqi'][data-pieces='jade']
+    .xiangqi-piece[data-color='w'] {
+    background: radial-gradient(
+        circle at 33% 24%,
+        var(--chess-piece-trim),
+        var(--chess-piece-black)
+    );
+    color: var(--palette-chess-white);
+}

@@ -1,0 +1,82 @@
+import { Flag, Handshake, Trophy } from 'lucide-react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { Button, Modal, ModalClose } from '@/components';
+import type { GameOutcome } from '@/components/game-result-audio';
+import { VietcoinMatchNotice } from '@/components/vietcoin';
+import type { Wager } from '@/components/vietcoin';
+
+export type GameResult = {
+    id: string;
+    outcome: GameOutcome;
+    reason: string;
+    winnerName?: string;
+};
+
+const outcomes = {
+    win: { title: 'Bạn thắng', icon: Trophy },
+    loss: { title: 'Bạn thua', icon: Flag },
+    draw: { title: 'Ván hòa', icon: Handshake },
+} as const;
+
+export function GameResultDialog({
+    result,
+    wager,
+    guestReward,
+    onSound,
+}: {
+    result: GameResult | null;
+    wager: Wager | null;
+    guestReward: number | null;
+    onSound: (outcome: GameOutcome) => void;
+}) {
+    const [dismissed, setDismissed] = useState<string>();
+    const sounded = useRef<string | undefined>(undefined);
+    const sound = useEffectEvent(onSound);
+    const id = result?.id;
+    const outcome = result?.outcome;
+    const open = id !== undefined && id !== dismissed;
+
+    useEffect(() => {
+        if (!open || !id || !outcome || sounded.current === id) return;
+
+        function announce() {
+            if (document.hidden || !id || !outcome || sounded.current === id)
+                return;
+            sounded.current = id;
+            sound(outcome);
+        }
+
+        announce();
+        document.addEventListener('visibilitychange', announce);
+        return () => document.removeEventListener('visibilitychange', announce);
+    }, [id, outcome, open]);
+
+    if (!result) return null;
+    const { title, icon: Icon } = outcomes[result.outcome];
+    return (
+        <Modal
+            open={open}
+            onOpenChange={(next) => {
+                if (!next) setDismissed(result.id);
+            }}
+            title={result.winnerName ? `${result.winnerName} thắng` : title}
+            description={result.reason}
+            size="sm"
+            className="game-result-dialog"
+            footer={
+                <ModalClose asChild>
+                    <Button>Xem bàn</Button>
+                </ModalClose>
+            }
+        >
+            <span
+                className="game-result-icon"
+                data-outcome={result.outcome}
+                aria-hidden="true"
+            >
+                <Icon size={29} strokeWidth={1.8} />
+            </span>
+            <VietcoinMatchNotice wager={wager} guestReward={guestReward} />
+        </Modal>
+    );
+}

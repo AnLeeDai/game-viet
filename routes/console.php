@@ -1,0 +1,31 @@
+<?php
+
+use App\Arcade\Vietcoin;
+use App\Models\ChessRoom;
+use App\Models\ChessRoomPresence;
+use App\Models\TeamInvitation;
+use Illuminate\Foundation\DevCommands;
+use Illuminate\Support\Facades\Schedule;
+
+DevCommands::artisan('schedule:work', 'scheduler');
+
+// Sub-minute events wait for the clock to advance. Scheduler tests freeze it.
+if (! app()->runningUnitTests()) {
+    Schedule::command('model:prune', ['--model' => [ChessRoom::class]])
+        ->everyTenSeconds()
+        ->onOneServer()
+        ->withoutOverlapping();
+
+    Schedule::call(fn () => app(Vietcoin::class)->reconcile())
+        ->everyTenSeconds()->name('vietcoin:reconcile')->onOneServer()->withoutOverlapping();
+}
+
+Schedule::call(fn () => ChessRoomPresence::query()->where('expires_at', '<=', now()->subMinutes(5))->delete())
+    ->everyFiveMinutes()->name('chess:prune-presences')->onOneServer();
+
+Schedule::call(function () {
+    TeamInvitation::query()
+        ->whereNotNull('expires_at')
+        ->where('expires_at', '<', now())
+        ->delete();
+})->daily()->description('Delete expired team invitations');

@@ -1,0 +1,118 @@
+<?php
+
+namespace App\Arcade;
+
+use App\Models\User;
+use App\Models\VietcoinAccount;
+use App\Models\VietcoinEntry;
+use App\Models\VietcoinTransfer;
+use App\Models\VietcoinWager;
+use Illuminate\Support\Str;
+
+/** @phpstan-type Party array{name: string, userId: ?int, accountNumber: ?string} */
+final class VietcoinStatement
+{
+    private const GAME_VIET = ['name' => 'Game Việt', 'userId' => null, 'accountNumber' => null];
+
+    /**
+     * @return array{
+     *     entries: list<array{id: int, reference: string, kind: string, game: ?string, matchId: ?string, delta: int, balanceAfter: int,
+     *         date: ?string, from: Party, to: Party, opponent: ?Party, winner: ?Party, wagerStatus: ?string, note: ?string}>,
+     *     statement: array{direction: string, next: ?string, previous: ?string}
+     * }
+     */
+    public function page(User $user, string $account, string $direction): array
+    {
+        $query = VietcoinEntry::query()->where('user_id', $user->id)->with('transfer')->latest('id');
+        match ($direction) {
+            'in' => $query->where('delta', '>', 0),
+            'out' => $query->where('delta', '<', 0),
+            default => $query,
+        };
+        $page = $query->cursorPaginate(20)->appends(['direction' => $direction]);
+        $matchIds = collect($page->items())
+            ->map(fn (VietcoinEntry $entry) => $this->matchId($entry))->filter()->unique()->all();
+        $wagers = VietcoinWager::query()->whereKey($matchIds)->get()->keyBy('id');
+        $opponentIds = $wagers->map(fn (VietcoinWager $wager) => $this->opponentId($wager, $user->id))
+            ->filter()->unique()->all();
+        $names = User::query()->whereKey($opponentIds)->pluck('name', 'id');
+        $accounts = VietcoinAccount::query()->whereIn('user_id', $opponentIds)->pluck('number', 'user_id');
+        $owner = self::party($user->name, $user->id, $account);
+        $entries = [];
+
+        foreach ($page->items() as $entry) {
+            $transfer = $entry->transfer;
+            $matchId = $this->matchId($entry);
+            $wager = $matchId === null ? null : $wagers->get($matchId);
+            $opponentId = $wager === null ? null : $this->opponentId($wager, $user->id);
+            $opponent = $opponentId === null ? null : self::party(
+                $names->get($opponentId) ?? 'Tài khoản đã đóng',
+                $opponentId,
+                $accounts->get($opponentId),
+            );
+            $entries[] = [
+                'id' => $entry->id,
+                'reference' => $transfer === null ? 'VC-'.str_pad((string) $entry->id, 8, '0', STR_PAD_LEFT) : self::transferReference($transfer),
+                'kind' => $entry->kind,
+                'game' => $entry->game,
+                'matchId' => $matchId,
+                'delta' => $entry->delta,
+                'balanceAfter' => $entry->balance_after,
+                'date' => $entry->created_at?->toIso8601String(),
+                'from' => $transfer === null
+                    ? ($entry->delta > 0 ? self::GAME_VIET : $owner)
+                    : self::party($transfer->sender_name, $transfer->sender_id, $transfer->sender_account),
+                'to' => $transfer === null
+                    ? ($entry->delta > 0 ? $owner : self::GAME_VIET)
+                    : self::party($transfer->recipient_name, $transfer->recipient_id, $transfer->recipient_account),
+                'opponent' => $opponent,
+                'winner' => match ($wager?->winner_id) {
+                    $user->id => $owner,
+                    $opponentId => $opponent,
+                    default => null,
+                },
+                'wagerStatus' => $wager?->status,
+                'note' => $transfer?->note,
+            ];
+        }
+
+        return [
+            'entries' => $entries,
+            'statement' => [
+                'direction' => $direction,
+                'next' => $page->nextPageUrl(),
+                'previous' => $page->previousPageUrl(),
+            ],
+        ];
+    }
+
+    public static function transferReference(VietcoinTransfer $transfer): string
+    {
+        return 'VC-'.strtoupper($transfer->id);
+    }
+
+    /** @return Party */
+    public static function party(string $name, int $id, ?string $account): array
+    {
+        return ['name' => $name, 'userId' => $id, 'accountNumber' => $account];
+    }
+
+    private function matchId(VietcoinEntry $entry): ?string
+    {
+        if (! in_array($entry->kind, ['hold', 'win', 'refund', 'guest_win'], true)) {
+            return null;
+        }
+        $matchId = explode(':', $entry->event_key)[1] ?? '';
+
+        return Str::isUuid($matchId) ? $matchId : null;
+    }
+
+    private function opponentId(VietcoinWager $wager, int $userId): ?int
+    {
+        return match ($userId) {
+            $wager->first_user_id => $wager->second_user_id,
+            $wager->second_user_id => $wager->first_user_id,
+            default => null,
+        };
+    }
+}

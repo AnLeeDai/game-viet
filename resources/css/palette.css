@@ -1,0 +1,153 @@
+@theme inline {
+    --color-*: initial;
+    --color-background: var(--palette-background);
+    --color-surface: var(--palette-surface);
+    --color-subtle: var(--palette-subtle);
+    --color-foreground: var(--palette-foreground);
+    --color-muted: var(--palette-muted);
+    --color-border: var(--palette-border);
+    --color-line: var(--palette-line);
+    --color-primary: var(--palette-primary);
+    --color-primary-hover: var(--palette-primary-hover);
+    --color-on-primary: var(--palette-on-primary);
+    --color-primary-soft: var(--palette-primary-soft);
+    --color-accent: var(--palette-accent);
+    --color-on-accent: var(--palette-on-accent);
+    --color-focus: var(--palette-focus);
+    --color-danger: var(--palette-danger);
+    --color-danger-hover: var(--palette-danger-hover);
+    --color-on-danger: var(--palette-on-danger);
+    --color-success: var(--palette-success);
+    --color-warning: var(--palette-warning);
+    --color-info: var(--palette-info);
+    --color-overlay: var(--palette-overlay);
+    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+}
+
+:root {
+    color-scheme: light dark;
+    --palette-background: #fafafa;
+    --palette-surface: #fff;
+    --palette-subtle: #f3f3f3;
+    --palette-foreground: #171717;
+    --palette-muted: #666;
+    --palette-border: #d4d4d4;
+    --palette-line: #e5e5e5;
+    --palette-primary: #242424;
+    --palette-primary-hover: #3a3a3a;
+    --palette-on-primary: #fff;
+    --palette-primary-soft: #ededed;
+    --palette-accent: #b7291e;
+    --palette-accent-hover: #972116;
+    --palette-accent-soft: #fff0ee;
+    --palette-on-accent: #fff;
+    --palette-focus: #737373;
+    --palette-danger: #9c2034;
+    --palette-danger-hover: #80192b;
+    --palette-on-danger: #fff;
+    --palette-success: #176348;
+    --palette-warning: #8a560f;
+    --palette-info: #235b8b;
+    --palette-overlay: #18181899;
+    --palette-shadow: #17171717;
+    --palette-brand-start: #242020;
+    --palette-brand-end: #171515;
+    --palette-brand-scrim: #211d1d9e;
+    --palette-brand-foreground: #fff;
+    --palette-brand-muted: #ddd6d6;
+    --palette-brand-line: #4b4242;
+    --palette-brand-accent: #ff9185;
+    --palette-wallet-card-edge: #3e1b20;
+    --palette-wallet-card-glow: #9d4636;
+    --palette-wallet-card-ink: #211b1a;
+    --palette-wallet-card-gold: #f3c994;
+    --palette-arcade-stone: #8fb1a2;
+    --palette-arcade-slate: #748d9c;
+    --palette-xiangqi-maple: #f1d4a6;
+    --palette-xiangqi-edge: #c99255;
+    --palette-xiangqi-line: #77502f;
+    --palette-xiangqi-red: #942d23;
+
+    --palette-chess-light: #efdbbd;
+    --palette-chess-dark: #a07757;
+    --palette-chess-rim: #4c392c;
+    --palette-chess-white: #fff7e6;
+    --palette-chess-black: #2b211b;
+    --palette-chess-highlight: #e9bf55;
+    --palette-chess-point: #473020;
+    --palette-chess-alert: #bf3529;
+    --palette-chess-marble-light: #e8ddd0;
+    --palette-chess-marble-dark: #46665c;
+    --palette-chess-marble-rim: #263e38;
+    --palette-chess-slate-light: #c0d1d5;
+    --palette-chess-slate-dark: #495d6a;
+    --palette-chess-slate-rim: #26353f;
+    --palette-chess-alloy-white: #e3e7eb;
+    --palette-chess-alloy-black: #8c4c32;
+    --palette-chess-alloy-trim: #b89469;
+    --palette-chess-jade-white: #b5e4d5;
+    --palette-chess-jade-black: #86522c;
+    --palette-chess-jade-trim: #edc17b;
+    --palette-chess-studio: #18191b;
+    --palette-chess-scrim: #100f11a8;
+    --palette-chess-metal: #c4a077;
+    --palette-chess-sunlight: #ffe4c5;
+    --palette-chess-moonlight: #b9e4ff;
+    --palette-chess-bounce: #a99984;
+    --palette-chess-contact: #0d0d12;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --palette-background: #141414;
+        --palette-surface: #1c1c1c;
+        --palette-subtle: #262626;
+        --palette-foreground: #f5f5f5;
+        --palette-muted: #ababab;
+        --palette-border: #424242;
+        --palette-line: #333;
+        --palette-primary: #f0f0f0;
+        --palette-primary-hover: #d9d9d9;
+        --palette-on-primary: #191919;
+        --palette-primary-soft: #303030;
+        --palette-accent: #ff8275;
+        --palette-accent-hover: #ff9a90;
+        --palette-accent-soft: #39211e;
+        --palette-on-accent: #301310;
+        --palette-focus: #a6a6a6;
+        --palette-danger: #ffa1ac;
+        --palette-danger-hover: #ffb8c1;
+        --palette-on-danger: #350a12;
+        --palette-success: #83d8b3;
+        --palette-warning: #efbf68;
+        --palette-info: #92c8f8;
+        --palette-overlay: #0a0a0abf;
+        --palette-shadow: #0005;
+    }
+}
+
+:root {
+    --palette-pool-blue-felt-light: #397ca7;
+    --palette-pool-blue-felt-dark: #153754;
+    --palette-pool-wine-felt-light: #a44556;
+    --palette-pool-wine-felt-dark: #522133;
+    --palette-pool-felt-light: #20735c;
+    --palette-pool-felt-dark: #0b4235;
+    --palette-pool-cushion: #10392e;
+    --palette-pool-rail-light: #8a5e3d;
+    --palette-pool-rail-dark: #322018;
+    --palette-pool-metal: #cbab73;
+    --palette-pool-hole: #101511;
+    --palette-pool-shadow: #07130ebd;
+    --palette-pool-ivory: #fff3d4;
+    --palette-pool-gloss: #fffbeaee;
+    --palette-pool-ink: #18211b;
+    --palette-pool-guide: #f4ffe5bf;
+    --palette-pool-yellow: #efb825;
+    --palette-pool-blue: #2877bb;
+    --palette-pool-red: #da4e3f;
+    --palette-pool-berry: #913737;
+    --palette-pool-orange: #f28032;
+    --palette-pool-green: #36a36e;
+    --palette-pool-brown: #a64f2d;
+}

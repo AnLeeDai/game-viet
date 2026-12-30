@@ -1,0 +1,19 @@
+<?php
+
+return [
+    'co-vua' => [
+        'title' => 'Cờ vua',
+        'category' => 'Chiến thuật',
+        'description' => 'Đấu online, chơi chung thiết bị hoặc thử sức với máy phân tích thế cờ.',
+    ],
+    'bi-a' => [
+        'title' => 'Bi-a 8 bóng',
+        'category' => 'Thể thao',
+        'description' => 'Căn góc, chỉnh lực và dọn bàn. Thử sức với máy hoặc thách đấu bạn bè.',
+    ],
+    'co-tuong' => [
+        'title' => 'Cờ tướng',
+        'category' => 'Chiến thuật',
+        'description' => 'Vượt sông, bày thế và chiếu tướng. Đấu máy, chơi cùng thiết bị hoặc thi đấu online.',
+    ],
+];

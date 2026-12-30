@@ -1,0 +1,104 @@
+.game-logo {
+    --game-logo-accent: var(--palette-accent);
+    display: inline-flex;
+    align-items: center;
+    vertical-align: middle;
+    color: var(--palette-foreground);
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.045em;
+}
+
+.game-logo[data-variant='hero'] {
+    --game-logo-accent: var(--palette-brand-accent);
+    flex-direction: column;
+    align-items: flex-start;
+    vertical-align: top;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+}
+
+.game-logo-mark {
+    position: relative;
+    display: block;
+    flex: none;
+    width: 1.72em;
+    height: 1em;
+    margin-right: 0.46em;
+}
+
+.game-logo[data-variant='hero'] .game-logo-mark {
+    margin: 0 0 0.32em;
+    font-size: 0.64em;
+}
+
+.game-logo-g,
+.game-logo-v {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    box-sizing: border-box;
+}
+
+.game-logo-g {
+    left: 0;
+    width: 0.79em;
+    background: currentColor;
+    clip-path: polygon(
+        18% 0,
+        100% 0,
+        87% 19%,
+        30% 19%,
+        24% 25%,
+        24% 75%,
+        30% 81%,
+        72% 81%,
+        76% 76%,
+        76% 60%,
+        54% 60%,
+        67% 43%,
+        100% 43%,
+        100% 84%,
+        83% 100%,
+        18% 100%,
+        0 84%,
+        0 16%
+    );
+}
+
+.game-logo-v {
+    right: 0;
+    width: 0.87em;
+    overflow: hidden;
+}
+
+.game-logo-v::before,
+.game-logo-v::after {
+    position: absolute;
+    top: 0;
+    width: 0.21em;
+    height: 100%;
+    background: var(--game-logo-accent);
+    content: '';
+}
+
+.game-logo-v::before {
+    left: 0;
+    transform: skewX(18deg);
+    transform-origin: top left;
+}
+
+.game-logo-v::after {
+    right: 0;
+    background: linear-gradient(
+        154deg,
+        var(--game-logo-accent) 19%,
+        transparent 19%,
+        transparent 26%,
+        var(--game-logo-accent) 26%
+    );
+    transform: skewX(-18deg);
+    transform-origin: top right;
+}
