@@ -2,6 +2,8 @@
 
 namespace App\Pool;
 
+use App\Arcade\GameBots;
+
 /**
  * @phpstan-import-type Frame from PoolPhysics
  * @phpstan-import-type Result from PoolPhysics
@@ -87,6 +89,7 @@ final class PoolMatch
 
         return array_replace($state, [
             'playerColor' => $color,
+            'bot' => $ready && $state['mode'] === 'computer' ? GameBots::opponent('pool', $this->id) : null,
             'status' => $this->statusAtCurrentPosition(),
             'canShoot' => $ready && $this->canShoot($color),
             'computerTurn' => $ready && $this->computerTurn(),

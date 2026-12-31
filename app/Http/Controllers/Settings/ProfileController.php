@@ -9,7 +9,6 @@ use App\Lieng\Loans;
 use App\Models\LiengWager;
 use App\Models\User;
 use App\Models\VietcoinWager;
-use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -17,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Laravel\Fortify\Features;
 
 class ProfileController extends Controller
 {
@@ -26,7 +26,9 @@ class ProfileController extends Controller
     public function edit(Request $request): Response
     {
         return Inertia::render('settings/profile', [
-            'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
+            'verification' => Features::enabled(Features::emailVerification()) && ! $request->user()->hasVerifiedEmail()
+                ? ['notice' => route('verification.notice', absolute: false), 'send' => route('verification.send', absolute: false)]
+                : null,
             'status' => $request->session()->get('status'),
         ]);
     }

@@ -29,8 +29,9 @@ test('both games debit one wallet and a repeated winning shot pays only once', f
 
     $chess = $this->postJson(route('games.chess.start'), $settings)
         ->assertOk()->assertJsonPath('walletBalance', 5000)->json('game.id');
-    $pool = $this->postJson(route('games.pool.start'), $settings)
-        ->assertOk()->assertJsonPath('walletBalance', 0)->json('game.id');
+    $game = $this->postJson(route('games.pool.start'), $settings)
+        ->assertOk()->assertJsonPath('walletBalance', 0)->json('game');
+    $pool = $game['id'];
     $this->postJson(route('games.chess.start'), ['mode' => 'computer', 'color' => 'w', 'stake' => 500])
         ->assertUnprocessable()->assertJsonValidationErrors('stake');
     $this->assertDatabaseHas('vietcoin_wagers', ['id' => $chess, 'status' => 'held']);
@@ -50,7 +51,8 @@ test('both games debit one wallet and a repeated winning shot pays only once', f
     $this->assertDatabaseCount('vietcoin_entries', 6);
     $this->get(route('vietcoin.index'))->assertInertia(fn (Assert $page) => $page
         ->component('vietcoin')->where('vietcoinBalance', 10000)->has('entries', 4)
-        ->where('entries.0.kind', 'win')->where('entries.0.from.name', 'Máy · Game Việt')->where('entries.0.delta', 5000)
+        ->where('entries.0.kind', 'win')->where('entries.0.from.name', $game['bot']['name'].' · Máy')->where('entries.0.delta', 5000)
+        ->where('entries.0.from.botId', $game['bot']['id'])->where('entries.0.opponent.botId', $game['bot']['id'])
         ->where('entries.1.kind', 'stake_return')->where('entries.1.delta', 5000));
 });
 

@@ -11,6 +11,7 @@ export type Foul = 'scratch' | 'miss' | 'wrongBall' | 'weakBreak' | 'noRail';
 export type PoolGame = {
     id: string;
     mode: Mode;
+    bot: { id: string; name: string } | null;
     playerColor: Color;
     turn: Color;
     balls: Ball[];

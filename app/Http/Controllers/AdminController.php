@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Arcade\GameBots;
 use App\Arcade\Vietcoin;
 use App\Arcade\VietcoinStatement;
 use App\Lieng\Loans;
@@ -46,16 +47,12 @@ final class AdminController extends Controller
                     ->orWhereRaw('cast(users.id as text) = ?', [ltrim($search, '#')]);
             }))->orderByDesc('users.id')->paginate(15)->withQueryString();
 
-        $reserved = (int) VietcoinWager::query()->where('second_user_id', $admin->id)
-            ->whereNotNull('expires_at')->where('status', 'held')->sum('amount')
-            + (int) LiengWager::query()->where('user_id', $admin->id)->where('bot_count', '>', 0)->where('status', 'held')->sum('reserved');
-
         return Inertia::render('admin', [
             'account' => VietcoinStatement::party($admin->name, $admin->id, VietcoinAccount::numberFor($admin->id)),
             'maxTransfer' => Vietcoin::MAX_BALANCE,
             'transferBlocked' => Loans::hasDebt($admin->id),
             'csrfToken' => $request->session()->token(),
-            'stats' => ['total' => $total, 'blocked' => $blocked, 'reserved' => $reserved],
+            'stats' => ['total' => $total, 'blocked' => $blocked, ...$this->botFunding($admin->id)],
             'filters' => ['q' => $search, 'status' => $status],
             'players' => $page->getCollection()->map(fn (User $user): array => [
                 'userId' => $user->id, 'name' => $user->name, 'email' => $user->email,
@@ -67,6 +64,43 @@ final class AdminController extends Controller
                 'current' => $page->currentPage(), 'last' => $page->lastPage(), 'total' => $page->total(),
             ],
         ]);
+    }
+
+    /** @return array{reserved: int, legacyReserved: int, bots: list<array{id: string, name: string, game: string, reserved: int}>} */
+    private function botFunding(int $adminId): array
+    {
+        $amounts = [];
+        $reserved = 0;
+        $duels = VietcoinWager::query()->where('second_user_id', $adminId)
+            ->whereNotNull('expires_at')->where('status', 'held')
+            ->groupBy('bot_id')->selectRaw('bot_id, sum(amount) as held')->get();
+        foreach ($duels as $duel) {
+            $amount = (int) $duel->getAttribute('held');
+            $reserved += $amount;
+            if ($duel->bot_id !== null) {
+                $amounts[$duel->bot_id] = $amount;
+            }
+        }
+        $hands = LiengWager::query()->where('user_id', $adminId)->where('status', 'held')
+            ->where('bot_count', '>', 0)->select(['bot_ids', 'bot_count', 'reserved'])->cursor();
+        foreach ($hands as $hand) {
+            $reserved += $hand->reserved;
+            $ids = $hand->bot_ids ?? [];
+            if (count($ids) !== $hand->bot_count) {
+                continue;
+            }
+            foreach ($ids as $id) {
+                $amounts[$id] = ($amounts[$id] ?? 0) + intdiv($hand->reserved, $hand->bot_count);
+            }
+        }
+        $bots = [];
+        foreach (GameBots::ROSTERS as $game => $roster) {
+            foreach ($roster as $id => $name) {
+                $bots[] = ['id' => $id, 'name' => $name, 'game' => $game, 'reserved' => $amounts[$id] ?? 0];
+            }
+        }
+
+        return ['reserved' => $reserved, 'legacyReserved' => $reserved - array_sum(array_column($bots, 'reserved')), 'bots' => $bots];
     }
 
     public function access(Request $request, User $user): RedirectResponse

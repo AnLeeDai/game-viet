@@ -228,7 +228,8 @@ test('online stake votes use the human majority and apply late silent votes only
     $this->postJson(route($route.'bots', $code), ['count' => 1])->assertForbidden();
     $this->actingAs($host)->postJson(route($route.'sync', $code))->assertOk()->assertJsonPath('room.requests.0.stake', 137);
     $this->postJson(route($route.'bots', $code), ['count' => 4])->assertUnprocessable();
-    $this->postJson(route($route.'bots', $code), ['count' => 2])->assertOk()->assertJsonPath('room.occupied', 5);
+    $botSeats = $this->postJson(route($route.'bots', $code), ['count' => 2])->assertOk()->assertJsonPath('room.occupied', 5)
+        ->assertJsonCount(2, 'room.botSeats')->json('room.botSeats');
 
     $vote = $this->postJson(route($route.'propose', $code), ['stake' => 137])
         ->assertOk()->assertJsonPath('room.proposal.total', 3)->json('room.proposal.id');
@@ -241,6 +242,7 @@ test('online stake votes use the human majority and apply late silent votes only
     }
     $game = $this->actingAs($host)->postJson(route($route.'deal', $code))
         ->assertOk()->assertJsonCount(5, 'game.seats')
+        ->assertJsonPath('game.seats.3.botId', $botSeats[0]['botId'])->assertJsonPath('game.seats.4.name', $botSeats[1]['name'])
         ->assertJsonPath('game.seats.3.bot', true)->assertJsonPath('game.seats.3.cards', null)->json('game.id');
     $vote = $this->postJson(route($route.'propose', $code), ['stake' => 137])->assertOk()->json('room.proposal.id');
     $this->actingAs($first)->postJson(route($route.'vote', $code), ['id' => $vote, 'agree' => false])->assertOk();

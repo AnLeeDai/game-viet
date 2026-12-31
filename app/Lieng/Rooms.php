@@ -2,6 +2,7 @@
 
 namespace App\Lieng;
 
+use App\Arcade\GameBots;
 use App\Arcade\Vietcoin;
 use App\Models\LiengRoom;
 use App\Models\User;
@@ -69,9 +70,7 @@ final class Rooms
             'id' => $seat['id'], 'name' => $seat['name'], 'bot' => false,
         ], $room->members);
         $ids = array_column($players, 'id');
-        for ($i = 1; $i <= $settings['bots']; $i++) {
-            $players[] = ['id' => null, 'name' => "Máy {$i}", 'bot' => true];
-        }
+        $players = [...$players, ...GameBots::liengSeats($settings['bots'])];
         $hand = Hand::deal($players, 'online', $room->stake, random_int(0, count($players) - 1), walletBetting: true);
         if (! $this->wallet->holdLieng($hand, $ids, $room->id)) {
             return false;

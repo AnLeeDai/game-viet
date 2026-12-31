@@ -163,7 +163,7 @@ return [
     'features' => [
         Features::registration(),
         Features::resetPasswords(),
-        Features::emailVerification(),
+        ...(env('EMAIL_VERIFICATION_REQUIRED', false) ? [Features::emailVerification()] : []),
         Features::twoFactorAuthentication([
             'confirm' => true,
             'confirmPassword' => true,

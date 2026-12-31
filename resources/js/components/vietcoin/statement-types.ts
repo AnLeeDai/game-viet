@@ -2,6 +2,7 @@ export type Party = {
     name: string;
     userId: number | null;
     accountNumber: string | null;
+    botId?: string;
 };
 
 export type StatementEntry = {

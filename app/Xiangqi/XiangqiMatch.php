@@ -2,6 +2,8 @@
 
 namespace App\Xiangqi;
 
+use App\Arcade\GameBots;
+
 /**
  * @phpstan-type Selection array{from: string, to: string, promotion: null}
  * @phpstan-type Move array{from: string, to: string, promotion: null, piece: string, color: string, san: string, captured: ?string, rook: null, check: bool}
@@ -209,7 +211,7 @@ final class XiangqiMatch
         return 'position fen '.$this->position()->fen();
     }
 
-    /** @return array{ply: int, pieces: array<string, string>, turn: string, check: ?string, lastMove: ?Move, id: string, mode: string, playerColor: string, version: int, status: string, winner: ?string, legalMoves: list<Selection>} */
+    /** @return array{ply: int, pieces: array<string, string>, turn: string, check: ?string, lastMove: ?Move, id: string, mode: string, bot: array{id: string, name: string}|null, playerColor: string, version: int, status: string, winner: ?string, legalMoves: list<Selection>} */
     public function snapshot(?string $playerColor = null, bool $ready = true): array
     {
         $playerColor ??= $this->playerColor;
@@ -221,6 +223,7 @@ final class XiangqiMatch
 
         return $this->frame($position) + [
             'id' => $this->id, 'mode' => $this->mode, 'playerColor' => $playerColor,
+            'bot' => $ready && $this->mode === 'computer' ? GameBots::opponent('xiangqi', $this->id) : null,
             'version' => $this->version(), 'status' => $this->status, 'winner' => $this->winner,
             'legalMoves' => $moves,
         ];

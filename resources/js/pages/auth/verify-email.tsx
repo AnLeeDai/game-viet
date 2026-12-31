@@ -3,9 +3,14 @@ import { Mail, MailCheck, Send } from 'lucide-react';
 import { Button } from '@/components';
 import { AccountPanel, AccountStatus } from '@/components/account-panel';
 import { edit as editProfile } from '@/routes/profile';
-import { send } from '@/routes/verification';
 
-export default function VerifyEmail({ status }: { status?: string | null }) {
+export default function VerifyEmail({
+    status,
+    sendUrl,
+}: {
+    status?: string | null;
+    sendUrl: string;
+}) {
     const { user } = usePage().props.auth;
 
     return (
@@ -17,7 +22,7 @@ export default function VerifyEmail({ status }: { status?: string | null }) {
             {status === 'verification-link-sent' && (
                 <AccountStatus>Đã gửi lại email xác nhận.</AccountStatus>
             )}
-            <Form action={send()} disableWhileProcessing>
+            <Form action={sendUrl} method="post" disableWhileProcessing>
                 {({ processing }) => (
                     <Button
                         type="submit"

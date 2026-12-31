@@ -6,8 +6,8 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * @phpstan-type Player array{id: ?int, name: string, bot: bool}
- * @phpstan-type Seat array{id: ?int, name: string, bot: bool, cards: array{int, int, int}, paid: int, folded: bool, acted: bool, action: ?string, allIn?: bool}
+ * @phpstan-type Player array{id: ?int, name: string, bot: bool, botId?: string}
+ * @phpstan-type Seat array{id: ?int, name: string, bot: bool, botId?: string, cards: array{int, int, int}, paid: int, folded: bool, acted: bool, action: ?string, allIn?: bool}
  * @phpstan-type State array{id: string, mode: string, stake: int, seats: list<Seat>, turn: int, dealer: int, price: int, version: int, winner: ?int, showdown: bool, deadline: ?int, cap?: int, walletBetting?: bool, nextAt?: int, botAt?: int, lastMove?: array{seat: int, action: string}}
  */
 final class Hand
@@ -446,6 +446,7 @@ final class Hand
             $visible = $index === $viewer || ($state['showdown'] && ! $seat['folded']);
             $seats[] = [
                 'name' => $seat['name'], 'bot' => $seat['bot'], 'paid' => $seat['paid'],
+                'botId' => $seat['botId'] ?? null,
                 'allIn' => $this->allIn($seat),
                 'awarded' => $settlement['awards'][$index] ?? 0,
                 'returned' => $settlement['refunds'][$index] ?? 0,

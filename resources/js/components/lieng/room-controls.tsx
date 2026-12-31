@@ -146,10 +146,10 @@ export function LiengRoomControls({
                                     </Text>
                                 </li>
                             ))}
-                            {Array.from({ length: room.bots }, (_, index) => (
-                                <li key={`bot-${index}`}>
+                            {room.botSeats.map((seat) => (
+                                <li key={seat.botId}>
                                     <Bot size={15} aria-hidden="true" />
-                                    <span>Máy {index + 1}</span>
+                                    <span>{seat.name} · Máy</span>
                                 </li>
                             ))}
                         </ul>

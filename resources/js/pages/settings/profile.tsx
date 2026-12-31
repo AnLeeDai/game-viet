@@ -8,10 +8,9 @@ import { useValidatedForm } from '@/hooks/use-validated-form';
 import { displayNameRules, emailRules } from '@/lib/validation';
 import { update } from '@/routes/profile';
 import { edit as security } from '@/routes/security';
-import { notice, send } from '@/routes/verification';
 
 type ProfileProps = {
-    mustVerifyEmail: boolean;
+    verification: { notice: string; send: string } | null;
     status?: string | null;
 };
 
@@ -20,7 +19,7 @@ type ProfileValues = {
     email: string;
 };
 
-export default function Profile({ mustVerifyEmail, status }: ProfileProps) {
+export default function Profile({ verification, status }: ProfileProps) {
     const { user } = usePage().props.auth;
     const { form, formProps } = useValidatedForm<ProfileValues>(update(), {
         name: user?.name ?? '',
@@ -34,8 +33,6 @@ export default function Profile({ mustVerifyEmail, status }: ProfileProps) {
     if (!user) {
         return null;
     }
-
-    const unverified = mustVerifyEmail && !user.email_verified_at;
 
     return (
         <AccountPanel title="Hồ sơ tài khoản" icon={UserRound}>
@@ -88,7 +85,7 @@ export default function Profile({ mustVerifyEmail, status }: ProfileProps) {
                     <AccountStatus>Đã lưu hồ sơ.</AccountStatus>
                 )}
             </form>
-            {unverified ? (
+            {verification ? (
                 <>
                     <p className="portal-muted">
                         Email hiện tại chưa được xác nhận.
@@ -98,7 +95,11 @@ export default function Profile({ mustVerifyEmail, status }: ProfileProps) {
                             Đã gửi lại email xác nhận.
                         </AccountStatus>
                     )}
-                    <Form action={send()} disableWhileProcessing>
+                    <Form
+                        action={verification.send}
+                        method="post"
+                        disableWhileProcessing
+                    >
                         {({ processing }) => (
                             <Button
                                 type="submit"
@@ -112,7 +113,7 @@ export default function Profile({ mustVerifyEmail, status }: ProfileProps) {
                     </Form>
                     <a
                         className="portal-text-link portal-inline-icon"
-                        href={notice.url()}
+                        href={verification.notice}
                     >
                         <MailCheck size={15} aria-hidden="true" />
                         Theo dõi xác nhận email

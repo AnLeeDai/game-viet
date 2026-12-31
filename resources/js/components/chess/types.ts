@@ -57,6 +57,7 @@ export type Frame = {
 export type Game = Frame & {
     id: string;
     mode: Mode | 'online';
+    bot: { id: string; name: string } | null;
     playerColor: Color;
     version: number;
     status:

@@ -96,7 +96,7 @@ export function MatchStatus({
                   ? game.winner === game.playerColor
                       ? 'Bạn thắng.'
                       : game.mode === 'computer'
-                        ? 'Máy thắng.'
+                        ? `${game.bot?.name ?? 'Máy'} thắng.`
                         : 'Đối thủ thắng.'
                   : `Quân ${colors[game.winner].toLowerCase()} thắng.`;
     } else if (pending) {
@@ -106,7 +106,7 @@ export function MatchStatus({
                 : 'Đang kiểm tra nước đi';
         description =
             game.mode === 'computer'
-                ? 'Máy sẽ phản hồi nếu ván đấu tiếp tục.'
+                ? `${game.bot?.name ?? 'Máy'} đang tính nước đi.`
                 : 'Đang cập nhật bàn cờ.';
     } else if (awaitingStart) {
         title = 'Chưa bắt đầu';
@@ -170,7 +170,7 @@ export function PlayerRail({
         game.mode === 'local'
             ? `Quân ${colors[color].toLowerCase()}`
             : computer
-              ? 'Máy'
+              ? (game.bot?.name ?? 'Máy')
               : color === game.playerColor
                 ? 'Bạn'
                 : roomStatus === 'waiting' || roomStatus === 'closed'

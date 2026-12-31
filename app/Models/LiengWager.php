@@ -15,6 +15,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property ?int $winner_id
  * @property int $reserved
  * @property int $bot_count
+ * @property list<string>|null $bot_ids
+ * @property string|null $winner_bot_id
  * @property int $committed
  * @property int $payout
  * @property string $status
@@ -29,6 +31,6 @@ final class LiengWager extends Model
 
     protected function casts(): array
     {
-        return ['reserved' => 'integer', 'committed' => 'integer', 'payout' => 'integer', 'expires_at' => 'immutable_datetime', 'solo_hand' => 'array'];
+        return ['reserved' => 'integer', 'committed' => 'integer', 'payout' => 'integer', 'expires_at' => 'immutable_datetime', 'solo_hand' => 'array', 'bot_ids' => 'array'];
     }
 }

@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * @property string $id
  * @property string $game
+ * @property ?string $bot_id
  * @property int|null $room_id
  * @property int|null $first_user_id
  * @property int|null $second_user_id
@@ -24,7 +25,7 @@ class VietcoinWager extends Model
 
     protected $fillable = [
         'id', 'game', 'room_id', 'first_user_id', 'second_user_id',
-        'winner_id', 'amount', 'status', 'expires_at',
+        'winner_id', 'amount', 'status', 'expires_at', 'bot_id',
     ];
 
     protected function casts(): array

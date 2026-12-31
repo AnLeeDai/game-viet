@@ -11,6 +11,11 @@ class DashboardController extends Controller
 {
     public function __invoke(Request $request): Response
     {
+        // An unconfirmed email alone does not establish ownership of an invitation.
+        if (! $request->user()->hasVerifiedEmail()) {
+            return Inertia::render('dashboard', ['pendingInvitations' => []]);
+        }
+
         $email = strtolower($request->user()->email);
 
         $pendingInvitations = TeamInvitation::query()

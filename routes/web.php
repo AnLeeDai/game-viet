@@ -18,6 +18,7 @@ use App\Http\Controllers\XiangqiRoomController;
 use App\Http\Middleware\EnsureTeamMembership;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Laravel\Fortify\Features;
 
 Route::get('/', [ArcadeController::class, 'index'])->name('home');
 Route::get('/session/account', fn (Request $request) => response()->json([
@@ -134,7 +135,7 @@ Route::middleware(['auth', 'can:manage-users'])->prefix('admin')->name('admin.')
 });
 
 Route::prefix('{current_team}')
-    ->middleware(['auth', 'verified', EnsureTeamMembership::class])
+    ->middleware(['auth', ...(Features::enabled(Features::emailVerification()) ? ['verified'] : []), EnsureTeamMembership::class])
     ->group(function () {
         Route::get('dashboard', DashboardController::class)->name('dashboard');
     });

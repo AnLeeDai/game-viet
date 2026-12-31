@@ -74,6 +74,7 @@ export function PartyInfo({ party }: { party: Party }) {
             </Text>
             {party.userId !== null && (
                 <Text as="span" size="sm" tone="muted">
+                    {party.botId && <span>{party.botId} · Quỹ máy · </span>}
                     {party.accountNumber && (
                         <span className="vietcoin-account-text">
                             {formatAccount(party.accountNumber)} ·{' '}

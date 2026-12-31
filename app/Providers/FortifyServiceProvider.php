@@ -99,6 +99,7 @@ class FortifyServiceProvider extends ServiceProvider
 
         Fortify::verifyEmailView(fn (Request $request) => Inertia::render('auth/verify-email', [
             'status' => $request->session()->get('status'),
+            'sendUrl' => route('verification.send', absolute: false),
         ]));
 
         Fortify::registerView(fn (Request $request) => Inertia::render('auth/register', [

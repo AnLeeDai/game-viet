@@ -2,6 +2,7 @@ export type Move = 'check' | 'call' | 'raise' | 'fold' | 'all-in';
 export type Seat = {
     name: string;
     bot: boolean;
+    botId: string | null;
     paid: number;
     awarded: number;
     returned: number;
@@ -46,6 +47,7 @@ export type LiengRoom = {
     waitingUntil: number | null;
     serverTime: number;
     bots: number;
+    botSeats: { botId: string; name: string }[];
     running: boolean;
     paused: boolean;
     dealAfter: number | null;

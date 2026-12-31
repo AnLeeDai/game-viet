@@ -65,7 +65,7 @@ function playerName(game: PoolGame, seat: Color) {
     if (game.mode === 'local')
         return seat === 'w' ? 'Người chơi 1' : 'Người chơi 2';
     if (game.playerColor === seat) return 'Bạn';
-    return game.mode === 'computer' ? 'Máy' : 'Đối thủ';
+    return game.mode === 'computer' ? (game.bot?.name ?? 'Máy') : 'Đối thủ';
 }
 
 function Scoreboard({ game, playing }: { game: PoolGame; playing: boolean }) {
@@ -369,7 +369,8 @@ export default function Pool(props: PoolProps) {
     if (game.winner && room?.status !== 'closed')
         status = `${playerName(game, game.winner)} thắng`;
     if (pending === 'shot' || motion) status = 'Cú đánh đang diễn ra';
-    if (pending === 'computer') status = 'Máy đang chọn cú đánh';
+    if (pending === 'computer')
+        status = `${game.bot?.name ?? 'Máy'} đang chọn cú đánh`;
 
     const result: GameResult | null =
         !motion &&

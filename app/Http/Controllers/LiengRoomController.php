@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Arcade\GameBots;
 use App\Arcade\Vietcoin;
 use App\Lieng\Hand;
 use App\Lieng\Loans;
@@ -485,6 +486,7 @@ final class LiengRoomController extends Controller
                 'waitingUntil' => $room->waiting_until?->getTimestamp(),
                 'serverTime' => now()->getTimestampMs(),
                 'bots' => $settings['bots'], 'running' => $settings['running'], 'paused' => $settings['paused'],
+                'botSeats' => GameBots::liengSeats($settings['bots']),
                 'dealAfter' => $settings['dealAfter'] > 0 ? $settings['dealAfter'] : null,
                 'nextAt' => $settings['running'] && ! $settings['paused'] && $proposal === null && $shortages === []
                     && $room->occupied() >= 2 && $nextAt !== null ? max($nextAt, $settings['dealAfter']) : null,

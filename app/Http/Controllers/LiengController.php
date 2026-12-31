@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Arcade\GameBots;
 use App\Arcade\Vietcoin;
 use App\Lieng\Hand;
 use App\Models\LiengWager;
@@ -70,10 +71,10 @@ final class LiengController extends Controller
     {
         $user = $request->user();
         $dealer = $previous === null ? 0 : ($previous->store()['dealer'] + 1) % Hand::MAX_SEATS;
-        $players = [['id' => $user?->id, 'name' => $user->name ?? 'Bạn', 'bot' => false]];
-        foreach (['An', 'Bình', 'Chi', 'Duy', 'Linh'] as $name) {
-            $players[] = ['id' => null, 'name' => $name, 'bot' => true];
-        }
+        $players = [
+            ['id' => $user?->id, 'name' => $user->name ?? 'Bạn', 'bot' => false],
+            ...GameBots::liengSeats(Hand::MAX_SEATS - 1),
+        ];
         $hand = DB::transaction(function () use ($previous, $players, $stake, $dealer, $user): Hand {
             $hand = Hand::deal($players, 'computer', $stake, $dealer, walletBetting: true);
             if ($previous !== null) {

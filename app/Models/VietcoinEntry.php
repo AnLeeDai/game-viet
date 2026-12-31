@@ -17,7 +17,7 @@ use Illuminate\Support\Carbon;
  * @property int $delta
  * @property int $balance_after
  * @property Carbon|null $created_at
- * @property array{name: string, userId: ?int, accountNumber: ?string}|null $counterparty
+ * @property array{name: string, userId: ?int, accountNumber: ?string, botId?: string}|null $counterparty
  */
 class VietcoinEntry extends Model
 {

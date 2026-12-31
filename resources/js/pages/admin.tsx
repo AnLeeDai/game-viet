@@ -32,6 +32,18 @@ import { access, index } from '@/routes/admin';
 import { index as wallet } from '@/routes/vietcoin';
 
 type Account = Party & { userId: number; accountNumber: string };
+const gameNames = {
+    chess: 'Cờ vua',
+    xiangqi: 'Cờ tướng',
+    pool: 'Bi-a 8 bóng',
+    lieng: 'Liêng',
+} as const;
+type BotSeat = {
+    id: string;
+    name: string;
+    game: keyof typeof gameNames;
+    reserved: number;
+};
 type Player = Account & {
     email: string;
     balance: number;
@@ -44,7 +56,13 @@ type Props = {
     maxTransfer: number;
     transferBlocked: boolean;
     players: Player[];
-    stats: { total: number; blocked: number; reserved: number };
+    stats: {
+        total: number;
+        blocked: number;
+        reserved: number;
+        legacyReserved: number;
+        bots: BotSeat[];
+    };
     filters: { q: string; status: string };
     pagination: {
         current: number;
@@ -60,6 +78,72 @@ const statuses = [
     ['active', 'Đang hoạt động'],
     ['blocked', 'Đã khóa'],
 ] as const;
+
+function BotFunding({ stats }: Pick<Props, 'stats'>) {
+    return (
+        <Modal
+            title="Quỹ máy theo game"
+            size="lg"
+            description="Tất cả máy dùng chung ví quản trị. Số tiền bên cạnh mỗi máy là phần đang giữ cho các ván chưa kết thúc."
+            trigger={
+                <Button size="sm" variant="outline" icon={Bot}>
+                    Xem {stats.bots.length} máy
+                </Button>
+            }
+            onOpenChange={(open) => {
+                if (open) router.reload({ only: ['stats', 'vietcoinBalance'] });
+            }}
+        >
+            <Stack gap="lg">
+                {Object.entries(gameNames).map(([game, title]) => {
+                    const bots = stats.bots.filter((bot) => bot.game === game);
+                    const total = bots.reduce(
+                        (sum, bot) => sum + bot.reserved,
+                        0,
+                    );
+                    return (
+                        <Stack key={game} gap="sm">
+                            <Stack direction="row" justify="between" gap="xs">
+                                <Text weight="bold">{title}</Text>
+                                <Text weight="bold">{coinAmount(total)}</Text>
+                            </Stack>
+                            {bots.map((bot) => (
+                                <Stack
+                                    key={bot.id}
+                                    direction="row"
+                                    justify="between"
+                                    gap="xs"
+                                >
+                                    <Text size="sm">
+                                        {bot.name} · {bot.id}
+                                    </Text>
+                                    <Text
+                                        size="sm"
+                                        tone={
+                                            bot.reserved ? 'highlight' : 'muted'
+                                        }
+                                    >
+                                        {coinAmount(bot.reserved)}
+                                    </Text>
+                                </Stack>
+                            ))}
+                        </Stack>
+                    );
+                })}
+                {stats.legacyReserved > 0 && (
+                    <Text size="sm" tone="muted">
+                        Ván cũ chưa có mã máy ·{' '}
+                        {coinAmount(stats.legacyReserved)}
+                    </Text>
+                )}
+                <Stack direction="row" justify="between" gap="xs">
+                    <Text weight="bold">Tổng đang giữ</Text>
+                    <Text weight="bold">{coinAmount(stats.reserved)}</Text>
+                </Stack>
+            </Stack>
+        </Modal>
+    );
+}
 
 function AccountAccess({ player }: { player: Player }) {
     const [open, setOpen] = useState(false);
@@ -202,9 +286,7 @@ export default function Admin({
                         >
                             {coinAmount(stats.reserved)}
                         </Text>
-                        <Text tone="muted" size="sm">
-                            Gồm cả phần dự trữ cho máy tố Liêng.
-                        </Text>
+                        <BotFunding stats={stats} />
                     </Card>
                     <Card gap="sm" className="h-full">
                         <Stack direction="row" gap="sm">

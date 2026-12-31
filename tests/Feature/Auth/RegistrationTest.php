@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
+use Laravel\Fortify\Features;
 
 test('registration screen can be rendered', function () {
     $response = $this->get(route('register'));
@@ -37,7 +38,7 @@ test('registration screen includes team invitation context', function () {
     );
 });
 
-test('new users can register, verify their email and sign in again', function () {
+test('new users can register and sign in again with the configured email policy', function () {
     Notification::fake();
 
     $response = $this->post(route('register.store'), [
@@ -53,15 +54,23 @@ test('new users can register, verify their email and sign in again', function ()
     $this->assertAuthenticatedAs($user);
     $response->assertRedirect(route('dashboard'));
 
-    $this->get(route('dashboard'))->assertRedirect(route('verification.notice'));
+    if (Features::enabled(Features::emailVerification())) {
+        $this->get(route('dashboard'))->assertRedirect(route('verification.notice'));
+        Notification::assertSentTo($user, VerifyEmail::class, function (VerifyEmail $notification) use ($user) {
+            $this->get($notification->toMail($user)->actionUrl)->assertRedirect(route('dashboard'));
 
-    Notification::assertSentTo($user, VerifyEmail::class, function (VerifyEmail $notification) use ($user) {
-        $this->get($notification->toMail($user)->actionUrl)->assertRedirect(route('dashboard'));
-
-        return true;
-    });
-
-    expect($user->fresh()->hasVerifiedEmail())->toBeTrue();
+            return true;
+        });
+        expect($user->fresh()->hasVerifiedEmail())->toBeTrue();
+    } else {
+        Notification::assertNothingSent();
+        expect($user->fresh()->email_verified_at)->toBeNull();
+        $this->get('/email/verify')->assertNotFound();
+        $this->get(route('dashboard'))->assertOk();
+        $this->get(route('profile.edit'))->assertInertia(fn (Assert $page) => $page->where('verification', null));
+        $this->get(route('appearance.edit'))->assertOk();
+        $this->get(route('vietcoin.index'))->assertOk();
+    }
     $this->post(route('logout'))->assertRedirect(route('home'));
     $this->assertGuest();
 
@@ -74,6 +83,11 @@ test('new users can register, verify their email and sign in again', function ()
 
     $this->assertAuthenticatedAs($user);
     $this->get(route('dashboard'))->assertOk();
+    if (! Features::enabled(Features::emailVerification())) {
+        Notification::assertNothingSent();
+        expect($user->refresh()->email_verified_at)->toBeNull();
+        $this->get(route('games.chess.rooms.index'))->assertOk();
+    }
 });
 
 test('registration rejects a duplicate email and mismatched password confirmation', function () {

@@ -195,8 +195,10 @@ final class Vietcoin
             if ($this->available($admin, lockDebt: true) < self::GUEST_REWARD) {
                 throw ValidationException::withMessages(['reward' => 'Quỹ thưởng đang thiếu Vietcoin. Hãy nhận lại sau.']);
             }
+            $bot = $reward['game'] === 'lieng' ? null : GameBots::opponent($reward['game'], $id);
             $this->record($wallet, 'guest:'.$id, 'guest_win', $reward['game'], self::GUEST_REWARD,
-                counterparty: VietcoinStatement::party('Máy · Game Việt', $adminId, VietcoinAccount::numberFor($adminId)));
+                counterparty: VietcoinStatement::party($bot === null ? 'Máy Liêng' : $bot['name'].' · Máy',
+                    $adminId, VietcoinAccount::numberFor($adminId), $bot['id'] ?? null));
             $this->record($admin, 'guest:'.$id.':out', 'guest_reward', $reward['game'], -self::GUEST_REWARD,
                 counterparty: VietcoinStatement::party($wallet->name, $wallet->id, VietcoinAccount::numberFor($wallet->id)));
 
@@ -284,12 +286,14 @@ final class Vietcoin
             }
         }
         $hand->startWalletTurns($allIn);
+        $botSeats = array_filter($state['seats'], fn (array $seat): bool => $seat['bot']);
         foreach ($wallets as $wallet) {
             $bots = $wallet->id === $adminId;
             $held = $bots ? $reserve : $amount;
             LiengWager::query()->create([
                 'match_id' => $id, 'user_id' => $wallet->id, 'room_id' => $room,
-                'bot_count' => $bots ? count($state['seats']) - count($ids) : 0,
+                'bot_count' => $bots ? count($botSeats) : 0,
+                'bot_ids' => $bots ? array_column($botSeats, 'botId') : null,
                 'reserved' => $held, 'expires_at' => $room === null ? now()->addDay() : null,
                 'solo_hand' => $room === null && ! $bots ? $hand->store() : null,
             ]);
@@ -401,6 +405,7 @@ final class Vietcoin
             $owners[$index] = $seat['bot'] ? $botWager?->user_id : $seat['id'];
         }
         $winner = isset($state['winner']) ? $owners[$state['winner']] : null;
+        $winningBot = isset($state['winner']) ? ($seats[$state['winner']]['botId'] ?? null) : null;
         $settlement = $hand?->settlement();
         $accounts = VietcoinAccount::query()->whereIn('user_id', $ids)->pluck('number', 'user_id');
         $total = 0;
@@ -439,7 +444,7 @@ final class Vietcoin
                     $payer = $seats[$source];
                     $party = VietcoinStatement::party(
                         $payer['bot'] ? $payer['name'].' · Máy' : $payer['name'],
-                        $owners[$source], $accounts->get($owners[$source]),
+                        $owners[$source], $accounts->get($owners[$source]), $payer['botId'] ?? null,
                     );
                     $this->record($wallet, "settle:{$id}:{$wallet->id}:{$source}", 'win', 'lieng', $amount, counterparty: $party);
                 }
@@ -447,6 +452,7 @@ final class Vietcoin
             $wager->update([
                 'status' => $payout > 0 ? 'paid' : ($committed === 0 ? 'refunded' : 'lost'),
                 'winner_id' => $payout > 0 ? $wager->user_id : $winner, 'committed' => $committed, 'payout' => $payout,
+                'winner_bot_id' => $payout === 0 || $wager->user_id === $winner ? $winningBot : null,
                 'solo_hand' => null,
             ]);
         }
@@ -621,6 +627,7 @@ final class Vietcoin
         VietcoinWager::query()->create([
             'id' => $id, 'game' => $game, 'room_id' => $room, 'first_user_id' => $first,
             'second_user_id' => $second, 'amount' => $amount, 'status' => 'held',
+            'bot_id' => $room === null ? GameBots::opponent($game, $id)['id'] : null,
             'expires_at' => $room === null ? now()->addDay() : null,
         ]);
         foreach ($wallets as $wallet) {
@@ -656,10 +663,11 @@ final class Vietcoin
             } elseif (($wallet = $wallets->find($winner)) !== null) {
                 $opponentId = $winner === $wager->first_user_id ? $wager->second_user_id : $wager->first_user_id;
                 $opponent = $wallets->find($opponentId);
-                $party = $opponentId === null
-                    ? VietcoinStatement::party('Máy · Game Việt', null, null)
-                    : VietcoinStatement::party($solo && $opponentId === $wager->second_user_id ? 'Máy · Game Việt' : ($opponent->name ?? 'Tài khoản đã đóng'), $opponentId,
-                        VietcoinAccount::query()->where('user_id', $opponentId)->value('number'));
+                $againstBot = $solo && $opponentId === $wager->second_user_id;
+                $party = VietcoinStatement::party(
+                    $againstBot ? GameBots::label($wager->game, $wager->bot_id) : ($opponent->name ?? 'Tài khoản đã đóng'),
+                    $opponentId, VietcoinAccount::query()->where('user_id', $opponentId)->value('number'), $againstBot ? $wager->bot_id : null,
+                );
                 $this->record($wallet, "return:{$wager->id}:{$wallet->id}", 'stake_return', $wager->game, $wager->amount);
                 $this->record($wallet, "settle:{$wager->id}:{$wallet->id}", 'win', $wager->game, $wager->amount, counterparty: $party);
             }

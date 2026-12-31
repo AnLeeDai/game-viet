@@ -10,7 +10,7 @@ use App\Models\VietcoinTransfer;
 use App\Models\VietcoinWager;
 use Illuminate\Support\Str;
 
-/** @phpstan-type Party array{name: string, userId: ?int, accountNumber: ?string} */
+/** @phpstan-type Party array{name: string, userId: ?int, accountNumber: ?string, botId?: string} */
 final class VietcoinStatement
 {
     private const GAME_VIET = ['name' => 'Game Việt', 'userId' => null, 'accountNumber' => null];
@@ -52,15 +52,21 @@ final class VietcoinStatement
             $wager = $matchId === null ? null : $wagers->get($matchId);
             $lieng = $matchId === null ? null : $liengWagers->get($matchId);
             $opponentId = $wager === null ? null : $this->opponentId($wager, $user->id);
+            $againstBot = $wager?->expires_at !== null && $wager->second_user_id === $opponentId;
             $opponent = $opponentId === null ? null : self::party(
-                $names->get($opponentId) ?? 'Tài khoản đã đóng',
+                $againstBot ? GameBots::label($wager->game, $wager->bot_id) : ($names->get($opponentId) ?? 'Tài khoản đã đóng'),
                 $opponentId,
                 $accounts->get($opponentId),
+                $againstBot ? $wager->bot_id : null,
             );
             $liengWinner = $lieng?->winner_id;
-            $botNote = $entry->kind === 'hold' && $lieng?->bot_count > 0
-                ? "Giữ vốn cho {$lieng->bot_count} máy Liêng. Phần chưa cược được hoàn khi ván kết thúc."
-                : null;
+            $botNote = null;
+            if ($wager?->bot_id !== null && $wager->second_user_id === $user->id) {
+                $botNote = GameBots::label($wager->game, $wager->bot_id)." ({$wager->bot_id})";
+            } elseif ($entry->kind === 'hold' && $lieng?->bot_count > 0) {
+                $bots = array_map(fn (string $id): string => GameBots::ROSTERS['lieng'][$id] ?? $id, $lieng->bot_ids ?? []);
+                $botNote = "Giữ vốn cho {$lieng->bot_count} máy Liêng".($bots ? ' ('.implode(', ', $bots).')' : '').'. Phần chưa cược được hoàn khi ván kết thúc.';
+            }
             $legacyPayout = $entry->kind === 'win' && $entry->counterparty === null;
             $counterparty = $entry->counterparty ?? match ($entry->kind) {
                 'stake_return', 'refund', 'hold' => self::TABLE,
@@ -83,13 +89,15 @@ final class VietcoinStatement
                     ? ($entry->delta > 0 ? $owner : $counterparty)
                     : self::party($transfer->recipient_name, $transfer->recipient_id, $transfer->recipient_account),
                 'opponent' => $opponent,
-                'winner' => match ($wager->winner_id ?? ($entry->kind === 'hold' ? null : $liengWinner)) {
-                    $user->id => $owner,
-                    $opponentId => $opponent,
-                    default => $liengWinner === null ? null : self::party(
-                        $names->get($liengWinner) ?? 'Tài khoản đã đóng', $liengWinner, $accounts->get($liengWinner),
-                    ),
-                },
+                'winner' => $lieng?->winner_bot_id !== null
+                    ? self::party(GameBots::label('lieng', $lieng->winner_bot_id), $liengWinner, $accounts->get($liengWinner), $lieng->winner_bot_id)
+                    : match ($wager->winner_id ?? ($entry->kind === 'hold' ? null : $liengWinner)) {
+                        $user->id => $owner,
+                        $opponentId => $opponent,
+                        default => $liengWinner === null ? null : self::party(
+                            $names->get($liengWinner) ?? 'Tài khoản đã đóng', $liengWinner, $accounts->get($liengWinner),
+                        ),
+                    },
                 'wagerStatus' => $wager->status ?? $lieng?->status,
                 'legacyPayout' => $legacyPayout,
                 'note' => $transfer->note ?? $botNote ?? ($legacyPayout ? 'Bút toán trước đây lưu tổng tiền trả cho ván.' : null),
@@ -112,9 +120,14 @@ final class VietcoinStatement
     }
 
     /** @return Party */
-    public static function party(string $name, ?int $id, ?string $account): array
+    public static function party(string $name, ?int $id, ?string $account, ?string $botId = null): array
     {
-        return ['name' => $name, 'userId' => $id, 'accountNumber' => $account];
+        $party = ['name' => $name, 'userId' => $id, 'accountNumber' => $account];
+        if ($botId !== null) {
+            $party['botId'] = $botId;
+        }
+
+        return $party;
     }
 
     private function matchId(VietcoinEntry $entry): ?string

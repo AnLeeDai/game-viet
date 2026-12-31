@@ -2,6 +2,7 @@
 
 namespace App\Chess;
 
+use App\Arcade\GameBots;
 use PChess\Chess\Board;
 use PChess\Chess\Chess;
 use PChess\Chess\Move;
@@ -211,7 +212,7 @@ class ChessMatch
     /**
      * @return array{
      *     ply: int, pieces: array<string, string>, turn: string, check: ?string, lastMove: ?PlayedMove,
-     *     id: string, mode: string, playerColor: string, version: int, status: string, winner: ?string,
+     *     id: string, mode: string, bot: array{id: string, name: string}|null, playerColor: string, version: int, status: string, winner: ?string,
      *     legalMoves: list<array{from: string, to: string, promotion: ?string}>
      * }
      */
@@ -228,6 +229,7 @@ class ChessMatch
         return $this->frame($position) + [
             'id' => $this->id,
             'mode' => $this->mode,
+            'bot' => $ready && $this->mode === 'computer' ? GameBots::opponent('chess', $this->id) : null,
             'playerColor' => $viewerColor ?? $this->playerColor,
             'version' => $this->version(),
             'status' => $status,

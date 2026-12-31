@@ -8,6 +8,10 @@
 
 Ứng dụng lưu dữ liệu trong `gameviet_schema`. Lệnh `php artisan test` dùng riêng `gameviet_test` và có thể xóa các bảng trong database kiểm thử này.
 
+## Xác thực email
+
+Mặc định `EMAIL_VERIFICATION_REQUIRED=false`. Tài khoản mới và tài khoản chưa xác thực có thể đăng nhập và chơi ngay. Hệ thống giữ nguyên trạng thái xác thực của từng email. Để yêu cầu xác thực trở lại, cấu hình gửi thư, đặt `EMAIL_VERIFICATION_REQUIRED=true` và triển khai lại. Ở local, chạy `php artisan optimize:clear` nếu đang dùng cache cấu hình hoặc route.
+
 ## Khởi tạo quản trị viên
 
 Điền `ADMIN_USERNAME`, `ADMIN_EMAIL` và `ADMIN_PASSWORD` trong `.env` local hoặc Environment của web service trên Render. Tên đăng nhập gồm 3–64 ký tự chữ Latin, số, dấu chấm, gạch ngang hoặc gạch dưới. Mật khẩu cần ít nhất 12 ký tự. Giữ kín các giá trị thật và không đặt tiền tố `VITE_`.
@@ -15,6 +19,8 @@
 Khi cài local, chạy `php artisan db:seed --class=AdminSeeder` sau migration. Trên Render, ứng dụng tự chạy lệnh này mỗi lần khởi động. Seed chỉ tạo một quản trị viên và cấp 1.000.000.000 Vietcoin đúng một lần. Nếu email đã thuộc người chơi khác, seed dừng để tránh cấp nhầm quyền. Sau khi tạo thành công, quản trị viên có thể đổi mật khẩu trong phần Bảo mật. Các lần deploy sau giữ nguyên mật khẩu và số dư hiện tại.
 
 Đăng nhập bằng email hoặc tên quản trị và vào `/admin` để tra cứu, khóa, mở khóa hoặc chuyển Vietcoin cho người chơi. Quỹ máy dùng chung ví này. Cờ vua, cờ tướng và bi-a giữ một phần cược bằng mức người chơi đặt. Mỗi máy Liêng giữ tối đa ba lần mức cọc trước khi chia bài và hoàn phần chưa dùng sau ván. Người chơi có thể chơi thử khi quỹ máy chưa được thiết lập.
+
+Trong `/admin`, chọn **Xem 14 máy** để xem khoản giữ của từng máy theo game. Tên và mã máy do máy chủ quản lý trong `app/Arcade/GameBots.php`. Mã máy dùng để đối chiếu ván đấu và sao kê. Tất cả giao dịch dùng tài khoản Vietcoin của quản trị viên.
 
 ## Triển khai từ GitHub lên Render Free
 
