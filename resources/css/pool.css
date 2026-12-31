@@ -97,7 +97,6 @@
     --pool-felt-light: var(--palette-pool-felt-light);
     --pool-felt-dark: var(--palette-pool-felt-dark);
     --pool-cushion: var(--palette-pool-cushion);
-    --pool-tilt: 19deg;
     --pool-surface-filter: none;
     display: grid;
     justify-items: center;
@@ -129,27 +128,8 @@
     --pool-surface-filter: contrast(0.85) saturate(1.3);
 }
 
-.pool-stage[data-camera='table'] {
-    --pool-tilt: 32deg;
-}
-
-.pool-stage[data-camera='tactical'] {
-    --pool-tilt: 10deg;
-}
-
-.pool-stage[data-view='3d'] .pool-table {
-    transform: rotateX(var(--pool-tilt)) skewX(-7deg) scaleX(0.94);
-    box-shadow:
-        0 0.85rem 0 var(--palette-pool-rail-dark),
-        0 1.4rem 1.5rem var(--palette-pool-shadow);
-}
-
 .pool-stage[data-detail='high'] .pool-felt .pool-ball {
     filter: drop-shadow(0.07em 0.18em 0.12em var(--palette-pool-shadow));
-}
-
-.pool-stage .pool-ball-surface {
-    filter: var(--pool-surface-filter);
 }
 
 .pool-plane-corner {
@@ -414,24 +394,10 @@
 .pool-felt .pool-ball {
     position: absolute;
     width: 2.2%;
-    transform: translate(-50%, -50%) scale(var(--pool-ball-scale, 1));
+    filter: var(--pool-surface-filter);
+    transform: translate(-50%, -50%) scale(var(--pool-ball-scale, 1))
+        rotate(var(--pool-ball-rotation, 0deg));
     pointer-events: none;
-}
-
-.pool-ball-surface {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    border-radius: inherit;
-}
-
-.pool-ball:has(.pool-ball-surface[data-painted]) {
-    background: transparent;
-}
-
-.pool-ball:has(.pool-ball-surface[data-painted]) .pool-ball-number {
-    visibility: hidden;
 }
 
 .pool-felt .pool-ball-number {

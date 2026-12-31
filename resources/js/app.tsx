@@ -1,6 +1,6 @@
 import { createInertiaApp } from '@inertiajs/react';
 import { Container } from '@/components/container';
-import { RefreshAccountOnHistory } from '@/components/refresh-account-on-history';
+import { AccountSync } from '@/components/account-sync';
 import { ToastViewport } from '@/components/toast';
 
 void createInertiaApp({
@@ -13,7 +13,7 @@ void createInertiaApp({
                 <Container as="main" size="full" gutter={false} fill>
                     {app}
                 </Container>
-                <RefreshAccountOnHistory
+                <AccountSync
                     initialAuth={page.props.auth}
                     initialBalance={page.props.vietcoinBalance}
                 />

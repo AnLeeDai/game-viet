@@ -16,4 +16,9 @@ return [
         'category' => 'Chiến thuật',
         'description' => 'Vượt sông, bày thế và chiếu tướng. Đấu máy, chơi cùng thiết bị hoặc thi đấu online.',
     ],
+    'lieng' => [
+        'title' => 'Liêng',
+        'category' => 'Bài',
+        'description' => 'Chơi Liêng ba lá, đấu với 5 máy hoặc mời bạn vào phòng tối đa 6 người.',
+    ],
 ];

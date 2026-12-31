@@ -24,21 +24,19 @@ class ChessController extends Controller
 
     public function show(Request $request): Response
     {
-        $match = $this->current($request);
-        if ($match === null || $match->statusAtCurrentPosition() !== 'playing') {
-            $match = new ChessMatch((string) Str::uuid(), 'computer', 'w');
-        }
-
-        $request->session()->put('chess.match', $match->store());
-        $awaitingStart = $match->version() === 0 && $request->session()->get('chess.configuredMatch') !== $match->id;
-        if ($awaitingStart) {
-            $request->session()->put('chess.preview', $match->id);
-        }
+        $previous = $this->current($request);
+        $match = new ChessMatch((string) Str::uuid(), 'computer', 'w');
+        $this->wallet->startSolo($request, 'chess', $match->id, $previous?->id, 'computer', 0);
+        $request->session()->put([
+            'chess.match' => $match->store(),
+            'chess.preview' => $match->id,
+        ]);
+        $request->session()->forget('chess.configuredMatch');
 
         return Inertia::render('chess', [
-            'game' => $match->snapshot(ready: ! $awaitingStart),
+            'game' => $match->snapshot(ready: false),
             ...$this->wallet->playProps($request, $match->id),
-            'needsStakeChoice' => $awaitingStart,
+            'needsStakeChoice' => true,
             'csrfToken' => $request->session()->token(),
             'endpoints' => [
                 'start' => route('games.chess.start', absolute: false),
@@ -60,7 +58,6 @@ class ChessController extends Controller
         $this->computerMove($match, $computer);
         $this->wallet->startSolo($request, 'chess', $match->id, $this->current($request)?->id, $settings['mode'], $settings['stake'] ?? 0);
         $request->session()->forget('chess.preview');
-        $request->session()->put('chess.configuredMatch', $match->id);
         $request->session()->put('chess.match', $match->store());
 
         return $this->response($match, 0);

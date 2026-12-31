@@ -46,7 +46,7 @@ class HandleInertiaRequests extends Middleware
             'auth' => Inertia::always([
                 'user' => $user,
             ]),
-            'vietcoinBalance' => $user?->vietcoin_balance,
+            'vietcoinBalance' => $user === null ? null : app(Vietcoin::class)->available($user),
             'vietcoinMaxStake' => Vietcoin::MAX_STAKE,
             'canRegister' => Route::has('register'),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',

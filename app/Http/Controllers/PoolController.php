@@ -22,21 +22,19 @@ class PoolController extends Controller
 
     public function show(Request $request): Response
     {
-        $match = $this->current($request);
-        if ($match === null || $match->statusAtCurrentPosition() !== 'playing') {
-            $match = new PoolMatch((string) Str::uuid(), 'computer', 'w');
-        }
-
-        $request->session()->put('pool.match', $match->store(keepMotion: false));
-        $awaitingStart = $match->version() === 0 && $request->session()->get('pool.configuredMatch') !== $match->id;
-        if ($awaitingStart) {
-            $request->session()->put('pool.preview', $match->id);
-        }
+        $previous = $this->current($request);
+        $match = new PoolMatch((string) Str::uuid(), 'computer', 'w');
+        $this->wallet->startSolo($request, 'pool', $match->id, $previous?->id, 'computer', 0);
+        $request->session()->put([
+            'pool.match' => $match->store(),
+            'pool.preview' => $match->id,
+        ]);
+        $request->session()->forget('pool.configuredMatch');
 
         return Inertia::render('pool', [
-            'game' => $match->snapshot(ready: ! $awaitingStart),
+            'game' => $match->snapshot(ready: false),
             ...$this->wallet->playProps($request, $match->id),
-            'needsStakeChoice' => $awaitingStart,
+            'needsStakeChoice' => true,
             'csrfToken' => $request->session()->token(),
             'endpoints' => [
                 'start' => route('games.pool.start', absolute: false),
@@ -58,7 +56,6 @@ class PoolController extends Controller
 
         $this->wallet->startSolo($request, 'pool', $match->id, $this->current($request)?->id, $data['mode'], $data['stake'] ?? 0);
         $request->session()->forget('pool.preview');
-        $request->session()->put('pool.configuredMatch', $match->id);
 
         return $this->save($request, $match, 0);
     }
@@ -162,7 +159,7 @@ class PoolController extends Controller
     private function save(Request $request, PoolMatch $match, int $after): JsonResponse
     {
         $this->wallet->finishSolo($request, 'pool', $match);
-        $request->session()->put('pool.match', $match->store(keepMotion: false));
+        $request->session()->put('pool.match', $match->store());
 
         return response()->json([
             'game' => $match->snapshot(), 'frames' => $match->framesAfter($after),

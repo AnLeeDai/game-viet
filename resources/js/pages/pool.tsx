@@ -28,6 +28,7 @@ import { AnimatedPoolTable } from '@/components/pool/animated-table';
 import {
     playPoolResult,
     preloadPoolAudio,
+    stopPoolAudio,
     unlockPoolAudio,
 } from '@/components/pool/audio';
 import { PoolBall } from '@/components/pool/table';
@@ -346,13 +347,14 @@ export default function Pool(props: PoolProps) {
     useEffect(() => {
         if (!sound) return;
         preloadPoolAudio();
-        document.addEventListener('pointerdown', unlockPoolAudio, {
-            once: true,
-        });
-        document.addEventListener('keydown', unlockPoolAudio, { once: true });
+        document.addEventListener('pointerdown', unlockPoolAudio);
+        document.addEventListener('keydown', unlockPoolAudio);
+        window.addEventListener('pagehide', stopPoolAudio);
         return () => {
             document.removeEventListener('pointerdown', unlockPoolAudio);
             document.removeEventListener('keydown', unlockPoolAudio);
+            window.removeEventListener('pagehide', stopPoolAudio);
+            stopPoolAudio();
         };
     }, [sound]);
 

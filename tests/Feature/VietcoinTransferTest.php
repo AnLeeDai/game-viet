@@ -109,7 +109,7 @@ test('statement pages expose older records and wager references without showing 
     $first = $this->get(route('vietcoin.index'))->assertInertia(fn (Assert $page) => $page
         ->has('entries', 20)
         ->where('entries.0.kind', 'hold')->where('entries.0.matchId', $match)
-        ->where('entries.0.from.userId', $user->id)->where('entries.0.to.name', 'Game Việt')
+        ->where('entries.0.from.userId', $user->id)->where('entries.0.to.name', 'Quỹ cược')
         ->where('statement.previous', null)->whereType('statement.next', 'string'));
     $next = data_get($first->viewData('page'), 'props.statement.next');
     $this->get($next)->assertInertia(fn (Assert $page) => $page->has('entries', 2)

@@ -42,9 +42,11 @@ test('both games debit one wallet and a repeated winning shot pays only once', f
         ->assertJsonPath('game.winner', 'w')->assertJsonPath('wager.payout', 10000)->assertJsonPath('walletBalance', 10000);
     $this->postJson(route('games.pool.shot'), $shot)->assertConflict()->assertJsonPath('walletBalance', 10000);
     expect($player->refresh()->vietcoin_balance)->toBe(10000);
-    $this->assertDatabaseCount('vietcoin_entries', 3);
+    $this->assertDatabaseCount('vietcoin_entries', 4);
     $this->get(route('vietcoin.index'))->assertInertia(fn (Assert $page) => $page
-        ->component('vietcoin')->where('vietcoinBalance', 10000)->has('entries', 3));
+        ->component('vietcoin')->where('vietcoinBalance', 10000)->has('entries', 4)
+        ->where('entries.0.kind', 'win')->where('entries.0.from.name', 'Máy · Game Việt')->where('entries.0.delta', 5000)
+        ->where('entries.1.kind', 'stake_return')->where('entries.1.delta', 5000));
 });
 
 test('a drawn chess match returns exactly the held stake', function () {
@@ -176,12 +178,12 @@ test('a preview requires setup and any affordable whole-coin stake can start a m
 
     $id = $this->postJson(route("games.{$game}.start"), $settings + ['stake' => 737])
         ->assertOk()->assertJsonPath('wager.stake', 737)->assertJsonPath('walletBalance', 9263)->json('game.id');
-    $this->get($path)->assertInertia(fn (Assert $page) => $page->where('needsStakeChoice', false));
-    $this->postJson(route("games.{$game}.resign"), ['id' => $id, 'version' => 0])
-        ->assertOk()->assertJsonPath('walletBalance', 9263)->assertJsonPath('wager.status', 'lost');
     $this->get($path)->assertInertia(fn (Assert $page) => $page
         ->where('needsStakeChoice', true)->where('game.version', 0)->where('wager', null));
     expect(session($game.'.match')['id'])->not->toBe($id);
+    $this->assertDatabaseHas('vietcoin_wagers', ['id' => $id, 'status' => 'lost']);
+    $this->postJson(route("games.{$game}.resign"), ['id' => $id, 'version' => 0])
+        ->assertConflict()->assertJsonPath('walletBalance', 9263);
 })->with([
     ['chess', '/game-online/co-vua', 'move', ['from' => 'e2', 'to' => 'e4']],
     ['pool', '/game-online/bi-a', 'shot', ['angle' => 0, 'power' => 100]],

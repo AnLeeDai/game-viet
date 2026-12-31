@@ -38,7 +38,7 @@ final class PoolMatch
     }
 
     /** @return StoredMatch */
-    public function store(bool $keepMotion = true): array
+    public function store(bool $keepMotion = false): array
     {
         return $keepMotion ? $this->state : ['motion' => null] + $this->state;
     }

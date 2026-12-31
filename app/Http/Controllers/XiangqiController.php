@@ -23,21 +23,19 @@ class XiangqiController extends Controller
 
     public function show(Request $request): Response
     {
-        $match = $this->current($request);
-        if ($match === null || $match->statusAtCurrentPosition() !== 'playing') {
-            $match = new XiangqiMatch((string) Str::uuid(), 'computer', 'w');
-        }
-
-        $request->session()->put('xiangqi.match', $match->store());
-        $awaitingStart = $match->version() === 0 && $request->session()->get('xiangqi.configuredMatch') !== $match->id;
-        if ($awaitingStart) {
-            $request->session()->put('xiangqi.preview', $match->id);
-        }
+        $previous = $this->current($request);
+        $match = new XiangqiMatch((string) Str::uuid(), 'computer', 'w');
+        $this->wallet->startSolo($request, 'xiangqi', $match->id, $previous?->id, 'computer', 0);
+        $request->session()->put([
+            'xiangqi.match' => $match->store(),
+            'xiangqi.preview' => $match->id,
+        ]);
+        $request->session()->forget('xiangqi.configuredMatch');
 
         return Inertia::render('xiangqi', [
-            'game' => $match->snapshot(ready: ! $awaitingStart),
+            'game' => $match->snapshot(ready: false),
             ...$this->wallet->playProps($request, $match->id),
-            'needsStakeChoice' => $awaitingStart,
+            'needsStakeChoice' => true,
             'csrfToken' => $request->session()->token(),
             'endpoints' => [
                 'start' => route('games.xiangqi.start', absolute: false),
@@ -59,7 +57,6 @@ class XiangqiController extends Controller
         $computer->takeTurn($match);
         $this->wallet->startSolo($request, 'xiangqi', $match->id, $this->current($request)?->id, $settings['mode'], $settings['stake'] ?? 0);
         $request->session()->forget('xiangqi.preview');
-        $request->session()->put('xiangqi.configuredMatch', $match->id);
         $request->session()->put('xiangqi.match', $match->store());
 
         return $this->response($match, 0);

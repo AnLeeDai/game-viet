@@ -29,6 +29,18 @@ const styles = {
             { value: 'jade', label: 'Bi phủ mờ' },
         ],
     },
+    lieng: {
+        board: [
+            { value: 'walnut', label: 'Nỉ xanh lục' },
+            { value: 'marble', label: 'Nỉ xanh lam' },
+            { value: 'slate', label: 'Nỉ đỏ rượu' },
+        ],
+        pieces: [
+            { value: 'classic', label: 'Bài ngà cổ điển' },
+            { value: 'alloy', label: 'Bài bạch kim' },
+            { value: 'jade', label: 'Bài ngọc lục' },
+        ],
+    },
 };
 
 export function GraphicsControls({
@@ -40,14 +52,19 @@ export function GraphicsControls({
 }) {
     const options = { ...graphicsOptions, ...styles[game] };
     const settings: { setting: keyof GraphicsPreferences; label: string }[] = [
-        { setting: 'view', label: 'Chế độ hiển thị' },
         { setting: 'backdrop', label: 'Phông cảnh' },
         { setting: 'board', label: 'Mặt bàn' },
-        { setting: 'pieces', label: game === 'pool' ? 'Bộ bi' : 'Bộ quân cờ' },
+        {
+            setting: 'pieces',
+            label:
+                game === 'pool'
+                    ? 'Bộ bi'
+                    : game === 'lieng'
+                      ? 'Bộ bài'
+                      : 'Bộ quân cờ',
+        },
         { setting: 'detail', label: 'Chất lượng' },
     ];
-    if (graphics.view === '3d')
-        settings.splice(4, 0, { setting: 'camera', label: 'Góc nhìn' });
 
     return (
         <Modal

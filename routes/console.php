@@ -1,6 +1,8 @@
 <?php
 
 use App\Arcade\Vietcoin;
+use App\Lieng\Loans;
+use App\Lieng\Rooms;
 use App\Models\ChessRoom;
 use App\Models\ChessRoomPresence;
 use App\Models\TeamInvitation;
@@ -15,6 +17,15 @@ if (! app()->runningUnitTests()) {
         ->everyTenSeconds()
         ->onOneServer()
         ->withoutOverlapping();
+
+    Schedule::call(fn () => app(Rooms::class)->prune())
+        ->everyTenSeconds()->name('lieng:prune')->onOneServer()->withoutOverlapping();
+
+    Schedule::call(fn () => app(Vietcoin::class)->reconcileLieng())
+        ->everyMinute()->name('lieng:reconcile')->onOneServer()->withoutOverlapping();
+
+    Schedule::call(fn () => app(Loans::class)->collectPending())
+        ->everyTenSeconds()->name('vietcoin:collect-loans')->onOneServer()->withoutOverlapping();
 
     Schedule::call(fn () => app(Vietcoin::class)->reconcile())
         ->everyTenSeconds()->name('vietcoin:reconcile')->onOneServer()->withoutOverlapping();

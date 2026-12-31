@@ -2,6 +2,7 @@
 
 namespace App\Arcade;
 
+use App\Models\LiengWager;
 use App\Models\User;
 use App\Models\VietcoinAccount;
 use App\Models\VietcoinEntry;
@@ -14,10 +15,14 @@ final class VietcoinStatement
 {
     private const GAME_VIET = ['name' => 'Game Việt', 'userId' => null, 'accountNumber' => null];
 
+    private const TABLE = ['name' => 'Quỹ cược', 'userId' => null, 'accountNumber' => null];
+
+    private const LEGACY_PAYOUT = ['name' => 'Quyết toán cũ', 'userId' => null, 'accountNumber' => null];
+
     /**
      * @return array{
      *     entries: list<array{id: int, reference: string, kind: string, game: ?string, matchId: ?string, delta: int, balanceAfter: int,
-     *         date: ?string, from: Party, to: Party, opponent: ?Party, winner: ?Party, wagerStatus: ?string, note: ?string}>,
+     *         date: ?string, from: Party, to: Party, opponent: ?Party, winner: ?Party, wagerStatus: ?string, note: ?string, legacyPayout: bool}>,
      *     statement: array{direction: string, next: ?string, previous: ?string}
      * }
      */
@@ -33,8 +38,9 @@ final class VietcoinStatement
         $matchIds = collect($page->items())
             ->map(fn (VietcoinEntry $entry) => $this->matchId($entry))->filter()->unique()->all();
         $wagers = VietcoinWager::query()->whereKey($matchIds)->get()->keyBy('id');
-        $opponentIds = $wagers->map(fn (VietcoinWager $wager) => $this->opponentId($wager, $user->id))
-            ->filter()->unique()->all();
+        $liengWagers = LiengWager::query()->where('user_id', $user->id)->whereIn('match_id', $matchIds)->get()->keyBy('match_id');
+        $opponentIds = $wagers->toBase()->map(fn (VietcoinWager $wager) => $this->opponentId($wager, $user->id))
+            ->merge($liengWagers->pluck('winner_id'))->filter()->unique()->all();
         $names = User::query()->whereKey($opponentIds)->pluck('name', 'id');
         $accounts = VietcoinAccount::query()->whereIn('user_id', $opponentIds)->pluck('number', 'user_id');
         $owner = self::party($user->name, $user->id, $account);
@@ -44,12 +50,20 @@ final class VietcoinStatement
             $transfer = $entry->transfer;
             $matchId = $this->matchId($entry);
             $wager = $matchId === null ? null : $wagers->get($matchId);
+            $lieng = $matchId === null ? null : $liengWagers->get($matchId);
             $opponentId = $wager === null ? null : $this->opponentId($wager, $user->id);
             $opponent = $opponentId === null ? null : self::party(
                 $names->get($opponentId) ?? 'Tài khoản đã đóng',
                 $opponentId,
                 $accounts->get($opponentId),
             );
+            $liengWinner = $lieng?->winner_id;
+            $legacyPayout = $entry->kind === 'win' && $entry->counterparty === null;
+            $counterparty = $entry->counterparty ?? match ($entry->kind) {
+                'stake_return', 'refund', 'hold' => self::TABLE,
+                'win' => self::LEGACY_PAYOUT,
+                default => self::GAME_VIET,
+            };
             $entries[] = [
                 'id' => $entry->id,
                 'reference' => $transfer === null ? 'VC-'.str_pad((string) $entry->id, 8, '0', STR_PAD_LEFT) : self::transferReference($transfer),
@@ -60,19 +74,22 @@ final class VietcoinStatement
                 'balanceAfter' => $entry->balance_after,
                 'date' => $entry->created_at?->toIso8601String(),
                 'from' => $transfer === null
-                    ? ($entry->delta > 0 ? self::GAME_VIET : $owner)
+                    ? ($entry->delta > 0 ? $counterparty : $owner)
                     : self::party($transfer->sender_name, $transfer->sender_id, $transfer->sender_account),
                 'to' => $transfer === null
-                    ? ($entry->delta > 0 ? $owner : self::GAME_VIET)
+                    ? ($entry->delta > 0 ? $owner : $counterparty)
                     : self::party($transfer->recipient_name, $transfer->recipient_id, $transfer->recipient_account),
                 'opponent' => $opponent,
-                'winner' => match ($wager?->winner_id) {
+                'winner' => match ($wager->winner_id ?? ($entry->kind === 'hold' ? null : $liengWinner)) {
                     $user->id => $owner,
                     $opponentId => $opponent,
-                    default => null,
+                    default => $liengWinner === null ? null : self::party(
+                        $names->get($liengWinner) ?? 'Tài khoản đã đóng', $liengWinner, $accounts->get($liengWinner),
+                    ),
                 },
-                'wagerStatus' => $wager?->status,
-                'note' => $transfer?->note,
+                'wagerStatus' => $wager->status ?? $lieng?->status,
+                'legacyPayout' => $legacyPayout,
+                'note' => $transfer->note ?? ($legacyPayout ? 'Bút toán trước đây lưu tổng tiền trả cho ván.' : null),
             ];
         }
 
@@ -92,14 +109,14 @@ final class VietcoinStatement
     }
 
     /** @return Party */
-    public static function party(string $name, int $id, ?string $account): array
+    public static function party(string $name, ?int $id, ?string $account): array
     {
         return ['name' => $name, 'userId' => $id, 'accountNumber' => $account];
     }
 
     private function matchId(VietcoinEntry $entry): ?string
     {
-        if (! in_array($entry->kind, ['hold', 'win', 'refund', 'guest_win'], true)) {
+        if (! in_array($entry->kind, ['hold', 'win', 'refund', 'stake_return', 'guest_win'], true)) {
             return null;
         }
         $matchId = explode(':', $entry->event_key)[1] ?? '';

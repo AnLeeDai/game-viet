@@ -1,10 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
 export const graphicsOptions = {
-    view: [
-        { value: '2d', label: '2D · Từ trên xuống' },
-        { value: '3d', label: '3D · Phối cảnh' },
-    ],
     backdrop: [
         { value: 'lantern', label: 'Thư phòng đèn lồng' },
         { value: 'moon', label: 'Vọng lâu dưới trăng' },
@@ -20,14 +16,9 @@ export const graphicsOptions = {
         { value: 'alloy', label: 'Bạc và đồng' },
         { value: 'jade', label: 'Ngọc lam và hổ phách' },
     ],
-    camera: [
-        { value: 'table', label: 'Thấp' },
-        { value: 'classic', label: 'Tiêu chuẩn' },
-        { value: 'tactical', label: 'Toàn cảnh' },
-    ],
     detail: [
         { value: 'balanced', label: 'Cân bằng' },
-        { value: 'high', label: 'Cao · Bóng đổ động' },
+        { value: 'high', label: 'Cao · Bóng đổ' },
     ],
 } as const;
 
@@ -38,15 +29,14 @@ export type GraphicsPreferences = {
 };
 
 const defaults: GraphicsPreferences = {
-    view: '2d',
     backdrop: 'lantern',
     board: 'walnut',
     pieces: 'classic',
-    camera: 'classic',
+
     detail: 'balanced',
 };
 
-export type GraphicsGame = 'chess' | 'xiangqi' | 'pool';
+export type GraphicsGame = 'chess' | 'xiangqi' | 'pool' | 'lieng';
 
 function parseValue<Key extends keyof GraphicsPreferences>(
     setting: Key,
@@ -68,11 +58,10 @@ function graphicsStore(game: GraphicsGame) {
                 localStorage.getItem(key) ?? '{}',
             ) as Partial<GraphicsPreferences> | null;
             return {
-                view: parseValue('view', saved?.view),
                 backdrop: parseValue('backdrop', saved?.backdrop),
                 board: parseValue('board', saved?.board),
                 pieces: parseValue('pieces', saved?.pieces),
-                camera: parseValue('camera', saved?.camera),
+
                 detail: parseValue('detail', saved?.detail),
             };
         } catch {
@@ -126,6 +115,7 @@ const stores = {
     chess: graphicsStore('chess'),
     xiangqi: graphicsStore('xiangqi'),
     pool: graphicsStore('pool'),
+    lieng: graphicsStore('lieng'),
 };
 
 export function setGraphicsPreference(

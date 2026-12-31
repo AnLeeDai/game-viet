@@ -1,0 +1,222 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Arcade\Vietcoin;
+use App\Lieng\Hand;
+use App\Models\LiengWager;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\In;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/** @phpstan-import-type State from Hand */
+final class LiengController extends Controller
+{
+    public function __construct(private readonly Vietcoin $wallet) {}
+
+    public function show(Request $request): Response
+    {
+        $hand = $this->current($request);
+        if ($hand !== null && $hand->nextAt() === null) {
+            DB::transaction(fn () => $this->closeSolo($hand, $request->user()?->id), 3);
+        }
+        $request->session()->forget(['lieng.hand', 'lieng.owner']);
+
+        return Inertia::render('lieng', $this->view($request, null) + [
+            'csrfToken' => $request->session()->token(),
+            'endpoints' => [
+                'start' => route('games.lieng.start', absolute: false),
+                'act' => route('games.lieng.act', absolute: false),
+                'next' => route('games.lieng.next', absolute: false),
+            ],
+        ]);
+    }
+
+    public function start(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'mode' => ['required', Rule::in(['computer'])],
+            'stake' => Vietcoin::stakeRules(),
+        ]);
+        $stake = $data['stake'] ?? 0;
+        $user = $request->user();
+        if ($stake > 0 && $user === null) {
+            throw ValidationException::withMessages(['stake' => 'Đăng nhập để đặt Vietcoin.']);
+        }
+        $previous = $this->current($request);
+
+        return $this->deal($request, $stake, $previous);
+    }
+
+    public function next(Request $request): JsonResponse
+    {
+        $data = $request->validate(self::revisionRules());
+        $previous = $this->current($request);
+        $nextAt = $previous?->nextAt();
+        if ($previous === null || $previous->store()['id'] !== $data['id']
+            || $previous->store()['version'] !== $data['version'] || $nextAt === null || $nextAt > now()->getTimestamp()) {
+            return $this->conflict($request, $previous);
+        }
+
+        return $this->deal($request, $previous->store()['stake'], $previous);
+    }
+
+    private function deal(Request $request, int $stake, ?Hand $previous): JsonResponse
+    {
+        $user = $request->user();
+        $dealer = $previous === null ? 0 : ($previous->store()['dealer'] + 1) % Hand::MAX_SEATS;
+        $players = [['id' => $user?->id, 'name' => $user->name ?? 'Bạn', 'bot' => false]];
+        foreach (['An', 'Bình', 'Chi', 'Duy', 'Linh'] as $name) {
+            $players[] = ['id' => null, 'name' => $name, 'bot' => true];
+        }
+        $hand = DB::transaction(function () use ($previous, $players, $stake, $dealer, $user): Hand {
+            $hand = Hand::deal($players, 'computer', $stake, $dealer, walletBetting: true);
+            if ($previous !== null) {
+                $this->closeSolo($previous, $user?->id);
+            }
+            if ($user !== null && ! $this->wallet->holdLieng($hand, [$user->id])) {
+                throw ValidationException::withMessages(['stake' => 'Số dư hiện không đủ mức cọc. Hãy chọn mức cọc thấp hơn.']);
+            }
+            if ($hand->nextAt() !== null) {
+                $this->wallet->finishLieng($hand);
+            }
+
+            return $hand;
+        }, 3);
+        $this->save($request, $hand);
+
+        return response()->json($this->view($request, $hand));
+    }
+
+    private function closeSolo(Hand $hand, ?int $userId): void
+    {
+        if ($hand->store()['stake'] > 0 && $hand->nextAt() === null && $userId !== null
+            && ($wager = $this->soloWager($hand->store()['id'], $userId, lock: true)) !== null) {
+            $this->wallet->closeSoloLieng(new Hand($wager->solo_hand ?? $hand->store()));
+        }
+    }
+
+    public function act(Request $request): JsonResponse
+    {
+        $data = $request->validate(self::moveRules(solo: true));
+        $hand = $this->current($request);
+        if ($hand === null || $data['id'] !== $hand->store()['id'] || $data['version'] !== $hand->store()['version']) {
+            return $this->conflict($request, $hand);
+        }
+
+        $state = $hand->store();
+        $action = $data['action'];
+        $userId = $request->user()?->id;
+        try {
+            $hand = DB::transaction(function () use ($state, $action, $data, $userId): ?Hand {
+                $wager = null;
+                if ($state['stake'] > 0 && $userId !== null) {
+                    $wager = $this->soloWager($state['id'], $userId, lock: true);
+                    if ($wager === null || ($wager->solo_hand['version'] ?? $state['version']) !== $data['version']) {
+                        return null;
+                    }
+                }
+                $hand = new Hand($wager->solo_hand ?? $state);
+                if ($action === 'computer' && $hand->computerTurn()) {
+                    $hand->compute($this->wallet->liengBalances($hand, lock: true));
+                } else {
+                    $this->wallet->playLieng($hand, 0, $action, $data['amount'] ?? null);
+                }
+                if ($hand->nextAt() !== null) {
+                    $this->wallet->finishLieng($hand);
+                } else {
+                    $wager?->update(['solo_hand' => $hand->store()]);
+                }
+
+                return $hand;
+            }, 3);
+        } catch (ValidationException $error) {
+            return response()->json($this->view($request, $hand) + ['errors' => $error->errors()], 422);
+        }
+        if ($hand === null) {
+            return $this->conflict($request, $this->current($request));
+        }
+
+        if ($hand->store()['winner'] !== null) {
+            if ($request->user() === null && $hand->store()['winner'] === 0) {
+                $request->session()->put('vietcoin.guestReward', [
+                    'id' => $state['id'], 'game' => 'lieng', 'amount' => Vietcoin::GUEST_REWARD,
+                ]);
+            }
+        }
+        $this->save($request, $hand);
+
+        return response()->json($this->view($request, $hand));
+    }
+
+    /** @return array<string, list<string>> */
+    public static function revisionRules(): array
+    {
+        return ['id' => ['required', 'uuid'], 'version' => ['required', 'integer:strict', 'min:0']];
+    }
+
+    /** @return array<string, list<string|Rule|In>> */
+    public static function moveRules(bool $solo = false): array
+    {
+        $actions = ['check', 'call', 'raise', 'fold', 'all-in'];
+        if ($solo) {
+            $actions[] = 'computer';
+        }
+
+        return [
+            ...self::revisionRules(),
+            'action' => ['required', Rule::in($actions)],
+            'amount' => ['required_if:action,all-in', 'integer:strict', 'min:0'],
+        ];
+    }
+
+    private function conflict(Request $request, ?Hand $hand): JsonResponse
+    {
+        return response()->json($this->view($request, $hand) + ['message' => 'Ván đã thay đổi hoặc chưa tới giờ chia bài.'], 409);
+    }
+
+    private function current(Request $request): ?Hand
+    {
+        /** @var State|null $state */
+        $state = $request->session()->get('lieng.hand');
+        if ($state === null || $state['mode'] !== 'computer' || $request->session()->get('lieng.owner') !== $request->user()?->id) {
+            return null;
+        }
+        if ($state['winner'] === null && $state['stake'] > 0) {
+            $userId = $request->user()?->id;
+            $wager = $userId === null ? null : $this->soloWager($state['id'], $userId);
+
+            return $wager === null ? null : new Hand($wager->solo_hand ?? $state);
+        }
+
+        return new Hand($state);
+    }
+
+    private function soloWager(string $id, int $userId, bool $lock = false): ?LiengWager
+    {
+        $query = LiengWager::query()->where('match_id', $id)->where('user_id', $userId)
+            ->whereNull('room_id')->where('status', 'held')->where('expires_at', '>', now());
+
+        return ($lock ? $query->lockForUpdate() : $query)->first();
+    }
+
+    private function save(Request $request, Hand $hand): void
+    {
+        $request->session()->put([
+            'lieng.hand' => $hand->store(), 'lieng.owner' => $request->user()?->id,
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function view(Request $request, ?Hand $hand): array
+    {
+        $wallet = $this->wallet->liengProps($request, $hand?->store()['id']);
+
+        return ['game' => $hand === null ? null : $this->wallet->liengView($hand, 0), ...$wallet];
+    }
+}

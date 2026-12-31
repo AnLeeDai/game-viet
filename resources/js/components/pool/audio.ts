@@ -27,6 +27,13 @@ export function preloadPoolAudio() {
     });
 }
 
+export function stopPoolAudio() {
+    const previous = context;
+    context = undefined;
+    decoding = false;
+    if (previous) void previous.close().catch(() => {});
+}
+
 export function unlockPoolAudio() {
     try {
         context ??= new AudioContext();
@@ -39,13 +46,13 @@ export function unlockPoolAudio() {
             void request
                 ?.then((buffer) => current.decodeAudioData(buffer))
                 .then((buffer) => {
-                    foley = buffer;
+                    if (context === current) foley = buffer;
                 })
                 .catch(() => {
-                    request = undefined;
+                    if (context === current) request = undefined;
                 })
                 .finally(() => {
-                    decoding = false;
+                    if (context === current) decoding = false;
                 });
         }
     } catch {
@@ -81,7 +88,12 @@ export function playPoolResult(outcome: GameOutcome) {
 
     void resultAudio
         .then((buffer) => {
-            if (audio.state !== 'running' || document.hidden) return;
+            if (
+                context !== audio ||
+                audio.state !== 'running' ||
+                document.hidden
+            )
+                return;
             const { offset, length } = resultCues[outcome];
             const source = audio.createBufferSource();
             const gain = audio.createGain();

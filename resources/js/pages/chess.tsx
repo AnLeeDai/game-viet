@@ -105,13 +105,7 @@ function ChessMatch({
     const inFlight = useRef(false);
     const actionEpoch = useRef(0);
     const lastHeartbeat = useRef(0);
-    const audio = useChessSound(
-        room?.status === 'waiting' || room?.status === 'ready'
-            ? 'waiting'
-            : game.status === 'playing'
-              ? 'board'
-              : 'result',
-    );
+    const audio = useChessSound();
     const { playSound } = audio;
     const frame = motion ?? game;
     const possible =

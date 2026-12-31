@@ -30,9 +30,17 @@ import {
     validateStake,
 } from '@/components/vietcoin';
 
+type LobbyRoom = Pick<
+    Room,
+    'code' | 'name' | 'public' | 'status' | 'stake' | 'href'
+> & {
+    occupied?: number;
+    capacity?: number;
+};
+
 export type LobbyProps = {
-    rooms: Room[];
-    mine: Room[];
+    rooms: LobbyRoom[];
+    mine: LobbyRoom[];
     invite: string;
     roomUnavailable: boolean;
     csrfToken: string;
@@ -60,6 +68,7 @@ export function ArcadeRoomLobby({
     tools,
     onJoin,
     onInteract,
+    reserveMultiplier = 1,
 }: LobbyProps & {
     gameName: string;
     title: string;
@@ -67,8 +76,9 @@ export function ArcadeRoomLobby({
     tools?: ReactNode;
     onJoin?: (status: RoomStatus) => void;
     onInteract?: () => void;
+    reserveMultiplier?: number;
 }) {
-    const limit = useStakeLimit();
+    const limit = useStakeLimit(reserveMultiplier);
     const creating = useForm({
         defaultValues: { name: '', public: true, stake: '' },
     });
@@ -76,7 +86,7 @@ export function ArcadeRoomLobby({
     const [interactive, setInteractive] = useState(false);
     const [pending, setPending] = useState<string | null>(null);
     const [error, setError] = useState<string>();
-    const [confirmation, setConfirmation] = useState<Room | null>(null);
+    const [confirmation, setConfirmation] = useState<LobbyRoom | null>(null);
     const inFlight = useRef(false);
 
     useEffect(() => setInteractive(true), []);
@@ -109,14 +119,15 @@ export function ArcadeRoomLobby({
                 body: JSON.stringify(data),
             });
             if (response.ok) {
-                const room: Room = await response.json();
+                const room: LobbyRoom = await response.json();
                 setConfirmation(null);
                 onJoin?.(room.status);
                 router.visit(room.href);
                 return;
             }
             if (response.status === 409 && action === 'join') {
-                const result: { confirmStake: Room } = await response.json();
+                const result: { confirmStake: LobbyRoom } =
+                    await response.json();
                 setConfirmation(result.confirmStake);
             } else if (response.status === 404) {
                 setError('Không tìm thấy phòng với mã này.');
@@ -140,7 +151,7 @@ export function ArcadeRoomLobby({
         }
     }
 
-    function roomRow(room: Room, own: boolean) {
+    function roomRow(room: LobbyRoom, own: boolean) {
         const VisibilityIcon = room.public ? Globe2 : LockKeyhole;
         return (
             <li className="chess-room-row" key={room.code}>
@@ -151,7 +162,9 @@ export function ArcadeRoomLobby({
                     <Text weight="bold">{room.name}</Text>
                     <Text size="sm" tone="muted">
                         {room.code} ·{' '}
-                        {own ? statusNames[room.status] : '1/2 người'}
+                        {own
+                            ? statusNames[room.status]
+                            : `${room.occupied ?? 1}/${room.capacity ?? 2} người`}
                         {room.stake > 0 && ` · ${coinAmount(room.stake)}`}
                     </Text>
                 </div>
@@ -347,6 +360,9 @@ export function ArcadeRoomLobby({
                                         }}
                                         render={({ field, fieldState }) => (
                                             <StakeInput
+                                                reserveMultiplier={
+                                                    reserveMultiplier
+                                                }
                                                 error={
                                                     fieldState.error?.message
                                                 }
@@ -394,7 +410,9 @@ export function ArcadeRoomLobby({
                     confirmation
                         ? confirmation.stake === 0
                             ? 'Phòng này chơi với mức cược 0 Vietcoin.'
-                            : `Mỗi người đặt ${coinAmount(confirmation.stake)} khi cả hai xác nhận sẵn sàng. Người thắng nhận ${coinAmount(confirmation.stake * 2)}.`
+                            : reserveMultiplier > 1
+                              ? `Mức cọc ${coinAmount(confirmation.stake)} được dùng cho các ván tiếp theo. Mỗi ván tạm giữ ${coinAmount(confirmation.stake * reserveMultiplier)} để theo, tố hoặc tất tay.`
+                              : `Mỗi người đặt ${coinAmount(confirmation.stake)} khi cả hai xác nhận sẵn sàng. Người thắng nhận ${coinAmount(confirmation.stake * 2)}.`
                         : undefined
                 }
                 footer={

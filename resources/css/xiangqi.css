@@ -7,7 +7,6 @@
     --xiangqi-surface-dark: var(--palette-xiangqi-edge);
     --xiangqi-ink: var(--palette-xiangqi-line);
     --xiangqi-rim: var(--palette-chess-rim);
-    --xiangqi-tilt: 21deg;
     border: 0;
     background:
         center / cover var(--arcade-scene),
@@ -277,30 +276,8 @@
     --xiangqi-rim: var(--palette-chess-slate-rim);
 }
 
-.xiangqi-stage[data-view='2d']:not([data-backdrop='plain']) .xiangqi-surface {
+.xiangqi-stage:not([data-backdrop='plain']) .xiangqi-surface {
     inset: clamp(0.18rem, 0.65vw, 0.55rem);
-}
-
-.xiangqi-stage[data-view='3d'] .xiangqi-surface {
-    inset: 7% 9%;
-    transform: perspective(110rem) rotateX(var(--xiangqi-tilt));
-    box-shadow:
-        0 0.65rem 0 var(--xiangqi-rim),
-        0 1rem 1.4rem var(--palette-chess-scrim);
-}
-
-.xiangqi-stage[data-camera='table'] {
-    --xiangqi-tilt: 32deg;
-}
-
-.xiangqi-stage[data-camera='tactical'] {
-    --xiangqi-tilt: 11deg;
-}
-
-.xiangqi-stage[data-view='3d'] .xiangqi-disc .xiangqi-piece {
-    box-shadow:
-        0 0.18em 0 var(--palette-chess-rim),
-        0 0.29em 0.26em var(--palette-chess-scrim);
 }
 
 .xiangqi-stage[data-detail='high'] .xiangqi-disc .xiangqi-piece {

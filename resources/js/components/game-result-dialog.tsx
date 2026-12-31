@@ -1,5 +1,6 @@
 import { Flag, Handshake, Trophy } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Button, Modal, ModalClose } from '@/components';
 import type { GameOutcome } from '@/components/game-result-audio';
 import { VietcoinMatchNotice } from '@/components/vietcoin';
@@ -23,11 +24,13 @@ export function GameResultDialog({
     wager,
     guestReward,
     onSound,
+    children,
 }: {
     result: GameResult | null;
     wager: Wager | null;
     guestReward: number | null;
     onSound: (outcome: GameOutcome) => void;
+    children?: ReactNode;
 }) {
     const [dismissed, setDismissed] = useState<string>();
     const sounded = useRef<string | undefined>(undefined);
@@ -77,6 +80,7 @@ export function GameResultDialog({
                 <Icon size={29} strokeWidth={1.8} />
             </span>
             <VietcoinMatchNotice wager={wager} guestReward={guestReward} />
+            {children}
         </Modal>
     );
 }

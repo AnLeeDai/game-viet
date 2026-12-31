@@ -199,70 +199,6 @@
     --chess-rim: var(--palette-chess-slate-rim);
 }
 
-.chess-renderer,
-.chess-canvas {
-    position: absolute;
-    inset: 0;
-    display: block;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-}
-
-.chess-stage:not([data-projected]) .chess-renderer {
-    opacity: 0;
-}
-
-.chess-stage[data-projected] .chess-board {
-    position: absolute;
-    inset: 0 auto auto 0;
-    transform-origin: 0 0;
-    overflow: visible;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-}
-
-.chess-stage[data-projected] .chess-square {
-    background: transparent;
-}
-
-.chess-stage[data-projected] .chess-piece {
-    visibility: hidden;
-}
-
-.chess-stage[data-projected] .chess-square[data-last] {
-    background: color-mix(
-        in srgb,
-        var(--palette-chess-highlight) 29%,
-        transparent
-    );
-}
-
-.chess-stage[data-projected] .chess-square[data-selected] {
-    background: color-mix(
-        in srgb,
-        var(--palette-chess-highlight) 40%,
-        transparent
-    );
-}
-
-.chess-stage[data-projected] .chess-square[data-checked] {
-    background: color-mix(in srgb, var(--palette-chess-alert) 49%, transparent);
-}
-
-.chess-stage[data-projected] .chess-square:focus-visible {
-    outline-color: var(--palette-chess-highlight);
-}
-
-.chess-fallback {
-    margin: 0;
-    color: var(--palette-muted);
-    font-size: 0.82rem;
-    text-align: center;
-}
-
 .chess-board {
     position: relative;
     display: grid;
@@ -528,10 +464,6 @@
         padding: 0;
     }
 
-    .chess-stage[data-projected] {
-        padding: 0.3rem;
-    }
-
     .chess-board {
         border-width: 2px;
         border-radius: 0.42rem;
@@ -603,7 +535,7 @@
     }
 
     .chess-arena:not([data-waiting])
-        :is(.chess-fallback, .chess-match-actions, .chess-sidebar > .ui-card) {
+        :is(.chess-match-actions, .chess-sidebar > .ui-card) {
         grid-column: 2;
     }
 }
@@ -614,6 +546,6 @@
     }
 }
 
-.chess-stage[data-detail='high']:not([data-projected]) .chess-glyph {
+.chess-stage[data-detail='high'] .chess-glyph {
     filter: drop-shadow(0 0.08em 0.06em var(--palette-chess-contact));
 }

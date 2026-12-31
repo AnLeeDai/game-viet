@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { Button, Card, GameLogo, Stack, Text, toast } from '@/components';
 import { ArcadeLayout } from '@/components/arcade-layout';
 import { coinAmount } from '@/components/vietcoin';
+import { LiengWalletLoans } from '@/components/vietcoin/lieng-loans';
+import type { LiengWalletLoan } from '@/components/vietcoin/lieng-loans';
 import { VietcoinStatement } from '@/components/vietcoin/statement';
 import { formatAccount } from '@/components/vietcoin/statement-types';
 import type {
@@ -23,6 +25,8 @@ export default function VietcoinWallet({
     claimStatus,
     entries,
     statement,
+    liengLoans,
+    debtBalance,
 }: {
     account: Party & { accountNumber: string };
     csrfToken: string;
@@ -32,6 +36,8 @@ export default function VietcoinWallet({
     claimStatus: string | null;
     entries: StatementEntry[];
     statement: StatementPage;
+    liengLoans: LiengWalletLoan[];
+    debtBalance: number;
 }) {
     const { vietcoinBalance } = usePage().props;
     const [processing, setProcessing] = useState(false);
@@ -129,6 +135,7 @@ export default function VietcoinWallet({
                             account={account}
                             csrfToken={csrfToken}
                             maxTransfer={maxTransfer}
+                            blocked={debtBalance > 0}
                         />
                         <Text size="sm" tone="muted">
                             Vietcoin dùng trong Game Việt.
@@ -154,6 +161,21 @@ export default function VietcoinWallet({
                     </Card>
                 )}
                 {claimStatus && <Text role="status">{claimStatus}</Text>}
+                <Card title="Dư nợ">
+                    <Stack gap="xs">
+                        <Text weight="bold">{coinAmount(debtBalance)}</Text>
+                        {debtBalance > 0 && (
+                            <Text size="sm" tone="muted">
+                                Ví tự trả khi có tiền vào và đủ số dư trả khoản
+                                vay. Chuyển khoản mở lại sau khi hết dư nợ.
+                            </Text>
+                        )}
+                    </Stack>
+                </Card>
+                <LiengWalletLoans
+                    loans={liengLoans}
+                    balance={vietcoinBalance ?? 0}
+                />
                 <VietcoinStatement entries={entries} statement={statement} />
                 <Text size="sm" tone="muted">
                     ID tài khoản {account.userId} · Số dư khởi tạo{' '}

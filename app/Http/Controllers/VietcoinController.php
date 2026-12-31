@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Arcade\Vietcoin;
 use App\Arcade\VietcoinStatement;
+use App\Lieng\Loans;
 use App\Models\VietcoinAccount;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -14,7 +15,7 @@ use Inertia\Response;
 
 final class VietcoinController extends Controller
 {
-    public function index(Request $request, Vietcoin $wallet, VietcoinStatement $statement): Response
+    public function index(Request $request, Vietcoin $wallet, VietcoinStatement $statement, Loans $loans): Response
     {
         $user = $request->user();
         abort_if($user === null, 401);
@@ -24,6 +25,7 @@ final class VietcoinController extends Controller
             'out' => 'out',
             default => 'all',
         };
+        $outstanding = $loans->outstanding($user);
 
         return Inertia::render('vietcoin', [
             'account' => VietcoinStatement::party($user->name, $user->id, $account),
@@ -33,7 +35,18 @@ final class VietcoinController extends Controller
             'openingBalance' => Vietcoin::OPENING_BALANCE,
             'guestReward' => $wallet->guestReward($request)['amount'] ?? null,
             'claimStatus' => $request->session()->get('vietcoin.claimStatus'),
+            'liengLoans' => $outstanding,
+            'debtBalance' => array_sum(array_map(fn (array $loan): int => $loan['borrowed'] ? $loan['amount'] : 0, $outstanding)),
         ]);
+    }
+
+    public function repayLiengLoan(Request $request, string $loan, Loans $loans): RedirectResponse
+    {
+        $user = $request->user();
+        abort_if($user === null, 401);
+        $loans->repay($user, $loan);
+
+        return to_route('vietcoin.index');
     }
 
     public function previewTransfer(Request $request, Vietcoin $wallet): JsonResponse

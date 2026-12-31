@@ -118,3 +118,9 @@ Hai phông cảnh được tạo bằng công cụ ImageGen tích hợp.
 > Create an original photorealistic wide 16:9 game catalogue cover for Vietnamese Cờ tướng (xiangqi). Low oblique camera view over a traditional polished honey mahogany xiangqi board, where straight intersecting lines and the river are visible, with round ivory and reddish dark-wood flat cylindrical xiangqi discs engraved with subtle individual traditional Chinese characters in black and dark red. Focus on a red disc in central foreground. Warm amber cinema lighting, deep espresso shadows, realistic wood grain, premium understated Vietnamese game portal art. Edge-to-edge composition and subjects in central safe area for cropping. No Western chess pieces, no chessboard checkers, no human hands, no titles, no UI, no logos, no border, no watermark.
 
 Cờ tướng dùng động cơ KuihuaFish, một bản phát triển từ Pikafish, ở phía máy chủ. Gói động cơ có kèm thông tin nguồn và giấy phép trong `node_modules/xiaokuihua-engine-xiangqi/SOURCE.md`.
+
+### Ảnh bìa Liêng
+
+Ảnh `public/images/games/lieng.jpg` được tạo bằng ImageGen tích hợp.
+
+> Original cover art for a premium Vietnamese browser game of Liêng, the Vietnamese three-card game. Cinematic, realistic close-up of exactly three elegant face-down playing cards with original intricate warm copper geometric backs fanned in the foreground and a few low stacks of unbranded ivory and brick red chips nearby. Deep emerald woven table felt, fine wood and brass table rim in the background, warmly lit by a low amber pendant light. Low three-quarter camera, deep espresso shadows, tactile print and cloth. Center the main objects in a crop-safe frame. Wide 16:9 full-bleed photographic composition. No typography, no visible card ranks, no logos, no people, no watermark and no UI.

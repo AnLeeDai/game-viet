@@ -1,0 +1,89 @@
+export type Move = 'check' | 'call' | 'raise' | 'fold' | 'all-in';
+export type Seat = {
+    name: string;
+    bot: boolean;
+    paid: number;
+    awarded: number;
+    returned: number;
+    folded: boolean;
+    allIn: boolean;
+    action: Move | null;
+    cards: number[] | null;
+    rank: string | null;
+};
+
+export type LiengGame = {
+    id: string;
+    mode: 'computer' | 'online';
+    stake: number;
+    seats: Seat[];
+    turn: number;
+    dealer: number;
+    viewer: number | null;
+    version: number;
+    winner: number | null;
+    result: { net: number; outcome: 'win' | 'loss' | 'draw' } | null;
+    showdown: boolean;
+    computerTurn: boolean;
+    deadline: number | null;
+    turnSeconds: number;
+    serverTime: number;
+    lastMove: { seat: number; action: Move } | null;
+    pot: number;
+    toCall: number;
+    nextAt: number | null;
+    actions: Partial<Record<Move, number>>;
+};
+
+export type LiengRoom = {
+    code: string;
+    name: string;
+    stake: number;
+    status: 'waiting' | 'ready' | 'playing' | 'finished' | 'closed';
+    occupied: number;
+    capacity: number;
+    href: string;
+    waitingUntil: number | null;
+    serverTime: number;
+    bots: number;
+    running: boolean;
+    paused: boolean;
+    dealAfter: number | null;
+    nextAt: number | null;
+    notice: string | null;
+    proposal: {
+        id: string;
+        stake: number;
+        endsAt: number;
+        yes: number;
+        no: number;
+        total: number;
+        mine: boolean | null;
+    } | null;
+    requests: { id: number; name: string; stake: number }[];
+    requestedStake: number | null;
+    funding: {
+        required: number;
+        missing: number;
+        hasShortage: boolean;
+        affected: {
+            id: number;
+            name: string;
+            amount: number;
+            waitingForReply: boolean;
+        }[];
+        offer: { id: string; amount: number; lenderName: string } | null;
+        lenders: { id: number; name: string }[];
+        requestedFrom: string | null;
+        requests: { id: string; name: string; amount: number }[];
+    };
+    members: { id: number; name: string; ready: boolean }[];
+};
+
+export const moveNames: Record<Move, string> = {
+    check: 'Xem',
+    call: 'Theo',
+    raise: 'Tố',
+    fold: 'Úp bài',
+    'all-in': 'Tất tay',
+};

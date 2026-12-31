@@ -8,7 +8,6 @@ import {
 } from 'react';
 import { sceneBackdrop } from '@/components/arcade/scene-backdrop';
 import type { GraphicsPreferences } from '@/components/chess/graphics-preferences';
-import { BallSurface } from './ball-surface';
 import type { BallPose, Orientation } from './rolling';
 import { upright } from './rolling';
 import type { Ball, Point, ShotAim } from './types';
@@ -74,6 +73,7 @@ export function PoolBall({
                 x !== undefined && y !== undefined
                     ? ({
                           ...pointStyle(x, y),
+                          '--pool-ball-rotation': `${orientation ?? 0}deg`,
                           '--pool-ball-scale':
                               drop === undefined ? 1 : 1 - drop * 0.65,
                           opacity: drop === undefined ? undefined : 1 - drop,
@@ -83,9 +83,6 @@ export function PoolBall({
             aria-label={number === 0 ? 'Bi cái' : `Bi ${number}`}
         >
             {number > 0 && <span className="pool-ball-number">{number}</span>}
-            {orientation && (
-                <BallSurface number={number} orientation={orientation} />
-            )}
         </span>
     );
 }
@@ -105,7 +102,7 @@ function tablePoint(
     surface: HTMLDivElement,
     event: { clientX: number; clientY: number },
 ): Point {
-    // Read the projected corners so mouse and touch coordinates work with any camera.
+    // Read the corners so touch and mouse coordinates follow the portrait rotation.
     const [origin, right, bottom] = Array.from(surface.children)
         .slice(0, 3)
         .map((corner) => corner.getBoundingClientRect());
@@ -311,15 +308,15 @@ export function PoolTable({
 
     useEffect(() => {
         resetPointer();
-    }, [horizontal, graphics.view, graphics.camera, resetPointer]);
+    }, [horizontal, resetPointer]);
 
     return (
         <div
             className="pool-stage"
-            data-view={graphics.view}
+
             data-board={graphics.board}
             data-pieces={graphics.pieces}
-            data-camera={graphics.camera}
+
             data-detail={graphics.detail}
             style={
                 {

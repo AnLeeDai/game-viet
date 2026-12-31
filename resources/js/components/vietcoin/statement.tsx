@@ -15,7 +15,8 @@ import type { Party, StatementEntry, StatementPage } from './statement-types';
 
 const eventNames: Record<string, string> = {
     hold: 'Đặt cược',
-    win: 'Thắng ván',
+    win: 'Tiền thắng',
+    stake_return: 'Nhận lại tiền cược',
     refund: 'Hoàn cược',
     guest_win: 'Thưởng ván chơi thử',
 };
@@ -24,10 +25,15 @@ const wagerStatuses: Record<string, string> = {
     held: 'Đang giữ cược',
     paid: 'Đã trả thưởng',
     refunded: 'Đã hoàn cược',
-    lost: 'Đã kết thúc',
+    lost: 'Đã quyết toán',
 };
 
-const games = { chess: 'Cờ vua', pool: 'Bi-a 8 bóng', xiangqi: 'Cờ tướng' };
+const games = {
+    chess: 'Cờ vua',
+    pool: 'Bi-a 8 bóng',
+    xiangqi: 'Cờ tướng',
+    lieng: 'Liêng',
+};
 
 const dateFormat = new Intl.DateTimeFormat('vi-VN', {
     day: '2-digit',
@@ -54,6 +60,7 @@ function dateText(date: string | null) {
 function entryName(entry: StatementEntry) {
     if (entry.kind === 'transfer')
         return entry.delta > 0 ? 'Nhận chuyển khoản' : 'Chuyển khoản đi';
+    if (entry.legacyPayout) return 'Tiền trả ván (bút toán cũ)';
     return eventNames[entry.kind] ?? 'Điều chỉnh Vietcoin';
 }
 
@@ -120,7 +127,11 @@ function EntryDetails({
                         <dd>{dateText(entry.date)}</dd>
                     </div>
                     <div>
-                        <dt>Bên gửi</dt>
+                        <dt>
+                            {entry.kind === 'win'
+                                ? 'Nguồn tiền thắng'
+                                : 'Bên gửi'}
+                        </dt>
                         <dd>
                             <PartyInfo party={entry.from} />
                         </dd>

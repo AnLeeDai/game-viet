@@ -53,9 +53,9 @@ export function XiangqiBoard({
             className="chess-stage xiangqi-stage"
             data-board={graphics.board}
             data-backdrop={graphics.backdrop}
-            data-view={graphics.view}
+
             data-detail={graphics.detail}
-            data-camera={graphics.camera}
+
             style={
                 {
                     '--arcade-scene': sceneBackdrop(graphics.backdrop),

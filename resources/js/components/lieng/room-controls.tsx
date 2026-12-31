@@ -1,0 +1,318 @@
+import { Bot, Check, Coins, Copy, LogOut, Play, UserRound } from 'lucide-react';
+import { useId, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import {
+    Button,
+    Card,
+    Input,
+    Modal,
+    ModalClose,
+    Select,
+    Stack,
+    Text,
+    toast,
+} from '@/components';
+import { FormError } from '@/components/form-error';
+import { coinAmount, validateStake } from '@/components/vietcoin';
+import { usePage } from '@inertiajs/react';
+import type { LiengRoom } from './types';
+import { useSecondsUntil } from './use-turn-clock';
+
+export function LiengRoomControls({
+    room,
+    userId,
+    busy,
+    error,
+    onReady,
+    onDeal,
+    onPropose,
+    onRequest,
+    onBots,
+    onLeave,
+}: {
+    room: LiengRoom;
+    userId: number;
+    busy: boolean;
+    error?: string;
+    onReady: (ready: boolean) => void;
+    onDeal: () => void;
+    onPropose: (stake: number) => Promise<boolean>;
+    onRequest: (stake: number) => Promise<boolean>;
+    onBots: (count: number) => void;
+    onLeave: () => void;
+}) {
+    const [asking, setAsking] = useState(false);
+    const formId = useId();
+    const { vietcoinMaxStake } = usePage().props;
+    const form = useForm({ defaultValues: { stake: '' } });
+    const waiting = room.status === 'waiting' || room.status === 'ready';
+    const closed = room.status === 'closed';
+    const member = room.members.find((seat) => seat.id === userId);
+    const host = room.members[0]?.id === userId;
+    const ready = room.occupied > 1 && room.members.every((seat) => seat.ready);
+    const { proposal } = room;
+    const dealSeconds = useSecondsUntil(room.dealAfter, room.serverTime);
+    const bots = Array.from(
+        { length: room.capacity - room.members.length + 1 },
+        (_, count) => ({
+            value: String(count),
+            label: count
+                ? `${count} máy · ${room.capacity - room.members.length - count} ghế trống`
+                : '0 máy',
+        }),
+    );
+
+    async function copy() {
+        try {
+            await navigator.clipboard.writeText(
+                new URL(room.href, window.location.origin).href,
+            );
+            toast('Đã sao chép link mời', { variant: 'success' });
+        } catch {
+            toast('Bạn có thể sao chép mã phòng để mời bạn bè.');
+        }
+    }
+
+    function showStake(value?: number) {
+        form.reset({ stake: value === undefined ? '' : String(value) });
+        setAsking(true);
+    }
+
+    const leave = (
+        <Button
+            icon={LogOut}
+            variant="outline"
+            disabled={busy}
+            onClick={room.status === 'playing' ? undefined : onLeave}
+        >
+            Rời phòng
+        </Button>
+    );
+
+    return (
+        <Card title={room.name} padding="md">
+            <Stack gap="sm">
+                <Stack direction="row" justify="between">
+                    <span className="chess-room-code">{room.code}</span>
+                    <Text size="sm" tone="muted">
+                        {room.occupied}/{room.capacity} ghế
+                    </Text>
+                </Stack>
+                <Text size="sm" tone="muted">
+                    {room.stake > 0
+                        ? `Cọc ván tiếp theo ${coinAmount(room.stake)}`
+                        : 'Cọc ván tiếp theo 0 Vietcoin'}
+                </Text>
+                {room.notice && (
+                    <Text size="sm" role="status">
+                        {room.notice}
+                    </Text>
+                )}
+                {waiting && dealSeconds !== undefined && dealSeconds > 0 && (
+                    <Text size="sm" role="timer">
+                        Có thể chia bài sau {dealSeconds} giây.
+                    </Text>
+                )}
+                {room.funding.hasShortage &&
+                    room.funding.missing === 0 &&
+                    room.funding.affected.length === 0 && (
+                        <Text size="sm" tone="highlight" role="status">
+                            Bàn đang chờ người chơi đủ Vietcoin để chia ván mới.
+                        </Text>
+                    )}
+                {room.status === 'finished' && room.occupied < 2 && (
+                    <Text size="sm" tone="muted">
+                        Cần thêm người hoặc máy để chia ván tiếp theo.
+                    </Text>
+                )}
+                {waiting && (
+                    <>
+                        <ul className="lieng-members">
+                            {room.members.map((seat, index) => (
+                                <li key={seat.id}>
+                                    <UserRound size={15} aria-hidden="true" />
+                                    <span>
+                                        {seat.name}
+                                        {index === 0 ? ' · Chủ phòng' : ''}
+                                    </span>
+                                    <Text
+                                        as="span"
+                                        size="sm"
+                                        tone={
+                                            seat.ready ? 'highlight' : 'muted'
+                                        }
+                                    >
+                                        {seat.ready ? 'Sẵn sàng' : 'Đang chờ'}
+                                    </Text>
+                                </li>
+                            ))}
+                            {Array.from({ length: room.bots }, (_, index) => (
+                                <li key={`bot-${index}`}>
+                                    <Bot size={15} aria-hidden="true" />
+                                    <span>Máy {index + 1}</span>
+                                </li>
+                            ))}
+                        </ul>
+                        <Button
+                            fullWidth
+                            icon={Check}
+                            variant={member?.ready ? 'outline' : 'primary'}
+                            disabled={busy}
+                            onClick={() => onReady(!member?.ready)}
+                        >
+                            {member?.ready ? 'Hủy sẵn sàng' : 'Sẵn sàng'}
+                        </Button>
+                    </>
+                )}
+                {!closed && host && (
+                    <>
+                        <Select
+                            label="Số máy ở ván tiếp theo"
+                            value={String(room.bots)}
+                            options={bots}
+                            disabled={busy}
+                            onValueChange={(value) => onBots(Number(value))}
+                        />
+                        {(waiting ||
+                            (room.status === 'finished' &&
+                                (room.paused || !room.running))) && (
+                            <Button
+                                fullWidth
+                                icon={Play}
+                                disabled={
+                                    busy ||
+                                    !!proposal ||
+                                    (dealSeconds ?? 0) > 0 ||
+                                    room.occupied < 2 ||
+                                    (waiting && !ready)
+                                }
+                                onClick={onDeal}
+                            >
+                                {waiting ? 'Chia bài' : 'Thử chia lại'}
+                            </Button>
+                        )}
+                        {room.requests.map(({ id, name, stake }) => (
+                            <Button
+                                key={id}
+                                size="sm"
+                                variant="outline"
+                                disabled={busy || !!proposal}
+                                onClick={() => showStake(stake)}
+                            >
+                                {name} đề nghị {coinAmount(stake)}
+                            </Button>
+                        ))}
+                    </>
+                )}
+                {!closed && (
+                    <>
+                        <Button
+                            fullWidth
+                            icon={Coins}
+                            variant="outline"
+                            disabled={busy || (host && !!proposal)}
+                            onClick={() =>
+                                showStake(
+                                    host
+                                        ? room.stake
+                                        : (room.requestedStake ?? undefined),
+                                )
+                            }
+                        >
+                            {host ? 'Đổi mức cọc' : 'Yêu cầu tăng cọc'}
+                        </Button>
+                        {!host && room.requestedStake !== null && (
+                            <Text size="sm" tone="muted">
+                                Đã gửi chủ phòng yêu cầu{' '}
+                                {coinAmount(room.requestedStake)}.
+                            </Text>
+                        )}
+                        {room.status !== 'playing' && (
+                            <Button
+                                fullWidth
+                                icon={Copy}
+                                variant="outline"
+                                onClick={() => void copy()}
+                            >
+                                Sao chép link mời
+                            </Button>
+                        )}
+                    </>
+                )}
+                {asking && (
+                    <Modal
+                        open
+                        onOpenChange={(next) => {
+                            if (!next && !busy) setAsking(false);
+                        }}
+                        title={host ? 'Đổi mức cọc' : 'Yêu cầu tăng cọc'}
+                        description={
+                            host
+                                ? 'Tăng cọc cần quá nửa số người chơi đồng ý. Đề xuất không đổi mức cược của ván đang diễn ra.'
+                                : 'Chủ phòng sẽ nhận yêu cầu và có thể mở biểu quyết.'
+                        }
+                        footer={
+                            <Button type="submit" form={formId} loading={busy}>
+                                {host ? 'Xác nhận' : 'Gửi yêu cầu'}
+                            </Button>
+                        }
+                    >
+                        <form
+                            id={formId}
+                            noValidate
+                            onSubmit={form.handleSubmit(async ({ stake }) => {
+                                const send = host ? onPropose : onRequest;
+                                if (await send(Number(stake))) setAsking(false);
+                            })}
+                        >
+                            <Stack gap="sm">
+                                <Input
+                                    label="Mức cọc Vietcoin"
+                                    inputMode="numeric"
+                                    autoComplete="off"
+                                    error={form.formState.errors.stake?.message}
+                                    {...form.register('stake', {
+                                        validate: (value) => {
+                                            const valid = validateStake(
+                                                value,
+                                                vietcoinMaxStake,
+                                            );
+                                            if (valid !== true) return valid;
+                                            return (
+                                                (host
+                                                    ? Number(value) !==
+                                                      room.stake
+                                                    : Number(value) >
+                                                      room.stake) ||
+                                                (host
+                                                    ? 'Nhập mức cọc khác mức hiện tại.'
+                                                    : 'Nhập mức cọc cao hơn mức hiện tại.')
+                                            );
+                                        },
+                                    })}
+                                />
+                                <FormError message={error} />
+                            </Stack>
+                        </form>
+                    </Modal>
+                )}
+                {room.status === 'playing' ? (
+                    <Modal
+                        title="Rời ván Liêng?"
+                        description="Phần đã góp sẽ nằm lại trong tổng cược. Bài đã tất tay vẫn được so khi ván kết thúc."
+                        trigger={leave}
+                        footer={
+                            <ModalClose asChild>
+                                <Button variant="danger" onClick={onLeave}>
+                                    Rời ván
+                                </Button>
+                            </ModalClose>
+                        }
+                    />
+                ) : (
+                    leave
+                )}
+            </Stack>
+        </Card>
+    );
+}

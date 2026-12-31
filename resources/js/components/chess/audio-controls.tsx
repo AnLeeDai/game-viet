@@ -1,9 +1,14 @@
 import { Headphones, SlidersHorizontal, Volume2, VolumeX } from 'lucide-react';
 import { Button, Modal, Slider, Stack } from '@/components';
-import type { useChessSound } from './use-chess-sound';
+import type { AudioPreferences } from '@/components/arcade/audio-preferences';
 
 type AudioControlsProps = {
-    sound: ReturnType<typeof useChessSound>;
+    sound: {
+        preferences: AudioPreferences;
+        toggleMute: () => void;
+        setVolume: (level: number) => void;
+        playSound: (cue: 'ui' | 'capture') => void;
+    };
     gameName?: string;
 };
 
@@ -27,7 +32,7 @@ export function AudioControls({
             />
             <Modal
                 title={`Âm thanh ${gameName}`}
-                description="Chỉnh nhạc nền và hiệu ứng riêng. Thay đổi được lưu trên trình duyệt này."
+                description="Âm lượng hiệu ứng được lưu trên trình duyệt này."
                 size="sm"
                 trigger={
                     <Button
@@ -54,30 +59,14 @@ export function AudioControls({
                     </Button>
                 }
             >
-                <Stack gap="md">
-                    <Slider
-                        label="Nhạc nền"
-                        value={preferences.music}
-                        formatValue={(value) => `${value}%`}
-                        onChange={(event) =>
-                            setVolume(
-                                'music',
-                                event.currentTarget.valueAsNumber,
-                            )
-                        }
-                    />
-                    <Slider
-                        label="Hiệu ứng"
-                        value={preferences.effects}
-                        formatValue={(value) => `${value}%`}
-                        onChange={(event) =>
-                            setVolume(
-                                'effects',
-                                event.currentTarget.valueAsNumber,
-                            )
-                        }
-                    />
-                </Stack>
+                <Slider
+                    label="Hiệu ứng"
+                    value={preferences.effects}
+                    formatValue={(value) => `${value}%`}
+                    onChange={(event) =>
+                        setVolume(event.currentTarget.valueAsNumber)
+                    }
+                />
             </Modal>
         </Stack>
     );

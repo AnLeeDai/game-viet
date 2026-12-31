@@ -1,4 +1,5 @@
-import { Link, router, usePage } from '@inertiajs/react';
+import { updateVietcoinBalance } from '@/components/vietcoin/live-balance';
+import { Link, usePage } from '@inertiajs/react';
 import { Coins, Gift, Wallet } from 'lucide-react';
 import { useState } from 'react';
 import { Button, Input, Stack, Text } from '@/components';
@@ -38,7 +39,7 @@ export function usePlayVietcoin(initial: VietcoinPlayProps) {
             reply.walletBalance !== undefined &&
             reply.walletBalance !== balance
         ) {
-            router.replaceProp('vietcoinBalance', reply.walletBalance);
+            updateVietcoinBalance(reply.walletBalance);
         }
     }
 
@@ -72,9 +73,12 @@ export function VietcoinBalance({ balance }: { balance: number }) {
     );
 }
 
-export function useStakeLimit() {
+export function useStakeLimit(reserveMultiplier = 1) {
     const { vietcoinBalance, vietcoinMaxStake } = usePage().props;
-    return Math.min(vietcoinBalance ?? 0, vietcoinMaxStake);
+    return Math.min(
+        Math.floor((vietcoinBalance ?? 0) / reserveMultiplier),
+        vietcoinMaxStake,
+    );
 }
 
 export function validateStake(value: string, limit: number): string | true {
@@ -90,19 +94,25 @@ export function StakeInput({
     onChange,
     disabled,
     error,
+    reserveMultiplier = 1,
 }: {
     value: string;
     onChange: (value: string) => void;
     disabled?: boolean;
     error?: string;
+    reserveMultiplier?: number;
 }) {
     const { vietcoinBalance } = usePage().props;
-    const limit = useStakeLimit();
+    const limit = useStakeLimit(reserveMultiplier);
     return (
         <Stack gap="xs">
             <Input
                 name="stake"
-                label="Mức cược Vietcoin"
+                label={
+                    reserveMultiplier > 1
+                        ? 'Mức cọc Vietcoin'
+                        : 'Mức cược Vietcoin'
+                }
                 icon={Coins}
                 inputMode="numeric"
                 autoComplete="off"
@@ -111,7 +121,11 @@ export function StakeInput({
                 disabled={disabled}
                 placeholder="Nhập số Vietcoin"
                 error={error}
-                description={`Số dư ${coinAmount(vietcoinBalance ?? 0)}`}
+                description={
+                    reserveMultiplier > 1
+                        ? `Tất tay tối đa ${reserveMultiplier} lần mức cọc. Số dư ${coinAmount(vietcoinBalance ?? 0)}.`
+                        : `Số dư ${coinAmount(vietcoinBalance ?? 0)}`
+                }
             />
             <Stack direction="row" gap="xs">
                 {[0, 500, 1000, 2000]

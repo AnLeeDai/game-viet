@@ -8,7 +8,7 @@ export type StatementEntry = {
     id: number;
     reference: string;
     kind: string;
-    game: 'chess' | 'pool' | 'xiangqi' | null;
+    game: 'chess' | 'pool' | 'xiangqi' | 'lieng' | null;
     matchId: string | null;
     delta: number;
     balanceAfter: number;
@@ -19,6 +19,7 @@ export type StatementEntry = {
     winner: Party | null;
     wagerStatus: string | null;
     note: string | null;
+    legacyPayout: boolean;
 };
 
 export type StatementPage = {

@@ -2,8 +2,8 @@ import type { Ball, Motion } from './types';
 
 const radius = 11;
 
-export type Orientation = readonly [number, number, number, number];
-export const upright: Orientation = [0, 0, 0, 1];
+export type Orientation = number;
+export const upright: Orientation = 0;
 export type BallPose = {
     ball: Ball;
     orientation: Orientation;
@@ -11,21 +11,7 @@ export type BallPose = {
 };
 
 function orient(pose: Orientation, dx: number, dy: number): Orientation {
-    const distance = Math.hypot(dx, dy);
-    if (distance < 0.001) return pose;
-    const halfAngle = distance / (2 * radius);
-    const sin = Math.sin(halfAngle) / distance;
-    const ax = -dy * sin;
-    const ay = dx * sin;
-    const aw = Math.cos(halfAngle);
-    const [bx, by, bz, bw] = pose;
-
-    return [
-        aw * bx + ax * bw + ay * bz,
-        aw * by - ax * bz + ay * bw,
-        aw * bz + ax * by - ay * bx,
-        aw * bw - ax * bx - ay * by,
-    ];
+    return pose + Math.hypot(dx, dy) * (180 / (Math.PI * radius));
 }
 
 export function bakeMotion(

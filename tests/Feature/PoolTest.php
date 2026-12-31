@@ -9,7 +9,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
 
-test('guests play local pool and the server validates and persists each shot', function () {
+test('guests play local pool and a fresh visit opens a new table', function () {
     $this->get(route('games.pool.play'))->assertInertia(fn (Assert $page) => $page
         ->component('pool')->where('game.mode', 'computer')->has('game.balls', 16));
 
@@ -28,7 +28,7 @@ test('guests play local pool and the server validates and persists each shot', f
         ->assertConflict()->assertJsonPath('game.version', 1);
 
     $this->get(route('games.pool.play'))->assertInertia(fn (Assert $page) => $page
-        ->component('pool')->where('game.version', 1)->where('game.mode', 'local')->has('game.balls', 15));
+        ->component('pool')->where('game.version', 0)->where('game.mode', 'computer')->has('game.balls', 16));
     $this->get(route('games.pool.rooms.index'))->assertRedirect(route('login'));
     $this->postJson(route('games.pool.rooms.create'), ['name' => 'Bi-a online', 'public' => true])
         ->assertUnauthorized();
@@ -71,6 +71,7 @@ test('pool online uses private membership, mutual readiness, sync, a rematch and
         ->assertOk()->assertJsonPath('room.status', 'playing');
     $this->actingAs($guest)->postJson(route('games.pool.rooms.shot', $code), $shot)->assertUnprocessable();
     $this->actingAs($host)->postJson(route('games.pool.rooms.shot', $code), $shot)->assertOk();
+    expect(ChessRoom::where('code', $code)->firstOrFail()->match['motion'])->toBeNull();
     $this->actingAs($guest)->getJson(route('games.pool.rooms.sync', [
         'code' => $code, 'id' => $revision['id'], 'version' => 0, 'status' => 'playing',
     ]))->assertOk()->assertJsonPath('game.version', 1)->assertJsonPath('frames.0.version', 1)

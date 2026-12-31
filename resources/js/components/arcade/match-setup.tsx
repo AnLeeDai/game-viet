@@ -35,7 +35,10 @@ export function MatchSetup({
     name,
     initialMode,
     initialColor,
+    initialStake,
     seat,
+    allowLocal = true,
+    reserveMultiplier = 1,
     roomsHref,
     replacing,
     activeStake,
@@ -48,7 +51,10 @@ export function MatchSetup({
     name: string;
     initialMode: Mode;
     initialColor: Color;
-    seat: { label: string; red: string; black: string };
+    initialStake?: number;
+    reserveMultiplier?: number;
+    seat?: { label: string; red: string; black: string };
+    allowLocal?: boolean;
     roomsHref: string;
     replacing: boolean;
     activeStake: number;
@@ -57,9 +63,13 @@ export function MatchSetup({
 }) {
     const formId = useId();
     const user = usePage().props.auth.user;
-    const limit = useStakeLimit();
+    const limit = useStakeLimit(reserveMultiplier);
     const form = useForm<{ mode: ModeChoice; color: Color; stake: string }>({
-        defaultValues: { mode: initialMode, color: initialColor, stake: '' },
+        defaultValues: {
+            mode: initialMode,
+            color: initialColor,
+            stake: initialStake?.toString() ?? '',
+        },
     });
     const mode = form.watch('mode');
     const canStake = Boolean(user && mode === 'computer');
@@ -114,28 +124,32 @@ export function MatchSetup({
                         role="group"
                         aria-label="Chế độ chơi"
                     >
-                        {modes.map((item) => (
-                            <Button
-                                key={item.value}
-                                type="button"
-                                icon={item.icon}
-                                variant={
-                                    mode === item.value
-                                        ? 'secondary'
-                                        : 'outline'
-                                }
-                                aria-pressed={mode === item.value}
-                                disabled={busy}
-                                onClick={() => {
-                                    form.setValue('mode', item.value);
-                                    form.clearErrors('stake');
-                                }}
-                            >
-                                {item.label}
-                            </Button>
-                        ))}
+                        {modes
+                            .filter(
+                                (item) => allowLocal || item.value !== 'local',
+                            )
+                            .map((item) => (
+                                <Button
+                                    key={item.value}
+                                    type="button"
+                                    icon={item.icon}
+                                    variant={
+                                        mode === item.value
+                                            ? 'secondary'
+                                            : 'outline'
+                                    }
+                                    aria-pressed={mode === item.value}
+                                    disabled={busy}
+                                    onClick={() => {
+                                        form.setValue('mode', item.value);
+                                        form.clearErrors('stake');
+                                    }}
+                                >
+                                    {item.label}
+                                </Button>
+                            ))}
                     </div>
-                    {mode === 'computer' && (
+                    {mode === 'computer' && seat && (
                         <Controller
                             control={form.control}
                             name="color"
@@ -166,6 +180,7 @@ export function MatchSetup({
                             render={({ field, fieldState }) => (
                                 <StakeInput
                                     value={field.value}
+                                    reserveMultiplier={reserveMultiplier}
                                     onChange={field.onChange}
                                     disabled={busy}
                                     error={fieldState.error?.message}
@@ -198,11 +213,13 @@ export function MatchSetup({
 export function SoloControls({
     disabled,
     awaitingStart,
+    setupLabel = 'Ván mới',
     onSetup,
     children,
 }: {
     disabled: boolean;
     awaitingStart: boolean;
+    setupLabel?: string;
     onSetup: () => void;
     children?: React.ReactNode;
 }) {
@@ -214,7 +231,7 @@ export function SoloControls({
                 disabled={disabled}
                 onClick={onSetup}
             >
-                {awaitingStart ? 'Thiết lập ván đấu' : 'Ván mới'}
+                {awaitingStart ? 'Thiết lập ván đấu' : setupLabel}
             </Button>
             {children && (
                 <Stack direction="row" gap="xs">

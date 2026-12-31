@@ -7,7 +7,7 @@ import { useChessSound } from '@/components/chess/use-chess-sound';
 import { play } from '@/routes/games';
 
 export default function ChessRooms(props: LobbyProps) {
-    const audio = useChessSound('lobby');
+    const audio = useChessSound();
 
     return (
         <ArcadeRoomLobby

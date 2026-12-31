@@ -28,17 +28,16 @@ test('a guest can play and resume a local match', function () {
     $this->get('/game-online/co-vua/pgn')->assertNotFound();
     expect(session('chess.match'))->not->toHaveKeys(['positions', 'moves']);
 
-    $this->get(route('games.play', 'co-vua'))->assertInertia(fn (Assert $page) => $page
-        ->component('chess')
-        ->where('game.id', $game['id'])
-        ->where('game.version', 1));
-
     $this->postJson(route('games.chess.resign'), ['id' => $game['id'], 'version' => 1])
         ->assertOk()
         ->assertJsonPath('game.version', 2)
         ->assertJsonPath('game.status', 'resigned')
         ->assertJsonPath('game.winner', 'w')
         ->assertJsonPath('game.legalMoves', []);
+
+    $this->get(route('games.play', 'co-vua'))->assertInertia(fn (Assert $page) => $page
+        ->component('chess')->where('game.version', 0)->where('needsStakeChoice', true)
+        ->where('game.id', fn (string $id) => $id !== $game['id']));
 
 });
 

@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -422,6 +423,9 @@ abstract class ArcadeRoomController extends Controller
 
     protected function saveResult(ChessRoom $room, ChessMatch|PoolMatch|XiangqiMatch $match): void
     {
+        if ($match instanceof PoolMatch && ($frames = $match->framesAfter($match->version() - 1)) !== []) {
+            DB::afterCommit(fn () => Cache::put('pool:motion:'.$match->id.':'.$match->version(), $frames, 15));
+        }
         $room->match = $match->store();
         $room->save();
         $this->wallet->finishRoom($room, $match);
@@ -512,10 +516,15 @@ abstract class ArcadeRoomController extends Controller
 
     protected function gameResponse(ChessRoom $room, ChessMatch|PoolMatch|XiangqiMatch $match, string $color, int $afterPly, string $status, int $httpStatus = 200): JsonResponse
     {
+        $frames = $match->framesAfter(max(0, $afterPly));
+        if ($match instanceof PoolMatch && $frames === [] && $match->version() > $afterPly) {
+            $frames = Cache::get('pool:motion:'.$match->id.':'.$match->version(), []);
+        }
+
         return response()->json([
             'room' => $this->roomDetails($room, $status),
             'game' => $match->snapshot($color, $status === 'playing'),
-            'frames' => $match->framesAfter(max(0, $afterPly)),
+            'frames' => $frames,
             ...$this->wallet->playProps(request(), $match->id),
             'message' => $httpStatus === 409 ? 'Ván đấu vừa thay đổi. Đã tải trạng thái mới.' : null,
         ], $httpStatus, ['Cache-Control' => 'no-store']);

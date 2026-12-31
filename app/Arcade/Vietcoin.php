@@ -3,7 +3,10 @@
 namespace App\Arcade;
 
 use App\Chess\ChessMatch;
+use App\Lieng\Hand;
+use App\Lieng\Loans;
 use App\Models\ChessRoom;
+use App\Models\LiengWager;
 use App\Models\User;
 use App\Models\VietcoinAccount;
 use App\Models\VietcoinEntry;
@@ -17,10 +20,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use LogicException;
+use Throwable;
 
 /**
- * @phpstan-type GuestReward array{id: string, game: 'chess'|'pool'|'xiangqi', amount: int}
+ * @phpstan-type GuestReward array{id: string, game: 'chess'|'pool'|'xiangqi'|'lieng', amount: int}
  * @phpstan-type WagerView array{stake: int, status: string, payout: int}
+ *
+ * @phpstan-import-type Party from VietcoinStatement
  */
 final class Vietcoin
 {
@@ -213,11 +219,230 @@ final class Vietcoin
 
     public function balance(?User $user): ?int
     {
-        return $user === null ? null : User::query()->find($user->id)?->vietcoin_balance;
+        $wallet = $user === null ? null : User::query()->find($user->id);
+
+        return $wallet === null ? null : $this->available($wallet);
+    }
+
+    public function available(User $wallet, bool $lockDebt = false): int
+    {
+        return $wallet->vietcoin_balance - Loans::reservedForRepayment($wallet, $lockDebt);
+    }
+
+    /** @param list<int> $ids */
+    public function holdLieng(Hand $hand, array $ids, ?int $room = null): bool
+    {
+        $state = $hand->store();
+        $id = $state['id'];
+        $amount = $state['stake'];
+        if ($amount === 0) {
+            return true;
+        }
+        $wallets = $this->wallets($ids);
+        if ($wallets->count() !== count($ids)) {
+            return false;
+        }
+        $allIn = [];
+        foreach ($wallets as $wallet) {
+            $available = $this->available($wallet, lockDebt: true);
+            if ($available < $amount) {
+                return false;
+            }
+            if ($available === $amount) {
+                $allIn[] = $wallet->id;
+            }
+        }
+        $hand->startWalletTurns($allIn);
+        foreach ($wallets as $wallet) {
+            LiengWager::query()->create([
+                'match_id' => $id, 'user_id' => $wallet->id, 'room_id' => $room,
+                'reserved' => $amount, 'expires_at' => $room === null ? now()->addDay() : null,
+                'solo_hand' => $room === null ? $hand->store() : null,
+            ]);
+            if (! $this->record($wallet, "hold:{$id}:{$wallet->id}", 'hold', 'lieng', -$amount)) {
+                throw new LogicException('Liêng ante already recorded.');
+            }
+        }
+
+        return true;
+    }
+
+    // The caller serializes the hand and settles it in the same transaction.
+    public function playLieng(Hand $hand, int $seat, string $action, ?int $amount): void
+    {
+        if (! $hand->usesWallet() || $action === 'fold' || $action === 'check') {
+            $hand->play($seat, $action, $amount);
+
+            return;
+        }
+        $state = $hand->store();
+        $player = $state['seats'][$seat];
+        $id = $state['id'];
+        $wager = LiengWager::query()->where('match_id', $id)->where('status', 'held')
+            ->where('user_id', $player['id'])->lockForUpdate()->first();
+        $wallets = $this->wallets($this->liveLiengPlayers($hand));
+        $wallet = $wallets->find($player['id']);
+        if ($wager === null || $wallet === null || ($wager->expires_at !== null && $wager->expires_at->lte(now()))) {
+            throw ValidationException::withMessages(['stake' => 'Khoản cược của ván này đã hết hiệu lực.']);
+        }
+        $hand->play($seat, $action, $amount, $wallets->mapWithKeys(
+            fn (User $member): array => [$member->id => $this->available($member, lockDebt: true)],
+        )->all());
+        $paid = $hand->store()['seats'][$seat]['paid'];
+        $delta = $paid - $player['paid'];
+        if ($delta > 0) {
+            if (! $this->record($wallet, "hold:{$id}:{$wallet->id}:{$state['version']}", 'hold', 'lieng', -$delta)) {
+                throw new LogicException('Liêng move already recorded.');
+            }
+            $wager->update(['reserved' => $wager->reserved + $delta]);
+        }
+    }
+
+    /** @return list<int> */
+    private function liveLiengPlayers(Hand $hand): array
+    {
+        $ids = [];
+        foreach ($hand->store()['seats'] as $seat) {
+            if ($seat['id'] !== null && ! $seat['folded'] && ! ($seat['allIn'] ?? false)) {
+                $ids[] = $seat['id'];
+            }
+        }
+
+        return $ids;
+    }
+
+    /** @return array<int, int> */
+    public function liengBalances(Hand $hand, bool $lock = false): array
+    {
+        if (! $hand->usesWallet() || $hand->nextAt() !== null) {
+            return [];
+        }
+        $ids = $this->liveLiengPlayers($hand);
+        $wallets = $lock ? $this->wallets($ids) : User::query()->whereKey($ids)->get();
+
+        return $wallets->mapWithKeys(fn (User $wallet): array => [$wallet->id => $this->available($wallet, lockDebt: $lock)])->all();
+    }
+
+    /** @return array<string, mixed> */
+    public function liengView(Hand $hand, ?int $viewer): array
+    {
+        return $hand->view($viewer, $viewer === $hand->store()['turn'] ? $this->liengBalances($hand) : []);
+    }
+
+    public function finishLieng(Hand $hand): void
+    {
+        $state = $hand->store();
+        if ($state['stake'] > 0) {
+            $this->settleLieng($state['id'], $hand);
+        }
+    }
+
+    public function closeSoloLieng(Hand $hand): void
+    {
+        if ($hand->usesWallet() && $hand->nextAt() === null) {
+            $hand->leave(0);
+            $hand->finishDepartedTable();
+        }
+        $this->finishLieng($hand);
+    }
+
+    public function settleLieng(string $id, ?Hand $hand = null): void
+    {
+        $wagers = LiengWager::query()->where('match_id', $id)->where('status', 'held')->orderBy('id')->lockForUpdate()->get();
+        if ($wagers->isEmpty()) {
+            return;
+        }
+        $ids = [];
+        foreach ($wagers as $wager) {
+            if ($wager->user_id !== null) {
+                $ids[] = $wager->user_id;
+            }
+        }
+        $wallets = $this->wallets($ids);
+        $state = $hand?->store();
+        $seats = $state['seats'] ?? [];
+        $winner = isset($state['winner']) ? $seats[$state['winner']]['id'] : null;
+        $settlement = $hand?->settlement();
+        $accounts = VietcoinAccount::query()->whereIn('user_id', array_filter(array_column($seats, 'id')))->pluck('number', 'user_id');
+        foreach ($wagers as $wager) {
+            $wallet = $wager->user_id === null ? null : $wallets->find($wager->user_id);
+            $seat = $wallet === null ? null : $hand?->viewersSeat($wallet->id);
+            $committed = $seat === null ? 0 : $seats[$seat]['paid'] - ($settlement['refunds'][$seat] ?? 0);
+            $refund = $wager->reserved - $committed;
+            $payout = $seat === null ? 0 : ($settlement['awards'][$seat] ?? 0);
+            if ($committed < 0 || $refund < 0) {
+                throw new LogicException('Liêng settlement exceeds the reserved wager.');
+            }
+            if ($wallet !== null && $refund > 0) {
+                $this->record($wallet, "unused:{$id}:{$wallet->id}", 'refund', 'lieng', $refund);
+            }
+            if ($wallet !== null && $seat !== null && $payout > 0) {
+                $sources = $settlement['sources'][$seat] ?? [];
+                $ownStake = $sources[$seat] ?? 0;
+                if ($ownStake > 0) {
+                    $this->record($wallet, "return:{$id}:{$wallet->id}", 'stake_return', 'lieng', $ownStake);
+                }
+                unset($sources[$seat]);
+                foreach ($sources as $source => $amount) {
+                    if ($amount === 0) {
+                        continue;
+                    }
+                    $payer = $seats[$source];
+                    $party = VietcoinStatement::party(
+                        $payer['bot'] ? $payer['name'].' · Máy' : $payer['name'],
+                        $payer['id'], $accounts->get($payer['id']),
+                    );
+                    $this->record($wallet, "settle:{$id}:{$wallet->id}:{$source}", 'win', 'lieng', $amount, counterparty: $party);
+                }
+            }
+            $wager->update([
+                'status' => $payout > 0 ? 'paid' : ($committed === 0 ? 'refunded' : 'lost'),
+                'winner_id' => $payout > 0 ? $wager->user_id : $winner, 'committed' => $committed, 'payout' => $payout,
+                'solo_hand' => null,
+            ]);
+        }
+    }
+
+    /** @return array{wager: WagerView|null, walletBalance: int|null, guestReward: int|null} */
+    public function liengProps(Request $request, ?string $matchId): array
+    {
+        $user = $request->user();
+        $wager = $user !== null && $matchId !== null
+            ? LiengWager::query()->where('match_id', $matchId)->where('user_id', $user->id)->first() : null;
+        $reward = $user === null ? $this->guestReward($request) : null;
+
+        return [
+            'walletBalance' => $this->balance($user),
+            'guestReward' => $reward !== null && $reward['game'] === 'lieng' ? $reward['amount'] : null,
+            'wager' => $wager === null ? null : [
+                'stake' => $wager->status === 'held' ? $wager->reserved : $wager->committed,
+                'status' => $wager->status,
+                'payout' => $wager->status === 'refunded' ? $wager->reserved : $wager->payout,
+            ],
+        ];
+    }
+
+    public function reconcileLieng(): void
+    {
+        $ids = LiengWager::query()->where('status', 'held')
+            ->where(fn ($query) => $query->where('expires_at', '<=', now())
+                ->orWhere(fn ($room) => $room->whereNull('expires_at')->whereNull('room_id')))
+            ->distinct()->limit(100)->pluck('match_id');
+        foreach ($ids as $id) {
+            DB::transaction(function () use ($id): void {
+                $wager = LiengWager::query()->where('match_id', $id)->where('status', 'held')->lockForUpdate()->first();
+                if ($wager?->solo_hand !== null) {
+                    $this->closeSoloLieng(new Hand($wager->solo_hand));
+                } else {
+                    $this->settleLieng($id);
+                }
+            }, 3);
+        }
     }
 
     public function previewTransfer(User $user, string $account, int $amount): User
     {
+        $this->assertTransferAllowed($user->id);
         $recipientId = $this->accountOwner($account);
         $recipient = $recipientId === null ? null : User::query()->find($recipientId);
         if ($recipient === null || $recipient->id === $user->id) {
@@ -228,20 +453,23 @@ final class Vietcoin
         return $recipient;
     }
 
-    /** @return array{transfer: VietcoinTransfer, balance: int} */
-    public function transfer(User $user, string $requestId, string $account, int $amount, ?string $note): array
+    /**
+     * @param  'transfer'|'loan'|'repayment'  $purpose
+     * @return array{transfer: VietcoinTransfer, balance: int}
+     */
+    public function transfer(User $user, string $requestId, string $account, int $amount, ?string $note, string $purpose = 'transfer'): array
     {
         $senderAccount = VietcoinAccount::numberFor($user->id);
         $recipientId = $this->accountOwner($account);
 
-        return DB::transaction(function () use ($user, $requestId, $account, $amount, $note, $senderAccount, $recipientId) {
+        return DB::transaction(function () use ($user, $requestId, $account, $amount, $note, $senderAccount, $recipientId, $purpose) {
             $wallets = $this->wallets($recipientId === null ? [$user->id] : [$user->id, $recipientId]);
             $sender = $wallets->find($user->id);
             abort_if($sender === null, 401);
 
             // Once the sender's row is locked, retries can safely see a committed transfer.
             $existing = VietcoinTransfer::query()->where('sender_id', $sender->id)
-                ->where('request_id', $requestId)->first();
+                ->where('request_id', $requestId)->lockForUpdate()->first();
             if ($existing !== null) {
                 abort_if(
                     $existing->recipient_account !== $account || $existing->amount !== $amount || $existing->note !== $note,
@@ -249,6 +477,9 @@ final class Vietcoin
                 );
 
                 return ['transfer' => $existing, 'balance' => $sender->vietcoin_balance];
+            }
+            if ($purpose !== 'repayment') {
+                $this->assertTransferAllowed($sender->id, lock: true);
             }
 
             $recipient = $recipientId === null ? null : $wallets->find($recipientId);
@@ -264,13 +495,20 @@ final class Vietcoin
                 'amount' => $amount, 'note' => $note,
             ]);
             $debit = $this->record($sender, "transfer:{$transfer->id}:out", 'transfer', null, -$amount, $transfer->id);
-            $credit = $this->record($recipient, "transfer:{$transfer->id}:in", 'transfer', null, $amount, $transfer->id);
+            $credit = $this->record($recipient, "transfer:{$transfer->id}:in", 'transfer', null, $amount, $transfer->id, $purpose !== 'loan');
             if (! $debit || ! $credit) {
                 throw new LogicException('The Vietcoin transfer could not be recorded on both accounts.');
             }
 
             return ['transfer' => $transfer, 'balance' => $sender->vietcoin_balance];
         }, 3);
+    }
+
+    private function assertTransferAllowed(int $id, bool $lock = false): void
+    {
+        if (Loans::hasDebt($id, $lock)) {
+            throw ValidationException::withMessages(['account' => 'Bạn đang có dư nợ Vietcoin. Chuyển khoản sẽ mở lại khi đã trả hết.']);
+        }
     }
 
     private function accountOwner(string $account): ?int
@@ -303,7 +541,7 @@ final class Vietcoin
     {
         $ids = $second === null ? [$first] : [$first, $second];
         $wallets = $this->wallets($ids);
-        if ($wallets->count() !== count($ids) || $wallets->contains(fn (User $wallet) => $wallet->vietcoin_balance < $amount)) {
+        if ($wallets->count() !== count($ids) || $wallets->contains(fn (User $wallet) => $this->available($wallet, lockDebt: true) < $amount)) {
             throw ValidationException::withMessages([
                 'stake' => $second === null ? 'Số dư Vietcoin không đủ mức cược này.' : 'Một trong hai người không đủ Vietcoin cho mức cược của phòng.',
             ]);
@@ -328,12 +566,22 @@ final class Vietcoin
         $expired = $wager->expires_at?->isPast() === true;
         $paid = ! $expired && ! $refund && $winner !== null;
         $returned = ! $expired && $refund;
-        $ids = $returned
-            ? array_values(array_filter([$wager->first_user_id, $wager->second_user_id]))
-            : ($paid ? [$winner] : []);
-        foreach ($this->wallets($ids) as $wallet) {
-            $this->record($wallet, "settle:{$wager->id}:{$wallet->id}", $returned ? 'refund' : 'win',
-                $wager->game, $wager->amount * ($returned ? 1 : 2));
+        if ($paid || $returned) {
+            $wallets = $this->wallets(array_values(array_filter([$wager->first_user_id, $wager->second_user_id])));
+            if ($returned) {
+                foreach ($wallets as $wallet) {
+                    $this->record($wallet, "settle:{$wager->id}:{$wallet->id}", 'refund', $wager->game, $wager->amount);
+                }
+            } elseif (($wallet = $wallets->find($winner)) !== null) {
+                $opponentId = $winner === $wager->first_user_id ? $wager->second_user_id : $wager->first_user_id;
+                $opponent = $wallets->find($opponentId);
+                $party = $opponentId === null
+                    ? VietcoinStatement::party('Máy · Game Việt', null, null)
+                    : VietcoinStatement::party($opponent->name ?? 'Tài khoản đã đóng', $opponentId,
+                        VietcoinAccount::query()->where('user_id', $opponentId)->value('number'));
+                $this->record($wallet, "return:{$wager->id}:{$wallet->id}", 'stake_return', $wager->game, $wager->amount);
+                $this->record($wallet, "settle:{$wager->id}:{$wallet->id}", 'win', $wager->game, $wager->amount, counterparty: $party);
+            }
         }
 
         $wager->update([
@@ -351,19 +599,38 @@ final class Vietcoin
         return User::query()->whereKey($ids)->orderBy('id')->lockForUpdate()->get();
     }
 
-    private function record(User $wallet, string $key, string $kind, ?string $game, int $delta, ?string $transferId = null): bool
+    /** @param Party|null $counterparty */
+    private function record(User $wallet, string $key, string $kind, ?string $game, int $delta, ?string $transferId = null, bool $checkDebt = true, ?array $counterparty = null): bool
     {
         $balance = $wallet->vietcoin_balance + $delta;
+        if ($balance < 0) {
+            throw new LogicException('Vietcoin ledger cannot post a negative balance.');
+        }
         $inserted = VietcoinEntry::query()->insertOrIgnore([
             'user_id' => $wallet->id, 'event_key' => $key, 'kind' => $kind, 'game' => $game, 'transfer_id' => $transferId,
             'delta' => $delta, 'balance_after' => $balance,
+            'counterparty' => $counterparty === null ? null : json_encode($counterparty, JSON_THROW_ON_ERROR),
             'created_at' => now(), 'updated_at' => now(),
         ]);
         if ($inserted !== 1) {
             return false;
         }
         $wallet->vietcoin_balance = $balance;
+        $collect = $delta > 0 && $checkDebt && Loans::hasDebt($wallet->id, lock: true);
+        if ($collect) {
+            $wallet->vietcoin_debt_credit_id = VietcoinEntry::query()->where('event_key', $key)->value('id');
+        }
         $wallet->save();
+        if ($collect) {
+            DB::afterCommit(function () use ($wallet): void {
+                try {
+                    app(Loans::class)->collect($wallet->id);
+                } catch (Throwable $error) {
+                    // The credit and pending collection are already committed.
+                    report($error);
+                }
+            });
+        }
 
         return true;
     }

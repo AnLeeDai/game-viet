@@ -16,6 +16,7 @@ class ArcadeController extends Controller
             'href' => match ($slug) {
                 'bi-a' => route('games.pool.play'),
                 'co-tuong' => route('games.xiangqi.play'),
+                'lieng' => route('games.lieng.play'),
                 default => route('games.play', $slug),
             },
         ])->values()->all();

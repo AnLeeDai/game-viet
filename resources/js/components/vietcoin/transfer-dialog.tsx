@@ -1,3 +1,4 @@
+import { updateVietcoinBalance } from '@/components/vietcoin/live-balance';
 import { router, usePage } from '@inertiajs/react';
 import { ArrowRight, Check, Coins, Send, Wallet } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
@@ -72,10 +73,12 @@ export function TransferDialog({
     csrfToken,
     maxTransfer,
     account,
+    blocked = false,
 }: {
     csrfToken: string;
     maxTransfer: number;
     account: Party & { accountNumber: string };
+    blocked?: boolean;
 }) {
     const { vietcoinBalance } = usePage().props;
     const limit = Math.min(vietcoinBalance ?? 0, maxTransfer);
@@ -159,7 +162,7 @@ export function TransferDialog({
             }
             setUncertain(false);
             setReceipt(result.data);
-            router.replaceProp('vietcoinBalance', result.data.walletBalance);
+            updateVietcoinBalance(result.data.walletBalance);
             router.get(
                 index.url(),
                 {},
@@ -198,7 +201,14 @@ export function TransferDialog({
             open={open}
             onOpenChange={changeOpen}
             trigger={
-                <Button icon={Send} fullWidth>
+                <Button
+                    icon={Send}
+                    fullWidth
+                    disabled={blocked}
+                    title={
+                        blocked ? 'Trả hết dư nợ để chuyển khoản' : undefined
+                    }
+                >
                     Chuyển khoản
                 </Button>
             }

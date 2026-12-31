@@ -2,14 +2,15 @@
 
 use Inertia\Testing\AssertableInertia as Assert;
 
-test('the homepage and catalogue feature chess, pool and Xiangqi', function () {
+test('the homepage and catalogue feature the arcade games', function () {
     $this->get(route('home'))->assertInertia(fn (Assert $page) => $page
         ->component('welcome')
         ->where('catalogue', false)
         ->where('games.0.href', route('games.play', 'co-vua'))
         ->where('games.1.href', route('games.pool.play'))
         ->where('games.2.href', route('games.xiangqi.play'))
-        ->has('games', 3));
+        ->where('games.3.href', route('games.lieng.play'))
+        ->has('games', 4));
 
     $this->get(route('games.index'))->assertInertia(fn (Assert $page) => $page
         ->component('welcome')
@@ -17,7 +18,8 @@ test('the homepage and catalogue feature chess, pool and Xiangqi', function () {
         ->where('games.0.href', route('games.play', 'co-vua'))
         ->where('games.1.href', route('games.pool.play'))
         ->where('games.2.href', route('games.xiangqi.play'))
-        ->has('games', 3));
+        ->where('games.3.href', route('games.lieng.play'))
+        ->has('games', 4));
 });
 
 test('the catalogue opens a server initialized chess game', function () {

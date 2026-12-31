@@ -19,6 +19,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 /**
  * @property int $id
  * @property int $vietcoin_balance
+ * @property ?int $vietcoin_debt_credit_id
  * @property string $name
  * @property string $email
  * @property Carbon|null $email_verified_at
@@ -36,7 +37,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property-read Collection<int, Team> $teams
  */
 #[Fillable(['name', 'email', 'password', 'current_team_id'])]
-#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'vietcoin_balance'])]
+#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'vietcoin_balance', 'vietcoin_debt_credit_id'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
@@ -60,6 +61,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'vietcoin_balance' => 'integer',
+            'vietcoin_debt_credit_id' => 'integer',
             'two_factor_confirmed_at' => 'datetime',
         ];
     }
