@@ -1,10 +1,10 @@
 import { Bot, Check, Coins, Copy, LogOut, Play, UserRound } from 'lucide-react';
 import { useId, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import {
     Button,
     Card,
-    Input,
+    MoneyInput,
     Modal,
     ModalClose,
     Select,
@@ -266,12 +266,10 @@ export function LiengRoomControls({
                             })}
                         >
                             <Stack gap="sm">
-                                <Input
-                                    label="Mức cọc Vietcoin"
-                                    inputMode="numeric"
-                                    autoComplete="off"
-                                    error={form.formState.errors.stake?.message}
-                                    {...form.register('stake', {
+                                <Controller
+                                    name="stake"
+                                    control={form.control}
+                                    rules={{
                                         validate: (value) => {
                                             const valid = validateStake(
                                                 value,
@@ -289,7 +287,20 @@ export function LiengRoomControls({
                                                     : 'Nhập mức cọc cao hơn mức hiện tại.')
                                             );
                                         },
-                                    })}
+                                    }}
+                                    render={({ field }) => (
+                                        <MoneyInput
+                                            label="Mức cọc Vietcoin"
+                                            error={
+                                                form.formState.errors.stake
+                                                    ?.message
+                                            }
+                                            {...field}
+                                            minimum={host ? 0 : room.stake + 1}
+                                            maximum={vietcoinMaxStake}
+                                            exclude={room.stake}
+                                        />
+                                    )}
                                 />
                                 <FormError message={error} />
                             </Stack>

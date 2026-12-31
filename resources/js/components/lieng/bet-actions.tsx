@@ -1,7 +1,7 @@
 import { ArrowDown, Coins, Eye, Flame, Plus } from 'lucide-react';
 import { useId, useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { Button, Input, Modal, Stack, Text } from '@/components';
+import { Controller, useForm } from 'react-hook-form';
+import { Button, MoneyInput, Modal, Stack, Text } from '@/components';
 import { FormError } from '@/components/form-error';
 import { coinAmount } from '@/components/vietcoin';
 import type { LiengGame, Move } from './types';
@@ -51,7 +51,10 @@ export function LiengBetActions({
             <Button
                 icon={Plus}
                 disabled={busy || raise === undefined}
-                onClick={() => setDialog('raise')}
+                onClick={() => {
+                    form.reset({ amount: String(raise ?? '') });
+                    setDialog('raise');
+                }}
             >
                 Tố
             </Button>
@@ -105,21 +108,29 @@ export function LiengBetActions({
                     {dialog === 'raise' && raise !== undefined ? (
                         <form id={id} noValidate onSubmit={submit}>
                             <Stack gap="sm">
-                                <Input
-                                    label="Số tiền góp thêm"
-                                    inputMode="numeric"
-                                    autoComplete="off"
-                                    description={`Từ ${amountLabel(raise)} đến ${amountLabel(allIn)}. Đã gồm phần cần theo.`}
-                                    error={
-                                        form.formState.errors.amount?.message
-                                    }
-                                    {...form.register('amount', {
+                                <Controller
+                                    name="amount"
+                                    control={form.control}
+                                    rules={{
                                         validate: (value) =>
                                             (/^\d+$/.test(value.trim()) &&
                                                 Number(value) >= raise &&
                                                 Number(value) <= allIn) ||
                                             `Nhập số nguyên từ ${raise} đến ${allIn}.`,
-                                    })}
+                                    }}
+                                    render={({ field }) => (
+                                        <MoneyInput
+                                            label="Số tiền góp thêm"
+                                            description={`Từ ${amountLabel(raise)} đến ${amountLabel(allIn)}. Đã gồm phần cần theo.`}
+                                            error={
+                                                form.formState.errors.amount
+                                                    ?.message
+                                            }
+                                            {...field}
+                                            minimum={raise}
+                                            maximum={allIn}
+                                        />
+                                    )}
                                 />
                                 <FormError message={error} />
                             </Stack>

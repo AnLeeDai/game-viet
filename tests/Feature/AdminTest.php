@@ -35,7 +35,7 @@ test('deploy bootstraps one private admin and never resets a spent balance or pa
         ->and($admin->email)->toBe($this->adminEnvironment['ADMIN_EMAIL'])
         ->and($admin->hasVerifiedEmail())->toBeTrue()
         ->and($admin->currentTeam)->not->toBeNull()
-        ->and($admin->vietcoin_balance)->toBe(1_000_000_000)
+        ->and($admin->vietcoin_balance)->toBe(10_000_000_000)
         ->and(Hash::check($this->adminEnvironment['ADMIN_PASSWORD'], $admin->password))->toBeTrue()
         ->and($admin->toArray())->not->toHaveKeys(['password', 'remember_token', 'vietcoin_balance']);
     $account = VietcoinAccount::where('user_id', $admin->id)->sole()->number;
@@ -47,7 +47,7 @@ test('deploy bootstraps one private admin and never resets a spent balance or pa
         ->and($admin->refresh()->vietcoin_balance)->toBe(852)
         ->and(Hash::check($password, $admin->password))->toBeTrue()
         ->and(VietcoinAccount::numberFor($admin->id))->toBe($account)
-        ->and(VietcoinEntry::where('kind', 'opening')->sole()->delta)->toBe(1_000_000_000);
+        ->and(VietcoinEntry::where('kind', 'opening')->sole()->delta)->toBe(10_000_000_000);
 });
 
 test('seed does not promote an existing player or create a default login without configuration', function () {
@@ -112,6 +112,6 @@ test('admin transfer uses the selected account and posts exactly once even on re
             ->assertOk()->assertJsonPath('walletBalance', Vietcoin::ADMIN_OPENING_BALANCE - 45000);
     }
     expect($player->refresh()->vietcoin_balance)->toBe(55000)
-        ->and($admin->refresh()->vietcoin_balance)->toBe(999955000)
+        ->and($admin->refresh()->vietcoin_balance)->toBe(9_999_955_000)
         ->and(VietcoinEntry::where('kind', 'transfer')->count())->toBe(2);
 });

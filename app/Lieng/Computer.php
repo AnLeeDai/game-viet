@@ -39,7 +39,8 @@ final readonly class Computer
         $edge = $equity - $cost;
         $variation = $random->getInt(-20, 20) / 1000;
 
-        if ($call > 0 && $edge + $variation < 0) {
+        // Vary value bets, never pay a losing price just for variety.
+        if ($call > 0 && $edge < 0) {
             return ['action' => 'fold'];
         }
 
@@ -47,7 +48,8 @@ final readonly class Computer
             $value = $equity + $variation >= max(0.38, 1.35 / $field, $cost + 0.15);
             // Bluff selectively in small, unopened pots. Never bluff into an all-in.
             $bluff = $field <= 3 && $call === 0 && $equity > 0.12
-                && ! array_intersect(['all-in', 'raise'], array_column($this->opponents, 'action'))
+                && $this->legal['all-in'] > $this->potAfterCall * 0.5
+                && ! array_intersect(['all-in', 'raise', 'call'], array_column($this->opponents, 'action'))
                 && $random->getInt(1, 100) <= 7;
             if ($value || $bluff) {
                 $fraction = $bluff ? 0.38 : min(0.9, 0.2 + 0.7 * $equity);
@@ -77,6 +79,8 @@ final readonly class Computer
     private function equity(Randomizer $random): float
     {
         $rank = Cards::rank($this->cards);
+        // Estimate pressure solely from the public price and reachable pot.
+        $pressure = min(1.0, 3 * ($this->legal['call'] ?? 0) / $this->potAfterCall);
         $deck = array_values(array_diff(range(0, 51), $this->cards));
         $total = $lost = 0.0;
         if (count($this->opponents) === 1) {
@@ -86,7 +90,7 @@ final readonly class Computer
                 for ($j = $i + 1; $j < 48; $j++) {
                     for ($k = $j + 1; $k < 49; $k++) {
                         $other = Cards::rank([$deck[$i], $deck[$j], $deck[$k]]);
-                        $weight = self::weight($opponent['action'], $other);
+                        $weight = self::weight($opponent['action'], $other, $pressure);
                         $total += $weight;
                         if ($other > $rank) {
                             $lost += $weight * $opponent['contest'];
@@ -108,7 +112,7 @@ final readonly class Computer
                     }
                     $other = Cards::rank([$deck[$offset], $deck[$offset + 1], $deck[$offset + 2]]);
                     $offset += 3;
-                    $weight *= self::weight($opponent['action'], $other);
+                    $weight *= self::weight($opponent['action'], $other, $pressure);
                     if ($other > $rank) {
                         // Side pots above a short stack remain winnable.
                         $atRisk = max($atRisk, $opponent['contest']);
@@ -128,13 +132,13 @@ final readonly class Computer
      *
      * @param  array{int, int, int}  $rank
      */
-    private static function weight(?string $action, array $rank): float
+    private static function weight(?string $action, array $rank, float $pressure): float
     {
         $strength = $rank[0] > 0 ? 1.0 : ($rank[1] / 10) ** 2;
 
         return match ($action) {
-            'raise' => 0.28 + 2.4 * $strength,
-            'all-in' => 0.48 + 1.8 * $strength,
+            'raise' => 0.28 + 2.4 * $strength + $pressure * 2 * $strength ** 2,
+            'all-in' => 0.48 + 1.8 * $strength + $pressure * 1.5 * $strength ** 2,
             'call' => 0.72 + $strength,
             'check' => 1.15 - 0.55 * $strength,
             default => 1.0,

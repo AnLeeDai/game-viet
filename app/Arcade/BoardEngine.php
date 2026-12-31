@@ -63,12 +63,13 @@ final class BoardEngine
             $variations[(int) $rank] = [$move, $type === 'cp' && $bound === '' ? (int) $score : null];
         }
         $top = $variations[1][1] ?? null;
-        if ($depth < 8 || count($variations) !== $lines || $top === null || abs($top) > 100 || $variations[1][0] !== $best[1]) {
+        if ($depth < 10 || count($variations) !== $lines || $top === null || abs($top) > 100 || $variations[1][0] !== $best[1]) {
             return $best[1];
         }
         $choices = [$best[1], $best[1]];
         foreach ($variations as $rank => [$move, $score]) {
-            if ($rank > 1 && $score !== null && $score <= $top && $top - $score <= 12) {
+            if ($rank > 1 && $score !== null && $score <= $top && $top - $score <= 4
+                && ($top < 0 || $score >= 0)) {
                 $choices[] = $move;
             }
         }

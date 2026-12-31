@@ -132,6 +132,7 @@ Route::get('/ui-libarary', UiLibraryController::class)->name('ui-libarary');
 
 Route::middleware(['auth', 'can:manage-users'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', [AdminController::class, 'index'])->name('index');
+    Route::post('/audit', [AdminController::class, 'audit'])->name('audit')->middleware('throttle:3,1,vietcoin-audit');
     Route::patch('/users/{user}/access', [AdminController::class, 'access'])->name('access');
 });
 

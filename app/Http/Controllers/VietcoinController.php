@@ -6,6 +6,7 @@ use App\Arcade\Vietcoin;
 use App\Arcade\VietcoinStatement;
 use App\Lieng\Loans;
 use App\Models\VietcoinAccount;
+use App\Models\VietcoinEntry;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -32,7 +33,8 @@ final class VietcoinController extends Controller
             ...$statement->page($user, $account, $direction),
             'csrfToken' => $request->session()->token(),
             'maxTransfer' => Vietcoin::MAX_BALANCE,
-            'openingBalance' => $user->is_admin ? Vietcoin::ADMIN_OPENING_BALANCE : Vietcoin::OPENING_BALANCE,
+            'openingBalance' => VietcoinEntry::query()->where('user_id', $user->id)
+                ->whereIn('kind', ['opening', 'welcome'])->oldest('id')->value('delta') ?? Vietcoin::LEGACY_OPENING_BALANCE,
             'guestReward' => $user->is_admin ? null : ($wallet->guestReward($request)['amount'] ?? null),
             'claimStatus' => $request->session()->get('vietcoin.claimStatus'),
             'liengLoans' => $outstanding,

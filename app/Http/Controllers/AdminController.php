@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Arcade\GameBots;
 use App\Arcade\Vietcoin;
+use App\Arcade\VietcoinAccountant;
 use App\Arcade\VietcoinStatement;
 use App\Lieng\Loans;
 use App\Models\LiengLoan;
@@ -48,6 +49,7 @@ final class AdminController extends Controller
             }))->orderByDesc('users.id')->paginate(15)->withQueryString();
 
         return Inertia::render('admin', [
+            'audit' => fn () => app(VietcoinAccountant::class)->latest(),
             'account' => VietcoinStatement::party($admin->name, $admin->id, VietcoinAccount::numberFor($admin->id)),
             'maxTransfer' => Vietcoin::MAX_BALANCE,
             'transferBlocked' => Loans::hasDebt($admin->id),
@@ -101,6 +103,13 @@ final class AdminController extends Controller
         }
 
         return ['reserved' => $reserved, 'legacyReserved' => $reserved - array_sum(array_column($bots, 'reserved')), 'bots' => $bots];
+    }
+
+    public function audit(VietcoinAccountant $accountant): RedirectResponse
+    {
+        $accountant->audit();
+
+        return back();
     }
 
     public function access(Request $request, User $user): RedirectResponse

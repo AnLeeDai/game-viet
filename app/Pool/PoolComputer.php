@@ -72,7 +72,7 @@ final class PoolComputer
         $best = $options[0];
 
         $equivalent = [$best['plan'], $best['plan']];
-        $tolerance = $state['breaking'] ? 3.5 : 1.5;
+        $tolerance = $state['breaking'] ? 2.0 : 0.25;
         if ($best['score'] >= 0) {
             foreach (array_slice($options, 1, 6) as $option) {
                 if ($tolerance >= $best['score'] - $option['score']) {
@@ -327,6 +327,13 @@ final class PoolComputer
         $count = $breaking ? count($objects) : count($own);
         $score = 22 + ($keepsTurn ? 45 + 20 * $count + 24 * $quality : -23 * $quality);
         $score -= 5 * (count($objects) - $count);
+        if (! $breaking && $group !== null) {
+            $onEight = ! array_any($result['balls'], static fn (array $ball): bool => $ball[0] !== 0 && $ball[0] !== 8 && ($ball[0] < 8) === ($group === 'solid'));
+            if ($onEight) {
+                // Prefer position on the final eight. On defense, deny a direct finish.
+                $score += ($keepsTurn ? 22 : -40) * $quality;
+            }
+        }
         if ($breaking) {
             $score += min(4, count($result['rails']) * 0.6);
         }

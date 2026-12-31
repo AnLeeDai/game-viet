@@ -1,3 +1,4 @@
+import { KeyRound, ShieldCheck } from 'lucide-react';
 import { useFormContext } from 'react-hook-form';
 import { Input } from './input';
 
@@ -17,31 +18,36 @@ export function PasswordFields({
         register,
         formState: { errors },
     } = useFormContext<PasswordValues>();
-    const minLength = Number(rules?.match(/minlength:\s*(\d+)/)?.[1]);
+    const minLength = Number(rules?.match(/minlength:\s*(\d+)/)?.[1] ?? 12);
+    const hint = `Ít nhất ${minLength} ký tự, gồm cả chữ và số.`;
 
     return (
         <>
             <Input
                 label={label}
+                icon={KeyRound}
+                description={hint}
                 type="password"
                 autoComplete="new-password"
-                passwordrules={rules}
+                passwordrules={rules?.replace(
+                    'required: lower;',
+                    'required: lower, upper;',
+                )}
                 aria-required="true"
                 error={errors.password?.message}
                 {...register('password', {
                     required: 'Nhập mật khẩu.',
                     deps: 'password_confirmation',
-                    minLength:
-                        minLength > 0
-                            ? {
-                                  value: minLength,
-                                  message: `Mật khẩu cần ít nhất ${minLength} ký tự.`,
-                              }
-                            : undefined,
+                    validate: (value) =>
+                        (Array.from(value).length >= minLength &&
+                            /\p{L}/u.test(value) &&
+                            /\p{N}/u.test(value)) ||
+                        hint,
                 })}
             />
             <Input
                 label="Nhập lại mật khẩu"
+                icon={ShieldCheck}
                 type="password"
                 autoComplete="new-password"
                 aria-required="true"

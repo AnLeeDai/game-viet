@@ -399,6 +399,27 @@ pre.ui-text {
     padding-inline-start: calc(var(--ui-control-inline) * 2 + 1rem);
 }
 
+.ui-input-with-icon .ui-password {
+    padding-inline-end: 3rem;
+}
+
+.ui-password::-ms-reveal {
+    display: none;
+}
+
+.ui-money-suggestions .ui-button {
+    flex: 1 1 7rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.ui-input-with-icon .ui-password-toggle {
+    position: absolute;
+    inset-inline-end: 1px;
+    inset-block: 1px;
+    min-height: 0;
+    color: var(--palette-muted);
+}
+
 .ui-input-icon {
     position: absolute;
     inset-block: 0;

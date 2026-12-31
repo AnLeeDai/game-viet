@@ -1,9 +1,9 @@
 import { updateVietcoinBalance } from '@/components/vietcoin/live-balance';
 import { router, usePage } from '@inertiajs/react';
-import { ArrowRight, Check, Coins, Send, Wallet } from 'lucide-react';
+import { ArrowRight, Check, Send, Wallet } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { Button, Input, Modal, Stack, Text } from '@/components';
+import { Controller, useForm } from 'react-hook-form';
+import { Button, Input, MoneyInput, Modal, Stack, Text } from '@/components';
 import { FormError } from '@/components/form-error';
 import { coinAmount } from '@/components/vietcoin';
 import { index } from '@/routes/vietcoin';
@@ -352,17 +352,10 @@ export function TransferDialog({
                                 },
                             })}
                         />
-                        <Input
-                            label="Số tiền chuyển"
-                            icon={Coins}
-                            inputMode="numeric"
-                            autoComplete="off"
-                            maxLength={16}
-                            readOnly={busy}
-                            placeholder="Nhập số Vietcoin"
-                            description={`Số dư khả dụng ${coinAmount(vietcoinBalance ?? 0)}`}
-                            error={form.formState.errors.amount?.message}
-                            {...form.register('amount', {
+                        <Controller
+                            name="amount"
+                            control={form.control}
+                            rules={{
                                 validate: (value) => {
                                     const text = value.trim();
                                     const amount = Number(text);
@@ -373,7 +366,20 @@ export function TransferDialog({
                                         `Bạn có thể chuyển tối đa ${coinAmount(limit)}.`
                                     );
                                 },
-                            })}
+                            }}
+                            render={({ field }) => (
+                                <MoneyInput
+                                    label="Số tiền chuyển"
+                                    readOnly={busy}
+                                    placeholder="Nhập số Vietcoin"
+                                    description={`Số dư khả dụng ${coinAmount(vietcoinBalance ?? 0)}`}
+                                    error={
+                                        form.formState.errors.amount?.message
+                                    }
+                                    {...field}
+                                    maximum={limit}
+                                />
+                            )}
                         />
                         <Input
                             label="Nội dung chuyển khoản"

@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Arcade\Vietcoin;
 use App\Http\Responses\LoginResponse;
 use App\Http\Responses\PasskeyLoginResponse;
 use App\Http\Responses\RedirectAsIntended;
@@ -103,6 +104,7 @@ class FortifyServiceProvider extends ServiceProvider
         ]));
 
         Fortify::registerView(fn (Request $request) => Inertia::render('auth/register', [
+            'welcomeAmount' => Vietcoin::OPENING_BALANCE,
             'teamInvitation' => $this->teamInvitation($request),
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
         ]));

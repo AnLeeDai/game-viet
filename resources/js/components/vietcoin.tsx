@@ -2,7 +2,7 @@ import { updateVietcoinBalance } from '@/components/vietcoin/live-balance';
 import { Link, usePage } from '@inertiajs/react';
 import { Coins, Gift, Wallet } from 'lucide-react';
 import { useState } from 'react';
-import { Button, Input, Stack, Text } from '@/components';
+import { Button, MoneyInput, Stack, Text } from '@/components';
 import { index } from '@/routes/vietcoin';
 
 export type Wager = {
@@ -106,18 +106,16 @@ export function StakeInput({
     const limit = useStakeLimit(reserveMultiplier);
     return (
         <Stack gap="xs">
-            <Input
+            <MoneyInput
                 name="stake"
                 label={
                     reserveMultiplier > 1
                         ? 'Mức cọc Vietcoin'
                         : 'Mức cược Vietcoin'
                 }
-                icon={Coins}
-                inputMode="numeric"
-                autoComplete="off"
+                maximum={limit}
                 value={value}
-                onChange={(event) => onChange(event.currentTarget.value)}
+                onChange={onChange}
                 disabled={disabled}
                 placeholder="Nhập số Vietcoin"
                 error={error}
@@ -128,7 +126,7 @@ export function StakeInput({
                 }
             />
             <Stack direction="row" gap="xs">
-                {[0, 500, 1000, 2000]
+                {(Number(value) > 0 ? [0] : [0, 500, 1000, 2000])
                     .filter((amount) => amount <= limit)
                     .map((amount) => (
                         <Button
@@ -146,7 +144,7 @@ export function StakeInput({
                         >
                             {amount === 0
                                 ? 'Không cược'
-                                : viNumber.format(amount)}
+                                : amount.toLocaleString('en-US')}
                         </Button>
                     ))}
             </Stack>

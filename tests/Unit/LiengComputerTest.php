@@ -70,6 +70,17 @@ test('a weak hand can fold while an unbeatable hand takes value within legal lim
         ->and($callOnly->choose($random)['action'])->toBe('call');
 })->with([2, 6]);
 
+test('the same six-point hand calls a cheap raise but folds to heavy pressure', function () {
+    $opponents = [['action' => 'raise', 'contest' => 1000]];
+    $cheap = new Computer([1, 9, 35], ['call' => 50, 'fold' => 0], 1000, $opponents);
+    $expensive = new Computer([1, 9, 35], ['call' => 300, 'fold' => 0], 1000, $opponents);
+    foreach ([1, 42, 99] as $seed) {
+        $random = new Randomizer(new Mt19937($seed));
+        expect($cheap->choose($random)['action'])->toBe('call')
+            ->and($expensive->choose($random)['action'])->toBe('fold');
+    }
+});
+
 test('six-seat value bets can leave chips behind and stay within the same limits as a human', function () {
     $bot = new Computer([48, 49, 50], ['check' => 0, 'fold' => 0, 'raise' => 1, 'all-in' => 200], 600,
         array_fill(0, 5, ['action' => null, 'contest' => 600]));

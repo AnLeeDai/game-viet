@@ -1,6 +1,7 @@
 <?php
 
 use App\Arcade\Vietcoin;
+use App\Arcade\VietcoinAccountant;
 use App\Lieng\Loans;
 use App\Lieng\Rooms;
 use App\Models\ChessRoom;
@@ -35,6 +36,9 @@ if (! app()->runningUnitTests()) {
     Schedule::call(fn () => app(Vietcoin::class)->reconcile())
         ->everyTenSeconds()->name('vietcoin:reconcile')->onOneServer()->withoutOverlapping();
 }
+
+Schedule::call(fn () => app(VietcoinAccountant::class)->audit())
+    ->everyFiveMinutes()->name('vietcoin:audit')->onOneServer()->withoutOverlapping(5);
 
 Schedule::call(fn () => ChessRoomPresence::query()->where('expires_at', '<=', now()->subMinutes(5))->delete())
     ->everyFiveMinutes()->name('chess:prune-presences')->onOneServer();

@@ -1,6 +1,8 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
+    AtSign,
     CircleCheck,
+    Gift,
     KeyRound,
     LogIn,
     UserRound,
@@ -22,6 +24,7 @@ import { Checkbox } from './checkbox';
 import { FormError } from './form-error';
 import { Input } from './input';
 import { PasswordFields } from './password-fields';
+import { coinAmount } from './vietcoin';
 
 export function AccountPanel({
     title,
@@ -63,6 +66,7 @@ export function AccountStatus({ children }: PropsWithChildren) {
 }
 
 export type CredentialsProps = {
+    welcomeAmount?: number;
     teamInvitation?: { code: string; teamName: string } | null;
     passwordRules?: string;
     canResetPassword?: boolean;
@@ -80,6 +84,7 @@ type CredentialsValues = {
 
 export function CredentialsForm({
     registering = false,
+    welcomeAmount,
     teamInvitation,
     passwordRules,
     canResetPassword,
@@ -112,6 +117,12 @@ export function CredentialsForm({
 
     return (
         <AccountPanel title={title} icon={registering ? UserRoundPlus : LogIn}>
+            {registering && welcomeAmount && (
+                <p className="portal-status portal-inline-icon">
+                    <Gift size={17} aria-hidden="true" />
+                    Nhận {coinAmount(welcomeAmount)} khi đăng ký
+                </p>
+            )}
             {status && (
                 <AccountStatus>
                     Mật khẩu đã được đặt lại. Bạn có thể đăng nhập bằng mật khẩu
@@ -157,6 +168,7 @@ export function CredentialsForm({
                             registering ? 'Email' : 'Email hoặc tên đăng nhập'
                         }
                         type={registering ? 'email' : 'text'}
+                        icon={registering ? undefined : AtSign}
                         autoComplete={registering ? 'email' : 'username'}
                         aria-required="true"
                         error={errors.email?.message}
@@ -222,13 +234,18 @@ export function CredentialsForm({
                 <p className="portal-muted portal-account-alternative">
                     {registering ? 'Đã có tài khoản?' : 'Chưa có tài khoản?'}{' '}
                     <Link
-                        className="portal-text-link"
+                        className="portal-text-link portal-inline-icon"
                         href={
                             registering
                                 ? login.url(accountLink)
                                 : register.url(accountLink)
                         }
                     >
+                        {registering ? (
+                            <LogIn size={15} aria-hidden="true" />
+                        ) : (
+                            <UserRoundPlus size={15} aria-hidden="true" />
+                        )}
                         {registering ? 'Đăng nhập' : 'Đăng ký'}
                     </Link>
                 </p>

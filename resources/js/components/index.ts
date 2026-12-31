@@ -10,6 +10,7 @@ export { GameLogo } from './game-logo';
 export { Input } from './input';
 export { Grid, Stack } from './layout';
 export { Modal, ModalClose } from './modal';
+export { MoneyInput } from './money-input';
 export { MultiSelect } from './multi-select';
 export { RadioGroup } from './radio-group';
 export { Select } from './select';

@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Arcade\Vietcoin;
 use App\Enums\TeamRole;
 use App\Models\Team;
 use App\Models\User;
@@ -28,6 +29,8 @@ class UserFactory extends Factory
     {
         return [
             'name' => fake()->name(),
+            // Existing game scenarios use a small, pre-bonus wallet.
+            'vietcoin_balance' => Vietcoin::LEGACY_OPENING_BALANCE,
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),

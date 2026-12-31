@@ -30,9 +30,11 @@ use Throwable;
  */
 final class Vietcoin
 {
-    public const OPENING_BALANCE = 10000;
+    public const LEGACY_OPENING_BALANCE = 10_000;
 
-    public const ADMIN_OPENING_BALANCE = 1_000_000_000;
+    public const OPENING_BALANCE = 10_000_000;
+
+    public const ADMIN_OPENING_BALANCE = 10_000_000_000;
 
     public const GUEST_REWARD = 500;
 
@@ -550,6 +552,7 @@ final class Vietcoin
                 $this->invalidRecipient($sender->id, $recipientId);
             }
             $this->validateTransferBalances($sender->vietcoin_balance, $recipient->vietcoin_balance, $amount);
+            VietcoinAccountant::verifyTransfer($sender, $recipient);
 
             $transfer = VietcoinTransfer::query()->create([
                 'id' => (string) Str::uuid(), 'request_id' => $requestId,

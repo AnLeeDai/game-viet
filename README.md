@@ -12,11 +12,19 @@
 
 Mặc định `EMAIL_VERIFICATION_REQUIRED=false`. Tài khoản mới và tài khoản chưa xác thực có thể đăng nhập và chơi ngay. Hệ thống giữ nguyên trạng thái xác thực của từng email. Để yêu cầu xác thực trở lại, cấu hình gửi thư, đặt `EMAIL_VERIFICATION_REQUIRED=true` và triển khai lại. Ở local, chạy `php artisan optimize:clear` nếu đang dùng cache cấu hình hoặc route.
 
+Mật khẩu khi đăng ký, đổi hoặc đặt lại cần ít nhất 12 ký tự, có chữ và số. Tài khoản cũ vẫn đăng nhập bằng mật khẩu hiện tại.
+
+## Quà khởi nghiệp và đối soát
+
+Đăng ký mới nhận 10.000.000 Vietcoin một lần từ hệ thống. Quà và tài khoản được ghi trong cùng một giao dịch. Mỗi IP được tạo tối đa 5 tài khoản trong 10 phút.
+
+Bot kế toán chạy mỗi 5 phút qua Laravel Scheduler. Trong `/admin`, chọn **Đối soát ngay** để kiểm tra số dư, chuỗi bút toán, hai bên chuyển khoản và tiền giữ, trả của các ván. Lệnh chuyển tiền sẽ dừng nếu số dư một trong hai ví khác bút toán mới nhất. Khi từ 3 tài khoản mới cùng gửi tiền cho một ví trong vòng một giờ sau khi đăng ký, bot cảnh báo trong 24 giờ để quản trị viên kiểm tra. Bot không tự khóa ví hoặc sửa lịch sử.
+
 ## Khởi tạo quản trị viên
 
 Điền `ADMIN_USERNAME`, `ADMIN_EMAIL` và `ADMIN_PASSWORD` trong `.env` local hoặc Environment của web service trên Render. Tên đăng nhập gồm 3–64 ký tự chữ Latin, số, dấu chấm, gạch ngang hoặc gạch dưới. Mật khẩu cần ít nhất 12 ký tự. Giữ kín các giá trị thật và không đặt tiền tố `VITE_`.
 
-Khi cài local, chạy `php artisan db:seed --class=AdminSeeder` sau migration. Trên Render, ứng dụng tự chạy lệnh này mỗi lần khởi động. Seed chỉ tạo một quản trị viên và cấp 1.000.000.000 Vietcoin đúng một lần. Nếu email đã thuộc người chơi khác, seed dừng để tránh cấp nhầm quyền. Sau khi tạo thành công, quản trị viên có thể đổi mật khẩu trong phần Bảo mật. Các lần deploy sau giữ nguyên mật khẩu và số dư hiện tại.
+Khi cài local, chạy `php artisan db:seed --class=AdminSeeder` sau migration. Trên Render, ứng dụng tự chạy lệnh này mỗi lần khởi động. Seed chỉ tạo một quản trị viên và cấp 10.000.000.000 Vietcoin đúng một lần. Khi nâng cấp, migration bổ sung phần còn thiếu để ví quản trị hiện có đạt 10 tỷ và ghi khoản cấp vào sao kê. Ví đã vượt mức này giữ nguyên số dư. Nếu email đã thuộc người chơi khác, seed dừng để tránh cấp nhầm quyền. Sau khi tạo thành công, quản trị viên có thể đổi mật khẩu trong phần Bảo mật. Các lần deploy sau giữ nguyên mật khẩu và số dư hiện tại.
 
 Đăng nhập bằng email hoặc tên quản trị và vào `/admin` để tra cứu, khóa, mở khóa hoặc chuyển Vietcoin cho người chơi. Quỹ máy dùng chung ví này. Cờ vua, cờ tướng và bi-a giữ một phần cược bằng mức người chơi đặt. Mỗi máy Liêng giữ tối đa ba lần mức cọc trước khi chia bài và hoàn phần chưa dùng sau ván. Người chơi có thể chơi thử khi quỹ máy chưa được thiết lập.
 

@@ -53,8 +53,8 @@ test('password can be reset with valid token', function () {
         $response = $this->post(route('password.update'), [
             'token' => $notification->token,
             'email' => $user->email,
-            'password' => 'replacement-password',
-            'password_confirmation' => 'replacement-password',
+            'password' => 'replacement-password2',
+            'password_confirmation' => 'replacement-password2',
         ]);
 
         $response
@@ -64,11 +64,11 @@ test('password can be reset with valid token', function () {
         return true;
     });
 
-    expect(Hash::check('replacement-password', $user->fresh()->password))->toBeTrue();
+    expect(Hash::check('replacement-password2', $user->fresh()->password))->toBeTrue();
 
     $this->post(route('login.store'), [
         'email' => $user->email,
-        'password' => 'replacement-password',
+        'password' => 'replacement-password2',
     ])->assertRedirect(route('dashboard'));
 
     $this->assertAuthenticatedAs($user);

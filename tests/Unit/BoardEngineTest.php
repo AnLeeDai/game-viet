@@ -10,6 +10,7 @@ test('opening variety never overrides a forced, inferior or partially analysed l
     expect(BoardEngine::bestMove($output, BoardEngine::OPENING_LINES))->toBe('e2e4');
 })->with([
     ['cp 17', ''],
+    ['cp 25', ''],
     ['cp 30 lowerbound', ''],
     ['mate -1', ''],
     ['cp 28', "info depth 13 seldepth 20 multipv 1 score mate 3 nodes 8900 pv e2e4\n"],

@@ -7,6 +7,9 @@ import {
     LockKeyholeOpen,
     ReceiptText,
     Search,
+    ShieldCheck,
+    ShieldAlert,
+    RefreshCw,
     UsersRound,
     Wallet,
 } from 'lucide-react';
@@ -28,7 +31,7 @@ import { coinAmount } from '@/components/vietcoin';
 import { formatAccount } from '@/components/vietcoin/statement-types';
 import type { Party } from '@/components/vietcoin/statement-types';
 import { TransferDialog } from '@/components/vietcoin/transfer-dialog';
-import { access, index } from '@/routes/admin';
+import { access, audit as runAudit, index } from '@/routes/admin';
 import { index as wallet } from '@/routes/vietcoin';
 
 type Account = Party & { userId: number; accountNumber: string };
@@ -50,7 +53,27 @@ type Player = Account & {
     debt: number;
     blocked: boolean;
 };
+const auditLabels = {
+    balance: 'Số dư ví khác sao kê',
+    ledger: 'Bút toán bất thường',
+    transfer: 'Chuyển khoản không khớp',
+    wager: 'Tiền giữ hoặc trả khác kết quả ván',
+    cluster: 'Nhận tiền từ nhiều tài khoản mới trong 24 giờ',
+};
+
 type Props = {
+    audit: {
+        checkedAt: string;
+        wallets: number;
+        entries: number;
+        total: number;
+        findings: {
+            reason: keyof typeof auditLabels;
+            userId: number;
+            reference: string | null;
+            difference: number | null;
+        }[];
+    };
     account: Account;
     csrfToken: string;
     maxTransfer: number;
@@ -78,6 +101,79 @@ const statuses = [
     ['active', 'Đang hoạt động'],
     ['blocked', 'Đã khóa'],
 ] as const;
+
+function Accountant({ audit }: Pick<Props, 'audit'>) {
+    const [busy, setBusy] = useState(false);
+    const Icon = audit.total ? ShieldAlert : ShieldCheck;
+    return (
+        <Card gap="sm">
+            <Stack direction="row" justify="between">
+                <Text as="h2" weight="bold" className="portal-inline-icon">
+                    <Icon size={19} aria-hidden="true" /> Bot kế toán
+                </Text>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    icon={RefreshCw}
+                    loading={busy}
+                    onClick={() =>
+                        router.post(
+                            runAudit.url(),
+                            {},
+                            {
+                                only: ['audit'],
+                                preserveScroll: true,
+                                onStart: () => setBusy(true),
+                                onFinish: () => setBusy(false),
+                            },
+                        )
+                    }
+                >
+                    Đối soát ngay
+                </Button>
+            </Stack>
+            <Text size="sm" tone="muted">
+                {new Date(audit.checkedAt).toLocaleString('vi-VN')} ·{' '}
+                {audit.wallets.toLocaleString('vi-VN')} ví ·{' '}
+                {audit.entries.toLocaleString('vi-VN')} bút toán · Tự kiểm tra
+                mỗi 5 phút
+            </Text>
+            <Text weight="semibold" role="status">
+                {audit.total
+                    ? `${audit.total} cảnh báo cần kiểm tra`
+                    : 'Chưa phát hiện bất thường'}
+            </Text>
+            {audit.findings.map(({ reason, userId, reference, difference }) => (
+                <Text
+                    key={`${reason}-${userId}-${reference}`}
+                    size="sm"
+                    className="wrap-anywhere"
+                >
+                    <Link
+                        className="portal-text-link"
+                        href={index.url({ query: { q: '#' + userId } })}
+                    >
+                        ID {userId}
+                    </Link>
+                    {' · '}
+                    {auditLabels[reason]}
+                    {reference &&
+                        (reason === 'cluster'
+                            ? ` · ${reference} người gửi`
+                            : ` · #${reference}`)}
+                    {difference !== null &&
+                        difference !== 0 &&
+                        ` · Lệch ${difference > 0 ? '+' : ''}${coinAmount(difference)}`}
+                </Text>
+            ))}
+            {audit.total > audit.findings.length && (
+                <Text tone="muted" size="sm">
+                    Đang hiển thị {audit.findings.length} cảnh báo đầu tiên.
+                </Text>
+            )}
+        </Card>
+    );
+}
 
 function BotFunding({ stats }: Pick<Props, 'stats'>) {
     return (
@@ -219,6 +315,7 @@ function AccountAccess({ player }: { player: Player }) {
 }
 
 export default function Admin({
+    audit,
     account,
     csrfToken,
     maxTransfer,
@@ -306,6 +403,7 @@ export default function Admin({
                         </Text>
                     </Card>
                 </Grid>
+                <Accountant audit={audit} />
                 <Card gap="lg">
                     <Stack direction="row" justify="between">
                         <Text as="h2" size="lg" weight="bold">

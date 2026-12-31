@@ -15,6 +15,8 @@ import type { Party, StatementEntry, StatementPage } from './statement-types';
 
 const eventNames: Record<string, string> = {
     opening: 'Số dư khởi tạo',
+    welcome: 'Quà khởi nghiệp',
+    funding: 'Bổ sung quỹ admin',
     guest_reward: 'Trả thưởng chơi thử',
     hold: 'Đặt cược',
     win: 'Tiền thắng',

@@ -14,8 +14,16 @@ use Laravel\Fortify\Features;
 test('registration screen can be rendered', function () {
     $response = $this->get(route('register'));
 
-    $response->assertOk();
+    $response->assertOk()->assertInertia(fn (Assert $page) => $page->where('welcomeAmount', 10_000_000));
 });
+
+test('new passwords require twelve characters including a letter and a number', function (string $password) {
+    $this->post(route('register.store'), [
+        'name' => 'Test', 'email' => 'test@example.test', 'password' => $password, 'password_confirmation' => $password,
+    ])->assertSessionHasErrors('password');
+    $this->assertDatabaseCount('users', 0);
+    $this->assertDatabaseCount('vietcoin_entries', 0);
+})->with(['abc12345678', 'abcdefghijkl', '123456789012']);
 
 test('registration screen includes team invitation context', function () {
     $owner = User::factory()->create();
@@ -44,13 +52,19 @@ test('new users can register and sign in again with the configured email policy'
     $response = $this->post(route('register.store'), [
         'name' => 'Test User',
         'email' => 'Test@Example.com',
-        'password' => 'registration-password',
-        'password_confirmation' => 'registration-password',
+        'password' => 'khoinghiep12',
+        'password_confirmation' => 'khoinghiep12',
+        'vietcoin_balance' => 999999999,
+        'is_admin' => true,
     ]);
 
     $user = User::where('email', 'test@example.com')->firstOrFail();
     expect($user->email)->toBe('test@example.com');
-    expect(Hash::check('registration-password', $user->password))->toBeTrue();
+    expect($user->vietcoin_balance)->toBe(10_000_000)->and($user->is_admin)->toBeFalse();
+    $this->assertDatabaseHas('vietcoin_entries', [
+        'user_id' => $user->id, 'kind' => 'welcome', 'delta' => 10_000_000, 'balance_after' => 10_000_000,
+    ]);
+    expect(Hash::check('khoinghiep12', $user->password))->toBeTrue();
     $this->assertAuthenticatedAs($user);
     $response->assertRedirect(route('dashboard'));
 
@@ -76,7 +90,7 @@ test('new users can register and sign in again with the configured email policy'
 
     $this->post(route('login.store'), [
         'email' => 'Test@Example.com',
-        'password' => 'registration-password',
+        'password' => 'khoinghiep12',
         'remember' => '1',
     ])->assertRedirect(route('dashboard'))
         ->assertCookie(Auth::guard('web')->getRecallerName());
@@ -96,7 +110,7 @@ test('registration rejects a duplicate email and mismatched password confirmatio
     $this->from(route('register'))->post(route('register.store'), [
         'name' => 'Second Account',
         'email' => strtoupper($existing->email),
-        'password' => 'registration-password',
+        'password' => 'khoinghiep12',
         'password_confirmation' => 'different-password',
     ])->assertRedirect(route('register'))
         ->assertSessionHasErrors(['email', 'password']);
