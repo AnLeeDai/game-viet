@@ -5,7 +5,7 @@ namespace App\Xiangqi;
 use App\Arcade\GameBots;
 
 /**
- * @phpstan-type Selection array{from: string, to: string, promotion: null}
+ * @phpstan-type Selection array{from: string, to: string, promotion: null, preview: array<string, mixed>}
  * @phpstan-type Move array{from: string, to: string, promotion: null, piece: string, color: string, san: string, captured: ?string, rook: null, check: bool}
  * @phpstan-type StoredMatch array{id: string, mode: string, playerColor: string, board: string, ply: int, lastMove: ?Move, quiet: int, lastQuiet: array{w: int, b: int}, repeats: array<string, list<int>>, status: string, winner: ?string}
  * @phpstan-type LegacyMatch array{id: string, mode: string, playerColor: string, boards: non-empty-list<string>, history: list<Move>, status: string, winner: ?string}
@@ -217,11 +217,17 @@ final class XiangqiMatch
         $playerColor ??= $this->playerColor;
         $position = $this->position();
         $canMove = $ready && $this->status === 'playing' && ($this->mode === 'local' || $position->turn === $playerColor);
+        $frame = $this->frame($position);
         $moves = $canMove ? array_map(fn (array $move): array => [
             'from' => Position::square($move[0]), 'to' => Position::square($move[1]), 'promotion' => null,
+            'preview' => [
+                'pieces' => [Position::square($move[0]) => null, Position::square($move[1]) => $frame['pieces'][Position::square($move[0])]],
+                'turn' => $position->turn === 'w' ? 'b' : 'w', 'rook' => null,
+                'captured' => $frame['pieces'][Position::square($move[1])] ?? null,
+            ],
         ], $position->legalMoves()) : [];
 
-        return $this->frame($position) + [
+        return $frame + [
             'id' => $this->id, 'mode' => $this->mode, 'playerColor' => $playerColor,
             'bot' => $ready && $this->mode === 'computer' ? GameBots::opponent('xiangqi', $this->id) : null,
             'version' => $this->version(), 'status' => $this->status, 'winner' => $this->winner,

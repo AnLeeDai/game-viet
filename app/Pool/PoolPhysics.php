@@ -150,17 +150,21 @@ final class PoolPhysics
             $keys = array_keys($moving);
             $count = count($keys);
             for ($i = 0; $i < $count; $i++) {
+                $a = $keys[$i];
+                [$ax, $ay, $avx, $avy] = $moving[$a];
                 for ($j = $i + 1; $j < $count; $j++) {
-                    $a = $keys[$i];
                     $b = $keys[$j];
-                    [$ax, $ay, $avx, $avy] = $moving[$a];
-                    [$bx, $by, $bvx, $bvy] = $moving[$b];
-                    $dx = $bx - $ax;
-                    $dy = $by - $ay;
+                    // Most pairs are far apart. Leave velocities untouched until contact.
+                    $dx = $moving[$b][0] - $ax;
+                    if (abs($dx) >= 2 * self::RADIUS) {
+                        continue;
+                    }
+                    $dy = $moving[$b][1] - $ay;
                     $distanceSquared = $dx * $dx + $dy * $dy;
                     if ($distanceSquared >= (2 * self::RADIUS) ** 2) {
                         continue;
                     }
+                    [$bx, $by, $bvx, $bvy] = $moving[$b];
                     $distance = sqrt($distanceSquared);
                     $nx = $distance > 0.0001 ? $dx / $distance : 1.0;
                     $ny = $distance > 0.0001 ? $dy / $distance : 0.0;
@@ -177,7 +181,11 @@ final class PoolPhysics
                             $contactTicks[$pair] = $tick;
                         }
                     }
-                    $moving[$a] = [$ax - $nx * $separation, $ay - $ny * $separation, $avx + $impulse * $nx, $avy + $impulse * $ny];
+                    $ax -= $nx * $separation;
+                    $ay -= $ny * $separation;
+                    $avx += $impulse * $nx;
+                    $avy += $impulse * $ny;
+                    $moving[$a] = [$ax, $ay, $avx, $avy];
                     $moving[$b] = [$bx + $nx * $separation, $by + $ny * $separation, $bvx - $impulse * $nx, $bvy - $impulse * $ny];
                 }
             }
@@ -219,6 +227,9 @@ final class PoolPhysics
 
     private static function inPocket(float $x, float $y): bool
     {
+        if ($y >= 25 && $y <= self::HEIGHT - 25) {
+            return false;
+        }
         foreach (self::POCKETS as [$px, $py]) {
             $radius = $px === 500 ? 25 : 24;
             if (($x - $px) ** 2 + ($y - $py) ** 2 < $radius ** 2) {

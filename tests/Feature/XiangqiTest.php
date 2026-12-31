@@ -45,6 +45,18 @@ test('Xiangqi enforces the palace, river, cannon screen, horse leg, elephant eye
     expect($screen->legalMoves())->not->toContain([Position::index('e4'), Position::index('f4')]);
 });
 
+test('Xiangqi previews match the confirmed board for movement and captures', function (string $from, string $to) {
+    $match = new XiangqiMatch('preview', 'local', 'w');
+    $before = $match->snapshot();
+    $preview = collect($before['legalMoves'])->where('from', $from)->firstWhere('to', $to)['preview'];
+
+    expect($match->play($from, $to))->toBeTrue();
+    $after = $match->snapshot();
+    expect(array_filter(array_replace($before['pieces'], $preview['pieces'])))->toEqual($after['pieces'])
+        ->and($preview['turn'])->toBe($after['turn'])
+        ->and($preview['captured'])->toBe($after['lastMove']['captured']);
+})->with([['e3', 'e4'], ['b2', 'b9']]);
+
 test('running out of legal moves loses even when the general is not in check', function () {
     $match = new XiangqiMatch('test', 'local', 'w');
     $state = $match->store();

@@ -369,7 +369,7 @@ export default function Pool(props: PoolProps) {
     if (game.winner && room?.status !== 'closed')
         status = `${playerName(game, game.winner)} thắng`;
     if (pending === 'shot' || motion) status = 'Cú đánh đang diễn ra';
-    if (pending === 'computer')
+    if (pending === 'computer' && !motion)
         status = `${game.bot?.name ?? 'Máy'} đang chọn cú đánh`;
 
     const result: GameResult | null =

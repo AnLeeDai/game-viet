@@ -54,6 +54,31 @@ test('solo Liêng deals unique hidden cards to five computer players and enforce
         ->assertConflict()->assertJsonPath('game.version', 2);
 });
 
+test('solo Liêng batches consecutive bot turns without revealing cards or replaying a wager', function (int $stake) {
+    if ($stake > 0) {
+        $this->actingAs(User::factory()->create());
+    }
+    $id = $this->postJson(route('games.lieng.start'), ['mode' => 'computer', 'stake' => $stake])
+        ->assertOk()->json('game.id');
+    $url = route('games.lieng.act');
+    $this->postJson($url, ['id' => $id, 'version' => 0, 'action' => 'check'])->assertOk();
+    $batch = ['id' => $id, 'version' => 1, 'action' => 'computer', 'batch' => true];
+    $reply = $this->postJson($url, $batch)->assertOk()->assertJsonPath('game.version', 6)
+        ->assertJsonPath('game.computerTurn', false)->assertJsonCount(4, 'frames');
+    foreach ($reply->json('frames') as $index => $frame) {
+        expect($frame['version'])->toBe($index + 2)
+            ->and($frame['computerTurn'])->toBeTrue()
+            ->and($frame['actions'])->toBe([])
+            ->and($frame['seats'][0]['cards'])->toHaveCount(3);
+        foreach (array_slice($frame['seats'], 1) as $bot) {
+            expect($bot['cards'])->toBeNull()->and($bot['rank'])->toBeNull();
+        }
+    }
+    $entries = VietcoinEntry::count();
+    $this->postJson($url, $batch)->assertConflict()->assertJsonPath('game.version', 6);
+    expect(VietcoinEntry::count())->toBe($entries);
+})->with([0, 100]);
+
 test('Liêng rejects pass and play and discards its old session state', function () {
     $this->postJson(route('games.lieng.start'), ['mode' => 'local', 'stake' => 0])
         ->assertUnprocessable()->assertJsonValidationErrors('mode');

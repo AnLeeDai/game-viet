@@ -213,7 +213,7 @@ class ChessMatch
      * @return array{
      *     ply: int, pieces: array<string, string>, turn: string, check: ?string, lastMove: ?PlayedMove,
      *     id: string, mode: string, bot: array{id: string, name: string}|null, playerColor: string, version: int, status: string, winner: ?string,
-     *     legalMoves: list<array{from: string, to: string, promotion: ?string}>
+     *     legalMoves: list<array{from: string, to: string, promotion: ?string, preview: array<string, mixed>}>
      * }
      */
     public function snapshot(?string $viewerColor = null, bool $ready = true): array
@@ -240,8 +240,32 @@ class ChessMatch
                     'from' => $move->from,
                     'to' => $move->to,
                     'promotion' => $move->promotion,
+                    'preview' => $this->preview($move),
                 ], $position->moves()))
                 : [],
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function preview(Move $move): array
+    {
+        $rook = $this->castleRook($move);
+        $next = self::opposite($move->turn);
+        $pieces = [
+            $move->from => null,
+            $move->to => $move->turn.($move->promotion ?? $move->piece->getType()),
+        ];
+        if ($move->flags & Move::BITS['EP_CAPTURE']) {
+            $pieces[$move->to[0].$move->from[1]] = null;
+        }
+        if ($rook !== null) {
+            $pieces[$rook['from']] = null;
+            $pieces[$rook['to']] = $move->turn.'r';
+        }
+
+        return [
+            'pieces' => $pieces, 'turn' => $next, 'rook' => $rook,
+            'captured' => $move->captured === null ? null : $next.$move->captured,
         ];
     }
 

@@ -42,13 +42,14 @@ ENV APP_NAME="Game Việt" \
     MAIL_MAILER=array \
     LOG_CHANNEL=stderr \
     INERTIA_SSR_ENABLED=false \
-    CHESS_NODE_BINARY=/usr/local/bin/node
+    CHESS_NODE_BINARY=/usr/local/bin/node \
+    GAME_ENGINE_SOCKET=/var/www/html/storage/framework/board-engines.sock
 
 COPY . .
 COPY --from=build /var/www/html/vendor ./vendor
 COPY --from=build /var/www/html/public/build ./public/build
 # The two board games invoke Node on the server. Ship only their engines.
-COPY --from=build /var/www/html/node_modules/stockfish/package.json /var/www/html/node_modules/stockfish/Copying.txt ./node_modules/stockfish/
+COPY --from=build /var/www/html/node_modules/stockfish/package.json /var/www/html/node_modules/stockfish/index.js /var/www/html/node_modules/stockfish/Copying.txt ./node_modules/stockfish/
 COPY --from=build /var/www/html/node_modules/stockfish/bin/stockfish-18-lite-single.* ./node_modules/stockfish/bin/
 COPY --from=build /var/www/html/node_modules/xiaokuihua-engine-xiangqi ./node_modules/xiaokuihua-engine-xiangqi
 

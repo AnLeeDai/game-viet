@@ -2,6 +2,7 @@
 
 namespace App\Chess;
 
+use App\Arcade\BoardEngine;
 use Illuminate\Support\Facades\Config;
 use Symfony\Component\Process\Exception\RuntimeException;
 use Symfony\Component\Process\InputStream;
@@ -12,6 +13,14 @@ final class Stockfish
     public function choose(ChessMatch $match): ?string
     {
         $native = Config::string('chess.engine_binary');
+        $opening = $match->inStandardOpening();
+        $lines = $opening ? 5 : 1;
+        if ($native === '' && BoardEngine::enabled()) {
+            $output = BoardEngine::search('chess', $match->uciPosition(), $lines);
+
+            return $output === null ? null : $this->parse($output, $lines);
+        }
+
         $wasm = base_path('node_modules/stockfish/bin/stockfish-18-lite-single.js');
         if (! function_exists('proc_open') || ($native === '' && ! is_file($wasm))) {
             return null;
@@ -20,8 +29,6 @@ final class Stockfish
         $command = $native === ''
             ? [Config::string('chess.node_binary'), $wasm]
             : [$native];
-        $opening = $match->inStandardOpening();
-        $lines = $opening ? 5 : 1;
         $input = new InputStream;
         $input->write("uci\nsetoption name Threads value 1\nsetoption name Hash value 16\n"
             ."setoption name MultiPV value {$lines}\n".$match->uciPosition()."\ngo movetime 490\n");
@@ -44,10 +51,15 @@ final class Stockfish
             return null;
         }
 
+        return $this->parse($stdout, $lines);
+    }
+
+    private function parse(string $stdout, int $lines): ?string
+    {
         if (! preg_match('/^bestmove ([a-h][1-8][a-h][1-8][qrbn]?)(?: |\r?$)/m', $stdout, $best)) {
             return null;
         }
-        if (! $opening) {
+        if ($lines === 1) {
             return $best[1];
         }
 

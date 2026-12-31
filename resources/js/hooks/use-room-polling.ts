@@ -9,7 +9,6 @@ export function useRoomPolling(
 ) {
     const read = useEffectEvent(sync);
     const lost = useEffectEvent(onLost);
-    const delay = useEffectEvent(() => interval);
 
     useEffect(() => {
         if (!endpoint) return;
@@ -23,6 +22,7 @@ export function useRoomPolling(
             if (stopped || pending || !navigator.onLine) return;
             const controller = new AbortController();
             pending = controller;
+            const started = performance.now();
             const timeout = window.setTimeout(() => controller.abort(), 8000);
             try {
                 await read(url, controller.signal);
@@ -38,9 +38,15 @@ export function useRoomPolling(
                     const retry =
                         Math.min(8000, 1000 * 2 ** (failures - 1)) +
                         Math.random() * 300;
+                    // Count the network trip towards the interval. Leave a
+                    // gap on slow networks and never overlap two room reads.
+                    const delay = Math.max(
+                        400,
+                        interval - (performance.now() - started),
+                    );
                     timer = window.setTimeout(
                         poll,
-                        document.hidden ? 15000 : failures ? retry : delay(),
+                        document.hidden ? 15000 : failures ? retry : delay,
                     );
                 }
             }
@@ -61,7 +67,7 @@ export function useRoomPolling(
         window.addEventListener('online', reconnect);
         window.addEventListener('offline', offline);
         document.addEventListener('visibilitychange', reconnect);
-        if (navigator.onLine) timer = window.setTimeout(poll, delay());
+        if (navigator.onLine) timer = window.setTimeout(poll, interval);
         else offline();
         return () => {
             stopped = true;
@@ -71,5 +77,5 @@ export function useRoomPolling(
             window.removeEventListener('offline', offline);
             document.removeEventListener('visibilitychange', reconnect);
         };
-    }, [endpoint]);
+    }, [endpoint, interval]);
 }

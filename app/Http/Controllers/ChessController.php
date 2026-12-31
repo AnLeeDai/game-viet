@@ -35,7 +35,7 @@ class ChessController extends Controller
 
         return Inertia::render('chess', [
             'game' => $match->snapshot(ready: false),
-            ...$this->wallet->playProps($request, $match->id),
+            ...$this->wallet->playProps($request, null),
             'needsStakeChoice' => true,
             'csrfToken' => $request->session()->token(),
             'endpoints' => [
@@ -144,10 +144,11 @@ class ChessController extends Controller
 
     private function response(ChessMatch $match, int $afterPly): JsonResponse
     {
-        $this->wallet->finishSolo(request(), 'chess', $match);
+        $snapshot = $match->snapshot();
+        $this->wallet->finishSolo(request(), 'chess', $snapshot);
 
         return response()->json([
-            'game' => $match->snapshot(),
+            'game' => $snapshot,
             'frames' => $match->framesAfter($afterPly),
             ...$this->wallet->playProps(request(), $match->id),
         ], headers: ['Cache-Control' => 'no-store']);

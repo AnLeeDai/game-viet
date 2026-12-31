@@ -66,6 +66,10 @@ final class Vietcoin
         if ($stake > 0 && ($user === null || $mode !== 'computer')) {
             throw ValidationException::withMessages(['stake' => 'Hãy đăng nhập và chọn đấu máy để đặt Vietcoin.']);
         }
+        // A board shown in setup cannot have a wager or require settlement.
+        if ($request->session()->get($game.'.preview') === $previous) {
+            $previous = null;
+        }
         if ($user === null || ($previous === null && $stake === 0)) {
             return;
         }
@@ -83,9 +87,9 @@ final class Vietcoin
         }, 3);
     }
 
-    public function finishSolo(Request $request, string $game, ChessMatch|PoolMatch|XiangqiMatch $match): void
+    /** @param array{id: string, mode: string, status: string, winner: ?string, playerColor: string} $snapshot */
+    public function finishSolo(Request $request, string $game, array $snapshot): void
     {
-        $snapshot = $match->snapshot();
         if ($snapshot['mode'] !== 'computer' || $snapshot['status'] === 'playing') {
             return;
         }
@@ -94,15 +98,15 @@ final class Vietcoin
         if ($user === null) {
             if ($won) {
                 $request->session()->put('vietcoin.guestReward', [
-                    'id' => $match->id, 'game' => $game, 'amount' => self::GUEST_REWARD,
+                    'id' => $snapshot['id'], 'game' => $game, 'amount' => self::GUEST_REWARD,
                 ]);
             }
 
             return;
         }
 
-        DB::transaction(function () use ($match, $user, $won, $snapshot) {
-            $held = $this->locked($match->id);
+        DB::transaction(function () use ($user, $won, $snapshot) {
+            $held = $this->locked($snapshot['id']);
             if ($held !== null && $held->expires_at !== null && $held->first_user_id === $user->id) {
                 $this->resolve($held, $won ? $user->id : null, refund: $snapshot['winner'] === null);
             }
@@ -228,13 +232,13 @@ final class Vietcoin
     }
 
     /** @return array{wager: WagerView|null, walletBalance: int|null, guestReward: int|null} */
-    public function playProps(Request $request, string $matchId): array
+    public function playProps(Request $request, ?string $matchId): array
     {
         $user = $request->user();
         $guestReward = $user === null ? $this->guestReward($request) : null;
 
         return [
-            'wager' => $this->details($matchId, $user),
+            'wager' => $matchId === null ? null : $this->details($matchId, $user),
             'walletBalance' => $this->balance($user),
             'guestReward' => $guestReward !== null && $guestReward['id'] === $matchId ? $guestReward['amount'] : null,
         ];

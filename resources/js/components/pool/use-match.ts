@@ -50,11 +50,14 @@ export function usePoolMatch(
     const epoch = useRef(0);
     const heartbeatAt = useRef(Date.now());
     const mounted = useRef(true);
+    const playback = useRef<Promise<void> | null>(null);
+    const finishPlayback = useRef<() => void>(() => {});
 
     useEffect(() => {
         mounted.current = true;
         return () => {
             mounted.current = false;
+            finishPlayback.current();
         };
     }, []);
 
@@ -74,6 +77,9 @@ export function usePoolMatch(
                         .matches &&
                     !document.hidden
                 ) {
+                    playback.current = new Promise<void>((resolve) => {
+                        finishPlayback.current = resolve;
+                    });
                     setMotion(clip);
                 } else if (sound && !document.hidden) {
                     const audio = createShotAudio();
@@ -132,6 +138,9 @@ export function usePoolMatch(
                 return;
             }
             const reply: PoolReply = await response.json();
+            // Compute on the server while the previous balls are rolling, but
+            // never replace an unfinished shot with the computer's animation.
+            if (action === 'computer') await playback.current;
             if (!mounted.current) return;
             if (response.ok || response.status === 409) apply(reply);
             if (!response.ok) {
@@ -211,9 +220,11 @@ export function usePoolMatch(
         room !== undefined && room.status !== 'closed' && !unavailable;
     useRoomPolling(
         active ? endpoints.sync : undefined,
-        room?.status === 'playing' && game.turn === game.playerColor
-            ? 2500
-            : 1250,
+        room?.status === 'playing'
+            ? game.turn === game.playerColor
+                ? 2500
+                : 800
+            : 1400,
         sync,
         () => setConnectionLost(true),
     );
@@ -232,19 +243,17 @@ export function usePoolMatch(
         if (
             vietcoin.awaitingStart ||
             !game.computerTurn ||
-            motion ||
             pending ||
             message ||
             unavailable
         )
             return;
-        const timer = window.setTimeout(strikeComputer, 460);
+        const timer = window.setTimeout(strikeComputer, 60);
         return () => window.clearTimeout(timer);
     }, [
         vietcoin.awaitingStart,
         game.computerTurn,
         game.version,
-        motion,
         pending,
         message,
         unavailable,
@@ -262,6 +271,10 @@ export function usePoolMatch(
         request,
         leave,
         clearMessage: () => setMessage(''),
-        finishMotion: () => setMotion(null),
+        finishMotion: () => {
+            finishPlayback.current();
+            playback.current = null;
+            setMotion(null);
+        },
     };
 }

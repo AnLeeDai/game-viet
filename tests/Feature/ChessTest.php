@@ -41,6 +41,24 @@ test('a guest can play and resume a local match', function () {
 
 });
 
+test('chess previews match the confirmed board including special moves', function (string $fen, string $from, string $to, ?string $promotion) {
+    $match = new ChessMatch('preview', 'local', 'w', $fen);
+    $before = $match->snapshot();
+    $selection = compact('from', 'to', 'promotion');
+    $preview = collect($before['legalMoves'])->first(fn ($move) => array_intersect_key($move, $selection) === $selection)['preview'];
+
+    expect($match->play($match->position(), $selection))->toBeTrue();
+    $after = $match->snapshot();
+    expect(array_filter(array_replace($before['pieces'], $preview['pieces'])))->toEqual($after['pieces'])
+        ->and($preview['turn'])->toBe($after['turn'])
+        ->and($preview['captured'])->toBe($after['lastMove']['captured'])
+        ->and($preview['rook'])->toBe($after['lastMove']['rook']);
+})->with([
+    ['r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1', 'e1', 'g1', null],
+    ['7k/8/8/3pP3/8/8/8/4K3 w - d6 0 2', 'e5', 'd6', null],
+    ['7k/P7/8/8/8/8/8/4K3 w - - 0 1', 'a7', 'a8', 'q'],
+]);
+
 test('the server opens with white and replies without a difficulty selection', function () {
     $game = $this->postJson(route('games.chess.start'), [
         'mode' => 'computer', 'color' => 'b',

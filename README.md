@@ -33,6 +33,12 @@ Trong `/admin`, chọn **Xem 14 máy** để xem khoản giữ của từng máy
 
 PostgreSQL trên Render và MiniServer đều dùng tên `gameviet_schema` và lưu dữ liệu độc lập. Giữ nguyên `APP_KEY` khi triển khai lại và không đưa tệp `.env` lên GitHub.
 
+### Máy đấu cờ
+
+Docker tự khởi động một tiến trình Node dùng chung cho cờ vua và cờ tướng. Trong log, `chess engine ready` và `xiangqi engine ready` báo hai bộ máy đã tải xong. PHP kiểm tra tính hợp lệ của nước đi và tự tính khi tiến trình đang bận hoặc khởi động lại.
+
+Để dùng cùng chế độ ở local, đặt `GAME_ENGINE_SOCKET` trong `.env` thành đường dẫn tuyệt đối tới `storage/framework/board-engines.sock`. Từ thư mục dự án, chạy `GAME_ENGINE_SOCKET="$PWD/storage/framework/board-engines.sock" node --optimize-for-size scripts/board-engines.cjs` bằng cùng người dùng với PHP. Nếu bỏ trống biến này, local vẫn khởi chạy máy cờ riêng theo từng lượt.
+
 ## Giới hạn cần lưu ý
 
 - [Render Free](https://render.com/docs/free) cho phép một PostgreSQL Free hoạt động trong mỗi workspace. **Database hết hạn sau 30 ngày**. Hãy sao lưu và chuyển dữ liệu trước hạn nếu cần giữ tài khoản và số dư Vietcoin.

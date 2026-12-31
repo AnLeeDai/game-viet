@@ -19,10 +19,28 @@ type WelcomeProps = {
     catalogue: boolean;
 };
 
+// Load the code alongside the page request. Never prefetch a game URL:
+// entering a solo game can close an earlier wager.
+const gameModules: Record<string, () => Promise<unknown>> = {
+    'co-vua': () => import('./chess'),
+    'co-tuong': () => import('./xiangqi'),
+    'bi-a': () => import('./pool'),
+    lieng: () => import('./lieng'),
+};
+
 function PlayLink({ game }: { game: Game }) {
+    function prepare() {
+        void gameModules[game.slug]?.().catch(() => {});
+    }
     return (
         <Button asChild icon={Play}>
-            <Link href={game.href} aria-label={`Chơi ngay ${game.title}`}>
+            <Link
+                href={game.href}
+                aria-label={`Chơi ngay ${game.title}`}
+                onPointerEnter={prepare}
+                onPointerDown={prepare}
+                onFocus={prepare}
+            >
                 Chơi ngay
             </Link>
         </Button>

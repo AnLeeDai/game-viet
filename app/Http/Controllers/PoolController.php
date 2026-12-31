@@ -33,7 +33,7 @@ class PoolController extends Controller
 
         return Inertia::render('pool', [
             'game' => $match->snapshot(ready: false),
-            ...$this->wallet->playProps($request, $match->id),
+            ...$this->wallet->playProps($request, null),
             'needsStakeChoice' => true,
             'csrfToken' => $request->session()->token(),
             'endpoints' => [
@@ -158,11 +158,12 @@ class PoolController extends Controller
 
     private function save(Request $request, PoolMatch $match, int $after): JsonResponse
     {
-        $this->wallet->finishSolo($request, 'pool', $match);
+        $snapshot = $match->snapshot();
+        $this->wallet->finishSolo($request, 'pool', $snapshot);
         $request->session()->put('pool.match', $match->store());
 
         return response()->json([
-            'game' => $match->snapshot(), 'frames' => $match->framesAfter($after),
+            'game' => $snapshot, 'frames' => $match->framesAfter($after),
             ...$this->wallet->playProps($request, $match->id),
         ]);
     }

@@ -23,7 +23,7 @@ final class LiengController extends Controller
     public function show(Request $request): Response
     {
         $hand = $this->current($request);
-        if ($hand !== null && $hand->nextAt() === null) {
+        if ($hand !== null && $hand->usesWallet() && $hand->nextAt() === null) {
             DB::transaction(fn () => $this->closeSolo($hand, $request->user()?->id), 3);
         }
         $request->session()->forget(['lieng.hand', 'lieng.owner']);
@@ -75,7 +75,7 @@ final class LiengController extends Controller
             ['id' => $user?->id, 'name' => $user->name ?? 'Bạn', 'bot' => false],
             ...GameBots::liengSeats(Hand::MAX_SEATS - 1),
         ];
-        $hand = DB::transaction(function () use ($previous, $players, $stake, $dealer, $user): Hand {
+        $deal = function () use ($previous, $players, $stake, $dealer, $user): Hand {
             $hand = Hand::deal($players, 'computer', $stake, $dealer, walletBetting: true);
             if ($previous !== null) {
                 $this->closeSolo($previous, $user?->id);
@@ -88,7 +88,8 @@ final class LiengController extends Controller
             }
 
             return $hand;
-        }, 3);
+        };
+        $hand = $stake > 0 || $previous?->usesWallet() ? DB::transaction($deal, 3) : $deal();
         $this->save($request, $hand);
 
         return response()->json($this->view($request, $hand));
@@ -114,17 +115,27 @@ final class LiengController extends Controller
         $action = $data['action'];
         $userId = $request->user()?->id;
         try {
-            $hand = DB::transaction(function () use ($state, $action, $data, $userId): ?Hand {
+            $act = function () use ($state, $action, $data, $userId): array {
                 $wager = null;
+                $frames = [];
                 if ($state['stake'] > 0 && $userId !== null) {
                     $wager = $this->soloWager($state['id'], $userId, lock: true);
                     if ($wager === null || ($wager->solo_hand['version'] ?? $state['version']) !== $data['version']) {
-                        return null;
+                        return [null, []];
                     }
                 }
                 $hand = new Hand($wager->solo_hand ?? $state);
                 if ($action === 'computer' && $hand->computerTurn()) {
-                    $hand->compute($this->wallet->liengBalances($hand, lock: true));
+                    // Only bots act in this batch. The human's locked balance is
+                    // unchanged until settlement. Stop at their next decision.
+                    $balances = $this->wallet->liengBalances($hand, lock: true);
+                    $limit = ($data['batch'] ?? false) ? Hand::MAX_SEATS - 1 : 1;
+                    for ($turn = 0; $turn < $limit && $hand->computerTurn(); $turn++) {
+                        if ($turn > 0) {
+                            $frames[] = $hand->view(0);
+                        }
+                        $hand->compute($balances);
+                    }
                 } else {
                     $this->wallet->playLieng($hand, 0, $action, $data['amount'] ?? null);
                 }
@@ -134,8 +145,9 @@ final class LiengController extends Controller
                     $wager?->update(['solo_hand' => $hand->store()]);
                 }
 
-                return $hand;
-            }, 3);
+                return [$hand, $frames];
+            };
+            [$hand, $frames] = $state['stake'] > 0 ? DB::transaction($act, 3) : $act();
         } catch (ValidationException $error) {
             return response()->json($this->view($request, $hand) + ['errors' => $error->errors()], 422);
         }
@@ -152,7 +164,7 @@ final class LiengController extends Controller
         }
         $this->save($request, $hand);
 
-        return response()->json($this->view($request, $hand));
+        return response()->json($this->view($request, $hand) + ['frames' => $frames]);
     }
 
     /** @return array<string, list<string>> */
@@ -172,6 +184,7 @@ final class LiengController extends Controller
         return [
             ...self::revisionRules(),
             'action' => ['required', Rule::in($actions)],
+            ...($solo ? ['batch' => ['sometimes', 'boolean:strict']] : []),
             'amount' => ['required_if:action,all-in', 'integer:strict', 'min:0'],
         ];
     }

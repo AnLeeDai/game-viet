@@ -2,6 +2,7 @@
 
 namespace App\Xiangqi;
 
+use App\Arcade\BoardEngine;
 use Illuminate\Support\Facades\Config;
 use RuntimeException;
 use Symfony\Component\Process\Exception\RuntimeException as ProcessException;
@@ -29,6 +30,12 @@ final class XiangqiComputer
         $position = $match->position();
         $moves = $position->legalMoves();
         $opening = $match->ply() < 8;
+        if (BoardEngine::enabled()) {
+            $output = BoardEngine::search('xiangqi', $match->uciPosition(), $opening ? 4 : 1);
+
+            return $this->engineMove($output ?? '', $opening, $moves) ?? $this->fallback($position, $moves);
+        }
+
         if (function_exists('proc_open') && is_file(base_path('node_modules/xiaokuihua-engine-xiangqi/kuihuafish.wasm'))) {
             $process = new Process([
                 Config::string('chess.node_binary'),

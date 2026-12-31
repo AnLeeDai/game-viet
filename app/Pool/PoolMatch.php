@@ -79,7 +79,7 @@ final class PoolMatch
         return $this->state['mode'] === 'computer' && $this->canShoot(self::other($this->state['playerColor']));
     }
 
-    /** @return array<string, mixed> */
+    /** @return array{id: string, mode: string, status: string, playerColor: string, winner: ?string, ...<string, mixed>} */
     public function snapshot(?string $color = null, bool $ready = true): array
     {
         $state = $this->state;

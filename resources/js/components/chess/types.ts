@@ -36,12 +36,15 @@ export type Selection = {
     from: string;
     to: string;
     promotion: Promotion | null;
+    preview?: {
+        pieces: Record<string, Piece | null>;
+        turn: Color;
+        captured: Piece | null;
+        rook: { from: string; to: string } | null;
+    };
 };
 
 export type Move = Selection & {
-    color: Color;
-    piece: BoardPieceKind;
-    san: string;
     captured: Piece | null;
     rook: { from: string; to: string } | null;
 };

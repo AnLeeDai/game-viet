@@ -34,7 +34,7 @@ class XiangqiController extends Controller
 
         return Inertia::render('xiangqi', [
             'game' => $match->snapshot(ready: false),
-            ...$this->wallet->playProps($request, $match->id),
+            ...$this->wallet->playProps($request, null),
             'needsStakeChoice' => true,
             'csrfToken' => $request->session()->token(),
             'endpoints' => [
@@ -136,10 +136,11 @@ class XiangqiController extends Controller
 
     private function response(XiangqiMatch $match, int $afterPly): JsonResponse
     {
-        $this->wallet->finishSolo(request(), 'xiangqi', $match);
+        $snapshot = $match->snapshot();
+        $this->wallet->finishSolo(request(), 'xiangqi', $snapshot);
 
         return response()->json([
-            'game' => $match->snapshot(),
+            'game' => $snapshot,
             'frames' => $match->framesAfter($afterPly),
             ...$this->wallet->playProps(request(), $match->id),
         ], headers: ['Cache-Control' => 'no-store']);

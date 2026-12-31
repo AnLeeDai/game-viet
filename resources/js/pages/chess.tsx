@@ -25,6 +25,7 @@ import type {
     Color,
     Frame,
     Game,
+    Move,
     RematchAction,
     Room,
     Selection,
@@ -128,7 +129,53 @@ function ChessMatch({
     );
     const topColor = orientation === 'w' ? 'b' : 'w';
 
-    async function applyReply(result: Reply, animate: boolean) {
+    function playMove(move: Move, delay = 0) {
+        const file = move.to.charCodeAt(0) - 97;
+        const pan =
+            (file - (xiangqi ? 4 : 3.5)) * (orientation === 'w' ? 0.08 : -0.08);
+        playSound(
+            move.promotion
+                ? 'promote'
+                : move.rook
+                  ? 'castle'
+                  : move.captured
+                    ? 'capture'
+                    : 'move',
+            { pan, delay },
+        );
+    }
+
+    // Render only the changes supplied with a legal server move. Keep the
+    // confirmed frame intact so a rejection or disconnect restores it.
+    function previewMove(move: Selection) {
+        const preview = move.preview;
+        if (!preview) return;
+        const pieces = { ...game.pieces };
+        for (const [square, piece] of Object.entries(preview.pieces)) {
+            if (piece) pieces[square] = piece;
+            else delete pieces[square];
+        }
+        const lastMove = {
+            ...move,
+            rook: preview.rook,
+            captured: preview.captured,
+        };
+        setSelected(null);
+        setMotion({
+            ...game,
+            pieces,
+            check: null,
+            turn: preview.turn,
+            lastMove,
+        });
+        playMove(lastMove);
+    }
+
+    async function applyReply(
+        result: Reply,
+        animate: boolean,
+        shown?: Selection,
+    ) {
         const next = result.game;
         if (!next) return;
         const nextRoom = result.room;
@@ -167,29 +214,21 @@ function ChessMatch({
             for (const [index, item] of newFrames.entries()) {
                 const move = item.lastMove;
                 const delay = moves ? 0 : index * 0.18;
-                if (move) {
-                    const file = move.to.charCodeAt(0) - 97;
-                    const pan =
-                        (file - (xiangqi ? 4 : 3.5)) *
-                        (orientation === 'w' ? 0.08 : -0.08);
-                    playSound(
-                        move.promotion
-                            ? 'promote'
-                            : move.rook
-                              ? 'castle'
-                              : move.captured
-                                ? 'capture'
-                                : 'move',
-                        { pan, delay },
-                    );
-                }
+                const alreadyShown =
+                    index === 0 &&
+                    shown &&
+                    move &&
+                    shown.from === move.from &&
+                    shown.to === move.to &&
+                    shown.promotion === move.promotion;
+                if (move && !alreadyShown) playMove(move, delay);
                 if (
                     item.check &&
                     (item.ply < next.ply || next.status === 'playing')
                 ) {
                     playSound('check', { delay: delay + 0.12 });
                 }
-                if (moves) {
+                if (moves && !alreadyShown) {
                     setMotion(item);
                     await new Promise((resolve) =>
                         window.setTimeout(resolve, 225),
@@ -276,9 +315,11 @@ function ChessMatch({
         room !== undefined && room.status !== 'closed' && !sessionExpired;
     useRoomPolling(
         activeRoom ? endpoints.sync : undefined,
-        room?.status === 'playing' && game.turn === game.playerColor
-            ? 2500
-            : 1250,
+        room?.status === 'playing'
+            ? game.turn === game.playerColor
+                ? 2500
+                : 800
+            : 1400,
         syncRoom,
         () => setConnectionLost(true),
     );
@@ -290,13 +331,24 @@ function ChessMatch({
         roomsIndex.url(),
     );
 
-    async function request(action: Action, body: Record<string, unknown> = {}) {
+    async function request(
+        action: Action,
+        body: Record<string, unknown> = {},
+        move?: Selection,
+    ) {
         const endpoint = endpoints[action];
         if (inFlight.current || !endpoint) return;
 
         inFlight.current = true;
         actionEpoch.current++;
         setPending(action);
+        const shown =
+            move?.preview &&
+            !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                ? move
+                : undefined;
+        if (shown) previewMove(shown);
+        const started = performance.now();
         setError(undefined);
 
         try {
@@ -356,7 +408,13 @@ function ChessMatch({
             }
 
             if (result.game) {
-                await applyReply(result, action === 'move');
+                const remaining = 210 - (performance.now() - started);
+                if (shown && remaining > 0) {
+                    await new Promise((resolve) =>
+                        window.setTimeout(resolve, remaining),
+                    );
+                }
+                await applyReply(result, action === 'move', shown);
                 if (action === 'start') setSetupOpen(false);
             }
         } catch {
@@ -372,7 +430,11 @@ function ChessMatch({
 
     function choose(move: Selection) {
         setPromotions([]);
-        void request('move', move);
+        void request(
+            'move',
+            { from: move.from, to: move.to, promotion: move.promotion },
+            move,
+        );
     }
 
     function rematch(action: RematchAction, stake?: number) {

@@ -257,7 +257,7 @@ final class Hand
         if ($this->state['mode'] === 'online') {
             $this->state['deadline'] = now()->getTimestamp() + self::TURN_SECONDS;
             if ($this->computerTurn()) {
-                $this->state['botAt'] = now()->getTimestampMs() + random_int(750, 1450);
+                $this->state['botAt'] = now()->getTimestampMs() + random_int(500, 750);
             }
         }
     }

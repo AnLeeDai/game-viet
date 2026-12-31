@@ -54,6 +54,7 @@ type Action =
     | 'loan-request';
 type Reply = VietcoinPlayProps & {
     game: LiengGame | null;
+    frames?: LiengGame[];
     room?: LiengRoom;
     message?: string;
     kicked?: boolean;
@@ -145,6 +146,12 @@ export default function Lieng(props: Props) {
     );
     const locked = useRef(false);
     const epoch = useRef(0);
+    useEffect(
+        () => () => {
+            epoch.current++;
+        },
+        [],
+    );
     const { endpoints, csrfToken } = props;
     const nextAt = room ? room.nextAt : setup || error ? null : game?.nextAt;
     const nextSeconds = useSecondsUntil(
@@ -157,7 +164,9 @@ export default function Lieng(props: Props) {
         setSetup(true);
     }
 
-    function apply(reply: Reply) {
+    function apply(
+        reply: Partial<VietcoinPlayProps> & Pick<Reply, 'game' | 'room'>,
+    ) {
         if (
             reply.room?.funding.requests.some(
                 (incoming) =>
@@ -244,11 +253,12 @@ export default function Lieng(props: Props) {
         const endpoint = endpoints[action];
         if (!endpoint || locked.current) return false;
         locked.current = true;
-        epoch.current++;
+        const revision = ++epoch.current;
         setBusy(action);
         setError(undefined);
         try {
             const response = await post(endpoint, body);
+            if (revision !== epoch.current) return false;
             if (
                 action === 'leave' &&
                 (response.ok || response.status === 404)
@@ -257,6 +267,17 @@ export default function Lieng(props: Props) {
                 return response.ok;
             }
             const result: Reply = await response.json();
+            if (revision !== epoch.current) return false;
+            if (response.ok && action === 'act' && !room) {
+                for (const frame of result.frames ?? []) {
+                    if (document.hidden) break;
+                    apply({ game: frame });
+                    await new Promise((resolve) =>
+                        window.setTimeout(resolve, 320),
+                    );
+                    if (revision !== epoch.current) return false;
+                }
+            }
             if (
                 response.ok ||
                 ([409, 422].includes(response.status) && 'game' in result)
@@ -331,7 +352,7 @@ export default function Lieng(props: Props) {
     const live = game != null && game.winner === null;
     useRoomPolling(
         connected ? endpoints.sync : undefined,
-        live ? (game.viewer === game.turn ? 1600 : 1000) : 1800,
+        live ? (game.viewer === game.turn ? 1800 : 850) : 1800,
         syncRoom,
         () => setError('Đang kết nối lại với phòng.'),
     );
@@ -342,11 +363,12 @@ export default function Lieng(props: Props) {
                 id: game.id,
                 version: game.version,
                 action: 'computer',
+                batch: true,
             });
     });
     useEffect(() => {
         if (room || !game?.computerTurn || busy || error || setup) return;
-        const timer = window.setTimeout(computer, 650 + Math.random() * 700);
+        const timer = window.setTimeout(computer, 80);
         return () => window.clearTimeout(timer);
     }, [game?.id, game?.version, game?.computerTurn, busy, error, room, setup]);
 
@@ -515,6 +537,7 @@ export default function Lieng(props: Props) {
                                                 id: game.id,
                                                 version: game.version,
                                                 action: 'computer',
+                                                batch: true,
                                             })
                                         }
                                     >

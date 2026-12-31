@@ -18,7 +18,17 @@ unset ADMIN_USERNAME ADMIN_EMAIL ADMIN_PASSWORD
 php artisan route:cache
 php artisan view:cache
 
-# Both processes share the Free web instance. Tini forwards signals to the group.
+# Restart the optional engine independently. PHP can play while it warms up.
+if [[ -n "${GAME_ENGINE_SOCKET:-}" ]]; then
+    (
+        while true; do
+            node --optimize-for-size scripts/board-engines.cjs || true
+            sleep 5
+        done
+    ) &
+fi
+
+# Tini forwards signals to the group.
 php artisan schedule:work --no-interaction &
 apache2-foreground &
 wait -n

@@ -22,7 +22,7 @@ final class PoolComputer
         $balls = $state['balls'];
         $targets = $match->targets();
         $cue = self::cue($balls);
-        $deadline = hrtime(true) + 1_250_000_000;
+        $deadline = hrtime(true) + 650_000_000;
 
         if ($state['breaking']) {
             $plans = self::breakPlans($balls, $cue);
