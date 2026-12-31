@@ -6,6 +6,7 @@ namespace App\Pool;
  * @phpstan-import-type Ball from PoolPhysics
  * @phpstan-import-type Frame from PoolPhysics
  * @phpstan-import-type Result from PoolPhysics
+ * @phpstan-import-type Table from PoolMatch
  *
  * @phpstan-type Point array{float, float}
  * @phpstan-type Plan array{angle: float, power: float, x: float, y: float, merit: float, kind: string}
@@ -18,11 +19,19 @@ final class PoolComputer
     /** @return array{angle: float, power: float, x: float, y: float} */
     public static function choose(PoolMatch $match): array
     {
-        $state = $match->store();
+        return self::planShot($match->table());
+    }
+
+    /**
+     * @param  Table  $state
+     * @return array{angle: float, power: float, x: float, y: float}
+     */
+    private static function planShot(array $state): array
+    {
         $balls = $state['balls'];
-        $targets = $match->targets();
+        $targets = $state['targets'];
         $cue = self::cue($balls);
-        $deadline = hrtime(true) + 650_000_000;
+        $start = hrtime(true);
 
         if ($state['breaking']) {
             $plans = self::breakPlans($balls, $cue);
@@ -40,16 +49,22 @@ final class PoolComputer
             }
         }
         $options = [];
+        $bestScore = -INF;
         foreach ($plans as $plan) {
-            if ($options !== [] && hrtime(true) >= $deadline) {
+            // Keep searching difficult layouts if we have no clean pot yet.
+            // A legal winning eight needs no further trial shots.
+            $limit = $bestScore >= 80 ? 650_000_000 : 1_250_000_000;
+            if ($bestScore === 1000.0 || ($options !== [] && hrtime(true) - $start >= $limit)) {
                 break;
             }
 
             $position = $state['ballInHand'] ? [...$balls, [0, $plan['x'], $plan['y']]] : $balls;
             $result = PoolPhysics::strike($position, $plan['angle'], $plan['power'], record: false);
+            $score = self::evaluate($state, $result);
+            $bestScore = max($bestScore, $score);
             $options[] = [
                 'plan' => $plan,
-                'score' => self::evaluate($match, $result, $targets, $state['breaking']),
+                'score' => $score,
             ];
         }
 
@@ -57,9 +72,10 @@ final class PoolComputer
         $best = $options[0];
 
         $equivalent = [$best['plan'], $best['plan']];
+        $tolerance = $state['breaking'] ? 3.5 : 1.5;
         if ($best['score'] >= 0) {
             foreach (array_slice($options, 1, 6) as $option) {
-                if ($best['score'] - $option['score'] <= 3.5) {
+                if ($tolerance >= $best['score'] - $option['score']) {
                     $equivalent[] = $option['plan'];
                 }
             }
@@ -281,15 +297,18 @@ final class PoolComputer
     }
 
     /**
+     * @param  Table  $state
      * @param  Result  $result
-     * @param  list<int>  $targets
      */
-    private static function evaluate(PoolMatch $match, array $result, array $targets, bool $breaking): float
+    private static function evaluate(array $state, array $result): float
     {
-        $foul = $match->foul($result);
+        $targets = $state['targets'];
+        $breaking = $state['breaking'];
+        $foul = PoolMatch::shotFoul($result, $targets, $breaking);
         $potted = $result['pocketed'];
         $objects = array_values(array_diff($potted, [0, 8]));
-        $own = array_values(array_intersect($targets, $objects));
+        // On an open table it is the first potted ball that assigns groups.
+        $own = array_values(array_intersect($objects, $targets));
         if (! $breaking && in_array(8, $potted, true)) {
             return $targets === [8] && $foul === null ? 1000.0 : -1000.0;
         }
@@ -297,11 +316,8 @@ final class PoolComputer
             return -90.0 - count($potted) - ($foul === 'scratch' ? 10 : 0);
         }
 
-        $state = $match->store();
-        $seat = $state['turn'];
-        $other = $seat === 'w' ? 'b' : 'w';
         $keepsTurn = $breaking ? $objects !== [] : $own !== [];
-        $group = $state['groups'][$keepsTurn ? $seat : $other];
+        $group = $keepsTurn ? $state['group'] : $state['otherGroup'];
         if ($keepsTurn && ! $breaking && $group === null && $own !== []) {
             $group = $own[0] < 8 ? 'solid' : 'stripe';
             $own = array_values(array_filter($own, static fn (int $number): bool => ($number < 8) === ($group === 'solid')));
@@ -309,7 +325,7 @@ final class PoolComputer
 
         $quality = self::nextOpportunity($result['balls'], $group);
         $count = $breaking ? count($objects) : count($own);
-        $score = 22 + ($keepsTurn ? 45 + 20 * $count + 15 * $quality : -23 * $quality);
+        $score = 22 + ($keepsTurn ? 45 + 20 * $count + 24 * $quality : -23 * $quality);
         $score -= 5 * (count($objects) - $count);
         if ($breaking) {
             $score += min(4, count($result['rails']) * 0.6);

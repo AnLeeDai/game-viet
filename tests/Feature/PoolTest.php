@@ -200,3 +200,29 @@ test('the pool computer takes a winning eight instead of playing the other group
         ->and($match->store()['winner'])->toBe('b')
         ->and($match->store()['reason'])->toBe('eight');
 });
+
+test('a player reproducing a bot shot gets the same legal placement, physics and result', function () {
+    $state = (new PoolMatch('bot', 'computer', 'w'))->store();
+    $state['turn'] = 'b';
+    $state['breaking'] = false;
+    $state['ballInHand'] = true;
+    $state['groups'] = ['w' => 'solid', 'b' => 'stripe'];
+    $state['balls'] = [[3, 720.0, 330.0], [8, 280.0, 390.0], [10, 500.0, 83.0]];
+    $bot = PoolMatch::restore($state);
+    $human = PoolMatch::restore(array_replace($state, ['mode' => 'local', 'id' => 'human', 'playerColor' => 'b']));
+    expect($bot->table())->toBe($human->table())
+        ->and($bot->table())->toHaveKeys(['balls', 'targets', 'group', 'otherGroup', 'breaking', 'ballInHand'])
+        ->and($bot->table())->toHaveCount(6);
+    $shot = PoolComputer::choose($bot);
+    expect($shot['angle'])->toBe(round($shot['angle'], 1))
+        ->and($shot['power'])->toBe(round($shot['power']))
+        ->and($shot['power'])->toBeBetween(1, 100)
+        ->and(PoolPhysics::canPlace($state['balls'], $shot['x'], $shot['y']))->toBeTrue()
+        ->and($bot->shoot($shot))->toBeTrue()
+        ->and($human->shoot($shot))->toBeTrue()
+        ->and($bot->store()['last']['foul'])->toBeNull()
+        ->and($bot->store()['last']['pocketed'])->toContain(10)
+        ->and($bot->store()['last'])->toBe($human->store()['last'])
+        ->and($bot->table())->toBe($human->table())
+        ->and($bot->framesAfter(0))->toBe($human->framesAfter(0));
+});

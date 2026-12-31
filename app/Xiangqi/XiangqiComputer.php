@@ -10,6 +10,8 @@ use Symfony\Component\Process\Process;
 
 final class XiangqiComputer
 {
+    private const MATE = 30000;
+
     private const VALUES = ['k' => 0, 'a' => 130, 'e' => 130, 'n' => 410, 'r' => 900, 'c' => 440, 'p' => 100];
 
     public function takeTurn(XiangqiMatch $match): void
@@ -29,11 +31,11 @@ final class XiangqiComputer
     {
         $position = $match->position();
         $moves = $position->legalMoves();
-        $opening = $match->ply() < 8;
+        $lines = $match->ply() < 8 ? BoardEngine::OPENING_LINES : 1;
         if (BoardEngine::enabled()) {
-            $output = BoardEngine::search('xiangqi', $match->uciPosition(), $opening ? 4 : 1);
+            $output = BoardEngine::search('xiangqi', $match->uciPosition(), $lines);
 
-            return $this->engineMove($output ?? '', $opening, $moves) ?? $this->fallback($position, $moves);
+            return $this->engineMove($output ?? '', $lines, $moves) ?? $this->fallback($position, $moves);
         }
 
         if (function_exists('proc_open') && is_file(base_path('node_modules/xiaokuihua-engine-xiangqi/kuihuafish.wasm'))) {
@@ -41,11 +43,11 @@ final class XiangqiComputer
                 Config::string('chess.node_binary'),
                 base_path('scripts/xiangqi-engine.cjs'),
                 $match->uciPosition(),
-                $opening ? '4' : '1',
+                (string) $lines,
             ], timeout: 3.5);
             try {
                 if ($process->run() === 0) {
-                    $choice = $this->engineMove($process->getOutput(), $opening, $moves);
+                    $choice = $this->engineMove($process->getOutput(), $lines, $moves);
                     if ($choice !== null) {
                         return $choice;
                     }
@@ -63,49 +65,16 @@ final class XiangqiComputer
      * @param  list<array{int, int}>  $legal
      * @return ?array{int, int}
      */
-    private function engineMove(string $output, bool $opening, array $legal): ?array
+    private function engineMove(string $output, int $lines, array $legal): ?array
     {
-        $moves = [];
+        $choice = BoardEngine::bestMove($output, $lines);
         foreach ($legal as [$from, $to]) {
-            $moves[Position::square($from).Position::square($to)] = [$from, $to];
-        }
-
-        if (! preg_match('/^bestmove ([a-i][0-9][a-i][0-9])\b/m', $output, $best)) {
-            return null;
-        }
-        $choice = $moves[$best[1]] ?? null;
-        if (! $opening || $choice === null) {
-            return $choice;
-        }
-
-        $depths = [];
-        preg_match_all('/^info depth (\d+) .*?\bmultipv (\d+) score cp (-?\d+)(?!\d)(?! (?:upperbound|lowerbound)).*?\bpv ([a-i][0-9][a-i][0-9])\b/m',
-            $output, $scores, PREG_SET_ORDER);
-        foreach ($scores as [, $depth, $rank, $score, $move]) {
-            if (isset($moves[$move])) {
-                $depths[(int) $depth][(int) $rank] = [(int) $score, $move];
+            if (Position::square($from).Position::square($to) === $choice) {
+                return [$from, $to];
             }
         }
-        krsort($depths);
-        foreach ($depths as $depth => $variations) {
-            if ($depth < 7 || count($variations) < 4 || ($variations[1][1] ?? null) !== $best[1]) {
-                continue;
-            }
-            [$top] = $variations[1];
-            if (abs($top) > 105) {
-                break;
-            }
-            $choices = [$choice];
-            foreach ($variations as $rank => [$score, $move]) {
-                if ($rank > 1 && $top - $score <= 22) {
-                    $choices[] = $moves[$move];
-                }
-            }
 
-            return $choices[array_rand($choices)];
-        }
-
-        return $choice;
+        return null;
     }
 
     /**
@@ -118,37 +87,89 @@ final class XiangqiComputer
             throw new RuntimeException('No move available for the Xiangqi computer.');
         }
 
-        $deadline = hrtime(true) + 420_000_000;
-        $scores = [];
-        foreach ($moves as [$from, $to]) {
-            $next = $position->move($from, $to);
-            $scores[] = [$this->evaluate($next, $position->turn), $from, $to];
-        }
-        rsort($scores);
-        [, $bestFrom, $bestTo] = $scores[0];
-        $bestScore = -PHP_INT_MAX;
-        foreach ($scores as [$static, $from, $to]) {
-            $next = $position->move($from, $to);
-            $replies = $next->legalMoves();
-            if ($replies === []) {
-                return [$from, $to];
-            }
-            $worst = $static;
-            foreach ($replies as [$replyFrom, $replyTo]) {
-                $worst = min($worst, $this->evaluate($next->move($replyFrom, $replyTo), $position->turn));
-                if ($worst <= $bestScore) {
-                    break;
+        $deadline = hrtime(true) + 480_000_000;
+        $moves = $this->ordered($position, $moves);
+        $best = $moves[0];
+        // Complete a full root search before replacing the previous decision.
+        // Prefer mate and stalemate over material, even when the engine is busy.
+        for ($depth = 1; $depth <= 5; $depth++) {
+            $score = -self::MATE;
+            $candidate = $best;
+            foreach ($moves as [$from, $to]) {
+                $reply = $this->search($position->move($from, $to), $depth - 1, -self::MATE, -$score, $deadline, 1);
+                if ($reply === null) {
+                    return $best;
+                }
+                if (-$reply > $score) {
+                    $score = -$reply;
+                    $candidate = [$from, $to];
+                }
+                if ($score === self::MATE - 1) {
+                    return $candidate;
                 }
             }
-            if ($worst > $bestScore) {
-                [$bestFrom, $bestTo, $bestScore] = [$from, $to, $worst];
+            $best = $candidate;
+            if ($score >= self::MATE - $depth) {
+                break;
             }
-            if (hrtime(true) >= $deadline) {
+            usort($moves, static fn (array $a, array $b): int => ($b === $best) <=> ($a === $best));
+        }
+
+        return $best;
+    }
+
+    private function search(Position $position, int $depth, int $alpha, int $beta, int|float $deadline, int $ply): ?int
+    {
+        if (hrtime(true) >= $deadline) {
+            return null;
+        }
+
+        $moves = $position->legalMoves();
+        if ($moves === []) {
+            return -self::MATE + $ply;
+        }
+
+        // Finish short exchanges and check evasions beyond the normal horizon.
+        $capturesOnly = $depth <= 0 && $position->check() === null;
+        $best = -self::MATE;
+        if ($capturesOnly || $depth <= -2) {
+            $best = $this->evaluate($position, $position->turn);
+            if ($depth <= -2 || $best >= $beta) {
+                return $best;
+            }
+            $alpha = max($alpha, $best);
+            $moves = array_values(array_filter($moves, static fn (array $move): bool => $position->board[$move[1]] !== '.'));
+        }
+
+        foreach ($this->ordered($position, $moves) as [$from, $to]) {
+            $reply = $this->search($position->move($from, $to), $depth - 1, -$beta, -$alpha, $deadline, $ply + 1);
+            if ($reply === null) {
+                return null;
+            }
+            $best = max($best, -$reply);
+            $alpha = max($alpha, $best);
+            if ($alpha >= $beta) {
                 break;
             }
         }
 
-        return [$bestFrom, $bestTo];
+        return $best;
+    }
+
+    /**
+     * @param  list<array{int, int}>  $moves
+     * @return list<array{int, int}>
+     */
+    private function ordered(Position $position, array $moves): array
+    {
+        $values = [];
+        foreach ($moves as [$from, $to]) {
+            $target = strtolower($position->board[$to]);
+            $values[] = $target === '.' ? 0 : 10 * self::VALUES[$target] - self::VALUES[strtolower($position->board[$from])];
+        }
+        array_multisort($values, SORT_DESC, $moves);
+
+        return $moves;
     }
 
     private function evaluate(Position $position, string $color): int

@@ -24,16 +24,18 @@ final class Cards
      */
     public static function rank(array $cards): array
     {
-        $high = max($cards);
-        $ranks = array_map(fn (int $card): int => intdiv($card, 4) + 2, $cards);
-        sort($ranks);
-        [$low, $mid, $top] = $ranks;
+        // Sorting the three card IDs also orders their ranks and suit ties.
+        sort($cards);
+        $high = $cards[2];
+        $low = intdiv($cards[0], 4) + 2;
+        $mid = intdiv($cards[1], 4) + 2;
+        $top = intdiv($high, 4) + 2;
         if ($low === $top) {
             return [3, $top, $high];
         }
-        if ($ranks === [2, 3, 14]) {
+        if ($low === 2 && $mid === 3 && $top === 14) {
             // Three is the high card in the low Liêng.
-            return [2, 3, max(array_map(fn (int $card): int => intdiv($card, 4) === 1 ? $card : 0, $cards))];
+            return [2, 3, $cards[1]];
         }
         if ($low + 1 === $mid && $mid + 1 === $top) {
             return [2, $top, $high];
@@ -42,7 +44,9 @@ final class Cards
             return [1, 0, $high];
         }
 
-        return [0, array_sum(array_map(fn (int $rank): int => $rank === 14 ? 1 : ($rank >= 10 ? 0 : $rank), $ranks)) % 10, $high];
+        $points = [2 => 2, 3, 4, 5, 6, 7, 8, 9, 0, 0, 0, 0, 1];
+
+        return [0, ($points[$low] + $points[$mid] + $points[$top]) % 10, $high];
     }
 
     /** @param array{int, int, int} $cards */

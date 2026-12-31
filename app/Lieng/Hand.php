@@ -295,22 +295,46 @@ final class Hand
     }
 
     /** @param array<int, int> $balances */
-    public function compute(array $balances = [], bool $allowRaises = true): void
+    public function computer(array $balances = [], bool $allowRaises = true): Computer
     {
+        if (! $this->computerTurn()) {
+            throw new \LogicException('Only the acting bot can request a decision.');
+        }
         $turn = $this->state['turn'];
-        $live = count(array_filter($this->state['seats'], fn (array $seat): bool => ! $seat['folded']));
-        $rank = Cards::rank($this->state['seats'][$turn]['cards']);
+        $seats = $this->state['seats'];
+        $actor = $seats[$turn];
         $actions = $this->actions($balances);
         if (! $allowRaises) {
             unset($actions['raise']);
         }
-        $pot = $this->pot();
-        if (isset($actions['call'])) {
-            $reach = $this->state['seats'][$turn]['paid'] + $actions['call'];
-            $pot = array_sum(array_map(fn (array $seat): int => min($reach, $seat['paid']), $this->state['seats']));
+
+        // Project public contributions only. Neither identities, balances nor
+        // other players' cards, ranks or fold reasons cross this boundary.
+        $paid = array_column($seats, 'paid');
+        $paid[$turn] += $actions['call'] ?? 0;
+        $pot = static fn (int $limit): int => array_sum(array_map(
+            static fn (int $amount): int => min($amount, $limit), $paid,
+        ));
+        $reachable = $pot($paid[$turn]);
+        $opponents = [];
+        foreach ($seats as $index => $seat) {
+            if ($index === $turn || $seat['folded']) {
+                continue;
+            }
+            $opponents[] = [
+                'action' => $seat['action'],
+                'contest' => $this->allIn($seat) ? $pot(min($paid[$turn], $seat['paid'])) : $reachable,
+            ];
         }
-        $move = Computer::choose($rank, $actions, $live, $pot);
-        $this->play($turn, $move['action'], $move['amount'] ?? null, $balances);
+
+        return new Computer($actor['cards'], $actions, $reachable, $opponents);
+    }
+
+    /** @param array<int, int> $balances */
+    public function compute(array $balances = [], bool $allowRaises = true): void
+    {
+        $move = $this->computer($balances, $allowRaises)->choose();
+        $this->play($this->state['turn'], $move['action'], $move['amount'] ?? null, $balances);
     }
 
     public function botDue(): bool

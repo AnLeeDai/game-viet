@@ -6,6 +6,8 @@ use Illuminate\Support\Facades\Config;
 
 final class BoardEngine
 {
+    public const OPENING_LINES = 3;
+
     public static function enabled(): bool
     {
         return Config::string('chess.socket') !== '';
@@ -19,10 +21,10 @@ final class BoardEngine
         }
 
         try {
-            // Refuse stale work if another board has occupied the worker.
-            $deadline = (int) (microtime(true) * 1000) + 300;
+            // Allow two other PHP workers to finish their searches first.
+            $deadline = (int) (microtime(true) * 1000) + 1250;
             $command = "{$game} {$lines} {$deadline} {$position}\n";
-            stream_set_timeout($socket, 0, 980000);
+            stream_set_timeout($socket, 2);
             if (@fwrite($socket, $command) !== strlen($command)) {
                 return null;
             }
@@ -33,5 +35,44 @@ final class BoardEngine
         } finally {
             fclose($socket);
         }
+    }
+
+    // Consider variety only at the latest scored depth. A partial search,
+    // tactical advantage or forced mate always uses the engine's best move.
+    public static function bestMove(string $output, int $lines): ?string
+    {
+        if (! preg_match('/^bestmove ([a-i][0-9][a-i][0-9][qrbn]?)\b/m', $output, $best)) {
+            return null;
+        }
+        if ($lines === 1) {
+            return $best[1];
+        }
+
+        $depth = 0;
+        $variations = [];
+        preg_match_all('/^info depth (\d+) .*?\bmultipv (\d+) score (cp|mate) (-?\d+)( upperbound| lowerbound)?.*?\bpv ([a-i][0-9][a-i][0-9][qrbn]?)\b/m',
+            $output, $scores, PREG_SET_ORDER);
+        foreach ($scores as [, $current, $rank, $type, $score, $bound, $move]) {
+            if ((int) $current < $depth) {
+                continue;
+            }
+            if ((int) $current > $depth) {
+                $depth = (int) $current;
+                $variations = [];
+            }
+            $variations[(int) $rank] = [$move, $type === 'cp' && $bound === '' ? (int) $score : null];
+        }
+        $top = $variations[1][1] ?? null;
+        if ($depth < 8 || count($variations) !== $lines || $top === null || abs($top) > 100 || $variations[1][0] !== $best[1]) {
+            return $best[1];
+        }
+        $choices = [$best[1], $best[1]];
+        foreach ($variations as $rank => [$move, $score]) {
+            if ($rank > 1 && $score !== null && $score <= $top && $top - $score <= 12) {
+                $choices[] = $move;
+            }
+        }
+
+        return $choices[array_rand($choices)];
     }
 }

@@ -2,49 +2,142 @@
 
 namespace App\Lieng;
 
-final class Computer
+use Random\Engine\Xoshiro256StarStar;
+use Random\Randomizer;
+
+/**
+ * One decision, with no reference to the deal, the other seats or any wallet.
+ * "contest" is the part of the pot an opponent can win at the call price.
+ *
+ * @phpstan-type Opponent array{action: ?string, contest: int}
+ */
+final readonly class Computer
 {
+    private const SAMPLES = 1024;
+
     /**
-     * Estimate equity from the bot's own rank and the public betting state.
-     *
-     * @param  array{int, int, int}  $rank
+     * @param  array{int, int, int}  $cards
      * @param  array<string, int>  $legal
-     * @return array{action: string, amount?: int}
+     * @param  list<Opponent>  $opponents
      */
-    public static function choose(array $rank, array $legal, int $players, int $pot): array
+    public function __construct(
+        private array $cards,
+        private array $legal,
+        private int $potAfterCall,
+        private array $opponents,
+    ) {}
+
+    /** @return array{action: string, amount?: int} */
+    public function choose(?Randomizer $random = null): array
     {
-        $unknown = range(0, 51);
-        unset($unknown[$rank[2]]);
-        $unknown = array_values($unknown);
-        $wins = 0;
-        for ($i = 0; $i < 128; $i++) {
-            shuffle($unknown);
-            for ($opponent = 0; $opponent < $players - 1; $opponent++) {
-                $offset = $opponent * 3;
-                if (Cards::rank([$unknown[$offset], $unknown[$offset + 1], $unknown[$offset + 2]]) > $rank) {
-                    continue 2;
+        // Independent of the real shuffle and every other seat's simulations.
+        $random ??= new Randomizer(new Xoshiro256StarStar);
+        $equity = $this->equity($random);
+        $call = $this->legal['call'] ?? 0;
+        $cost = $call / $this->potAfterCall;
+        $field = count($this->opponents) + 1;
+        $edge = $equity - $cost;
+        $variation = $random->getInt(-20, 20) / 1000;
+
+        if ($call > 0 && $edge + $variation < 0) {
+            return ['action' => 'fold'];
+        }
+
+        if (isset($this->legal['raise'], $this->legal['all-in'])) {
+            $value = $equity + $variation >= max(0.38, 1.35 / $field, $cost + 0.15);
+            // Bluff selectively in small, unopened pots. Never bluff into an all-in.
+            $bluff = $field <= 3 && $call === 0 && $equity > 0.12
+                && ! array_intersect(['all-in', 'raise'], array_column($this->opponents, 'action'))
+                && $random->getInt(1, 100) <= 7;
+            if ($value || $bluff) {
+                $fraction = $bluff ? 0.38 : min(0.9, 0.2 + 0.7 * $equity);
+                $raise = $call + (int) round($this->potAfterCall * $fraction * $random->getInt(75, 110) / 100);
+                $maximum = $this->legal['all-in'];
+                // At six seats the initial pot already exceeds a bot's stack.
+                // Keep room for calls and re-raises instead of always shoving.
+                $behind = $maximum - $call;
+                if ($behind <= 1 || ($equity > 0.94 && $random->getInt(0, 2) === 0)) {
+                    return ['action' => 'all-in'];
+                }
+                if ($raise >= $maximum) {
+                    if (! $bluff && ($call >= $behind || $random->getInt(1, 100) <= 35)) {
+                        return ['action' => 'all-in'];
+                    }
+                    $raise = $call + (int) floor($behind * $random->getInt(30, 65) / 100);
+                }
+
+                return ['action' => 'raise', 'amount' => max($this->legal['raise'], $raise)];
+            }
+        }
+
+        return ['action' => isset($this->legal['check']) ? 'check' : 'call'];
+    }
+
+    /** Expected fraction of the reachable pot, conditional on public betting. */
+    private function equity(Randomizer $random): float
+    {
+        $rank = Cards::rank($this->cards);
+        $deck = array_values(array_diff(range(0, 51), $this->cards));
+        $total = $lost = 0.0;
+        if (count($this->opponents) === 1) {
+            // Heads-up: all C(49, 3) possible holdings, without sampling noise.
+            $opponent = $this->opponents[0];
+            for ($i = 0; $i < 47; $i++) {
+                for ($j = $i + 1; $j < 48; $j++) {
+                    for ($k = $j + 1; $k < 49; $k++) {
+                        $other = Cards::rank([$deck[$i], $deck[$j], $deck[$k]]);
+                        $weight = self::weight($opponent['action'], $other);
+                        $total += $weight;
+                        if ($other > $rank) {
+                            $lost += $weight * $opponent['contest'];
+                        }
+                    }
                 }
             }
-            $wins++;
-        }
-        $equity = $wins / 128;
-        $call = $legal['call'] ?? 0;
-        $variation = random_int(-10, 10) / 100;
-        if (isset($legal['raise'])
-            && ($equity + $variation > max(0.29, 1.65 / $players) || ($call === 0 && random_int(1, 100) <= 6))) {
-            $max = $legal['all-in'];
-            if ($equity + $variation > 0.91 && random_int(1, 100) <= 40) {
-                return ['action' => 'all-in'];
+        } else {
+            for ($sample = 0; $sample < self::SAMPLES; $sample++) {
+                $weight = 1.0;
+                $atRisk = 0;
+                $offset = 0;
+                foreach ($this->opponents as $opponent) {
+                    // A partial Fisher-Yates shuffle deals one hypothetical table
+                    // without replacement. No real opponent cards are removed.
+                    for ($i = $offset; $i < $offset + 3; $i++) {
+                        $j = $random->getInt($i, 48);
+                        [$deck[$i], $deck[$j]] = [$deck[$j], $deck[$i]];
+                    }
+                    $other = Cards::rank([$deck[$offset], $deck[$offset + 1], $deck[$offset + 2]]);
+                    $offset += 3;
+                    $weight *= self::weight($opponent['action'], $other);
+                    if ($other > $rank) {
+                        // Side pots above a short stack remain winnable.
+                        $atRisk = max($atRisk, $opponent['contest']);
+                    }
+                }
+                $total += $weight;
+                $lost += $weight * $atRisk;
             }
-
-            $raise = (int) round($call + $pot * max(0.08, $equity - 0.25) * random_int(30, 75) / 100);
-
-            return ['action' => 'raise', 'amount' => min($max, max($legal['raise'], $raise))];
-        }
-        if ($call === 0) {
-            return ['action' => 'check'];
         }
 
-        return ['action' => $equity + $variation >= $call / ($pot + $call) + 0.045 ? 'call' : 'fold'];
+        return 1 - $lost / ($total * $this->potAfterCall);
+    }
+
+    /**
+     * A raise makes strong simulated holdings more likely, while leaving room
+     * for bluffs. An all-in may simply be a short call.
+     *
+     * @param  array{int, int, int}  $rank
+     */
+    private static function weight(?string $action, array $rank): float
+    {
+        $strength = $rank[0] > 0 ? 1.0 : ($rank[1] / 10) ** 2;
+
+        return match ($action) {
+            'raise' => 0.28 + 2.4 * $strength,
+            'all-in' => 0.48 + 1.8 * $strength,
+            'call' => 0.72 + $strength,
+            'check' => 1.15 - 0.55 * $strength,
+            default => 1.0,
+        };
     }
 }

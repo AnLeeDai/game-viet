@@ -13,6 +13,7 @@ async function load(game) {
     let active;
     let output;
     let timer;
+    const waiting = [];
     const ready = new Promise((resolve) => {
         function receive(line) {
             if (line === 'readyok') resolve();
@@ -24,6 +25,7 @@ async function load(game) {
                 clearTimeout(timer);
                 active.end(output + line + '\n');
                 active = undefined;
+                setImmediate(runNext);
             }
         }
         if (chess) engine.listener = receive;
@@ -34,17 +36,31 @@ async function load(game) {
     });
     await ready;
     console.log(game + ' engine ready');
-    return (socket, position, lines) => {
-        // Never send a previous search result to the next player. Under
-        // contention PHP has its own bounded search instead of a long queue.
-        if (active) return socket.end();
+    function runNext() {
+        if (active || !waiting.length) return;
+        const { socket, position, lines, deadline } = waiting.shift();
+        if (socket.destroyed || Date.now() > deadline) {
+            socket.end();
+            setImmediate(runNext);
+            return;
+        }
         active = socket;
         output = '';
-        timer = setTimeout(() => process.exit(1), 3000);
+        timer = setTimeout(() => {
+            console.error(game + ' engine stalled, restarting worker');
+            process.exit(1);
+        }, 3000);
         send('ucinewgame');
         send('setoption name MultiPV value ' + lines);
         send(position);
-        send(chess ? 'go movetime 400' : 'go movetime 450');
+        send(chess ? 'go movetime 490' : 'go movetime 550');
+    }
+    return (socket, position, lines, deadline) => {
+        // Three PHP workers can submit simultaneous turns. Keep full searches
+        // for the waiting players, with one active board per engine.
+        if (waiting.length >= 2) return socket.end();
+        waiting.push({ socket, position, lines, deadline });
+        runNext();
     };
 }
 
@@ -56,7 +72,7 @@ async function main() {
     const engines = new Map();
     const server = createServer((socket) => {
         socket.on('error', () => socket.destroy());
-        socket.setTimeout(1500, () => socket.destroy());
+        socket.setTimeout(2000, () => socket.destroy());
         let data = '';
         function read(chunk) {
             data += chunk;
@@ -64,7 +80,7 @@ async function main() {
             if (!data.includes('\n')) return;
             socket.off('data', read);
             const request =
-                /^(chess|xiangqi) ([145]) (\d+) (position fen [a-zA-Z0-9/ -]+)\n$/.exec(
+                /^(chess|xiangqi) ([13]) (\d+) (position fen [a-zA-Z0-9/ -]+)\n$/.exec(
                     data,
                 );
             if (
@@ -74,7 +90,12 @@ async function main() {
             ) {
                 return socket.end();
             }
-            engines.get(request[1])(socket, request[4], request[2]);
+            engines.get(request[1])(
+                socket,
+                request[4],
+                request[2],
+                Number(request[3]),
+            );
         }
         socket.on('data', read);
     });

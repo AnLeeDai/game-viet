@@ -10,6 +10,7 @@ use App\Arcade\GameBots;
  * @phpstan-import-type SoundEvent from PoolPhysics
  *
  * @phpstan-type Shot array{angle: float, power: float, x?: ?float, y?: ?float}
+ * @phpstan-type Table array{balls: Frame, breaking: bool, ballInHand: bool, targets: list<int>, group: ?string, otherGroup: ?string}
  * @phpstan-type Motion array{version: int, interval: int, frames: list<Frame>, sounds?: list<SoundEvent>, duration?: int}
  * @phpstan-type Turn array{seat: string, pocketed: list<int>, foul: ?string}
  * @phpstan-type StoredMatch array{id: string, mode: string, level?: string, playerColor: string, turn: string, balls: Frame, groups: array{w: ?string, b: ?string}, breaking: bool, ballInHand: bool, winner: ?string, reason: ?string, version: int, last: ?Turn, motion: ?Motion}
@@ -77,6 +78,18 @@ final class PoolMatch
     public function computerTurn(): bool
     {
         return $this->state['mode'] === 'computer' && $this->canShoot(self::other($this->state['playerColor']));
+    }
+
+    /** @return Table */
+    public function table(): array
+    {
+        $seat = $this->state['turn'];
+
+        return [
+            'balls' => $this->state['balls'], 'breaking' => $this->state['breaking'],
+            'ballInHand' => $this->state['ballInHand'], 'targets' => $this->targets(),
+            'group' => $this->state['groups'][$seat], 'otherGroup' => $this->state['groups'][self::other($seat)],
+        ];
     }
 
     /** @return array{id: string, mode: string, status: string, playerColor: string, winner: ?string, ...<string, mixed>} */
@@ -182,16 +195,25 @@ final class PoolMatch
     /** @param Result $result */
     public function foul(array $result): ?string
     {
+        return self::shotFoul($result, $this->targets(), $this->state['breaking']);
+    }
+
+    /**
+     * @param  Result  $result
+     * @param  list<int>  $targets
+     */
+    public static function shotFoul(array $result, array $targets, bool $breaking): ?string
+    {
         if (in_array(0, $result['pocketed'], true)) {
             return 'scratch';
         }
         if ($result['first'] === null) {
             return 'miss';
         }
-        if (! $this->state['breaking'] && ! in_array($result['first'], $this->targets(), true)) {
+        if (! $breaking && ! in_array($result['first'], $targets, true)) {
             return 'wrongBall';
         }
-        if ($this->state['breaking'] && $result['pocketed'] === [] && count($result['rails']) < 4) {
+        if ($breaking && $result['pocketed'] === [] && count($result['rails']) < 4) {
             return 'weakBreak';
         }
         if ($result['pocketed'] === [] && ! $result['railAfterContact']) {

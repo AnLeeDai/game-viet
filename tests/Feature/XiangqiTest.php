@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use App\Xiangqi\Position;
+use App\Xiangqi\XiangqiComputer;
 use App\Xiangqi\XiangqiMatch;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -77,6 +78,19 @@ test('a checkmate reports the winning side and attacked general', function () {
     expect($match->play('a8', 'a9'))->toBeTrue();
     expect($match->snapshot())->toMatchArray(['status' => 'checkmate', 'winner' => 'w', 'check' => 'e9']);
 });
+
+test('Xiangqi takes an immediate win even if the main engine is unavailable', function (bool $fallback) {
+    if ($fallback) {
+        config(['chess.socket' => storage_path('framework/missing-engine.sock')]);
+    }
+    $state = (new XiangqiMatch('mate', 'computer', 'b'))->store();
+    $state['board'] = xiangqiBoard(['e0' => 'K', 'e9' => 'k', 'd8' => 'R', 'a8' => 'R', 'e3' => 'P']);
+    $state['repeats'] = [$state['board'].'w' => [0]];
+    $match = XiangqiMatch::restore($state);
+    app(XiangqiComputer::class)->takeTurn($match);
+    expect($match->snapshot()['winner'])->toBe('w')
+        ->and($match->snapshot()['status'])->toBeIn(['checkmate', 'stalemate']);
+})->with([true, false]);
 
 test('a neutral third repetition draws and a side repeating every check loses', function () {
     $match = new XiangqiMatch('test', 'local', 'w');
