@@ -13,7 +13,7 @@ return new class extends Migration
             $table->char('code', 8)->unique();
             $table->string('name', 40);
             $table->boolean('is_public');
-            $table->unsignedInteger('stake');
+            $table->unsignedBigInteger('stake');
             $table->json('members');
             $table->json('hand')->nullable();
             $table->timestamp('waiting_until')->nullable();

@@ -12,7 +12,7 @@ return new class extends Migration
             $table->unsignedBigInteger('vietcoin_balance')->default(10000);
         });
         Schema::table('chess_rooms', function (Blueprint $table) {
-            $table->unsignedInteger('vietcoin_stake')->default(0);
+            $table->unsignedBigInteger('vietcoin_stake')->default(0);
         });
         Schema::create('vietcoin_wagers', function (Blueprint $table) {
             $table->uuid('id')->primary();
@@ -21,7 +21,7 @@ return new class extends Migration
             $table->foreignId('first_user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->foreignId('second_user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->foreignId('winner_id')->nullable()->constrained('users')->nullOnDelete();
-            $table->unsignedInteger('amount');
+            $table->unsignedBigInteger('amount');
             $table->string('status', 12);
             $table->timestamp('expires_at')->nullable();
             $table->timestamps();

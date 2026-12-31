@@ -29,7 +29,7 @@ final class LiengRoomController extends Controller
     {
         $user = $this->user($request);
         $invite = $request->query('ma');
-        $mine = LiengRoom::query()->whereJsonContains('members', ['id' => $user->id])
+        $mine = LiengRoom::query()->whereJsonContains('members', [['id' => $user->id]])
             ->latest('updated_at')->limit(12)->get()->filter(fn (LiengRoom $room): bool => $room->status() !== 'closed');
         $rooms = LiengRoom::query()->where('is_public', true)->where('waiting_until', '>', now())
             ->latest('id')->limit(30)->get()

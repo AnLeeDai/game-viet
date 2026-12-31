@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: game-viet
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /up
+    envVars:
+      - key: APP_KEY
+        generateValue: true
+      - key: DB_URL
+        fromDatabase:
+          name: game-viet-db
+          property: connectionString
+
+databases:
+  - name: game-viet-db
+    databaseName: gameviet_schema
+    user: gameviet
+    plan: free
+    region: singapore
+    ipAllowList: []
