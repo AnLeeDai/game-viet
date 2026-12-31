@@ -23,7 +23,7 @@ use Laravel\Fortify\Features;
 Route::get('/', [ArcadeController::class, 'index'])->name('home');
 Route::get('/session/account', fn (Request $request) => response()->json([
     'user' => $request->user(),
-    'vietcoinBalance' => app(Vietcoin::class)->balance($request->user()),
+    'vietcoinBalance' => $request->user() === null ? null : app(Vietcoin::class)->available($request->user()),
 ], headers: ['Cache-Control' => 'private, no-store']))->name('session.account');
 Route::get('/game-online', [ArcadeController::class, 'index'])
     ->defaults('catalogue', true)

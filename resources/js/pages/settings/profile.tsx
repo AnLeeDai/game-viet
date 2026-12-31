@@ -1,4 +1,4 @@
-import { Form, usePage } from '@inertiajs/react';
+import { Link, Form, usePage } from '@inertiajs/react';
 import { KeyRound, MailCheck, Save, Send, UserRound } from 'lucide-react';
 import { Button, Input, Stack, Text } from '@/components';
 import { AccountPanel, AccountStatus } from '@/components/account-panel';
@@ -111,22 +111,22 @@ export default function Profile({ verification, status }: ProfileProps) {
                             </Button>
                         )}
                     </Form>
-                    <a
+                    <Link
                         className="portal-text-link portal-inline-icon"
                         href={verification.notice}
                     >
                         <MailCheck size={15} aria-hidden="true" />
                         Theo dõi xác nhận email
-                    </a>
+                    </Link>
                 </>
             ) : (
-                <a
+                <Link
                     className="portal-text-link portal-inline-icon"
                     href={security.url()}
                 >
                     <KeyRound size={15} aria-hidden="true" />
                     Đổi mật khẩu
-                </a>
+                </Link>
             )}
         </AccountPanel>
     );

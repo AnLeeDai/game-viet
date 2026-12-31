@@ -170,7 +170,7 @@ export function VietcoinMatchNotice({
                     {coinAmount(guestReward)}
                 </Text>
                 <Button asChild size="sm" icon={Wallet}>
-                    <a href={index.url()}>Đăng nhập để nhận thưởng</a>
+                    <Link href={index.url()}>Đăng nhập để nhận thưởng</Link>
                 </Button>
             </div>
         );

@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react';
 import { ArrowLeft, KeyRound, ShieldCheck } from 'lucide-react';
 import { FormProvider } from 'react-hook-form';
 import { Button, Input } from '@/components';
@@ -71,13 +72,13 @@ export default function Security({
                     )}
                 </form>
             </FormProvider>
-            <a
+            <Link
                 className="portal-text-link portal-inline-icon"
                 href={profile.url()}
             >
                 <ArrowLeft size={15} aria-hidden="true" />
                 Quay lại hồ sơ
-            </a>
+            </Link>
         </AccountPanel>
     );
 }

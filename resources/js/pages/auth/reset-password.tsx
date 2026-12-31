@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react';
 import { KeyRound, LockKeyhole, RotateCcw } from 'lucide-react';
 import { FormProvider } from 'react-hook-form';
 import { Button, Input } from '@/components';
@@ -71,13 +72,13 @@ export default function ResetPassword({
                     </Button>
                 </form>
             </FormProvider>
-            <a
+            <Link
                 className="portal-text-link portal-inline-icon"
                 href={request.url()}
             >
                 <RotateCcw size={15} aria-hidden="true" />
                 Yêu cầu liên kết mới
-            </a>
+            </Link>
         </AccountPanel>
     );
 }

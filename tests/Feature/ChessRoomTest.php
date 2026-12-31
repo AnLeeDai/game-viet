@@ -88,6 +88,7 @@ test('only room members can move and the server enforces turns and revisions', f
     $this->actingAs($opponent)->getJson(route('games.chess.rooms.sync', $code))
         ->assertJsonPath('game.pieces.e4', 'wp')->assertJsonPath('game.playerColor', 'b');
     $this->getJson(route('games.chess.rooms.sync', ['code' => $code, 'version' => 1, 'status' => 'playing']))->assertNoContent();
+    $this->getJson(route('games.chess.rooms.sync', $code).'?version=1&status=playing&ready=00&rematch=')->assertNoContent();
 
     $this->actingAs($host)->postJson(route('games.chess.rooms.resign', $code), [
         'id' => $waiting['id'], 'version' => 1,
@@ -227,6 +228,13 @@ test('a room stays open for another tab and the last explicit departure deletes 
     $first = $this->get($room['href'])->inertiaProps('presence');
     $second = $this->get($room['href'])->inertiaProps('presence');
     expect($second)->not->toBe($first);
+
+    $this->travel(15)->seconds();
+    $this->getJson(route('games.chess.rooms.sync', [
+        'code' => $code, 'presence' => $second, 'version' => 0, 'status' => 'waiting',
+    ]))->assertNoContent();
+    expect(ChessRoom::whereCode($code)->firstOrFail()->presences()->findOrFail($second)->expires_at->getTimestamp())
+        ->toBeGreaterThan(now()->getTimestamp() + 80);
 
     $leave = route('games.chess.rooms.leave', $code);
     $this->postJson($leave, ['presence' => $first])->assertNoContent();

@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react';
 import { ArrowLeft, KeyRound, ShieldCheck, Smartphone } from 'lucide-react';
 import { useState } from 'react';
 import { store } from '@/actions/Laravel/Fortify/Http/Controllers/TwoFactorAuthenticatedSessionController';
@@ -99,13 +100,13 @@ export default function TwoFactorChallenge() {
                         : 'Dùng mã khôi phục'}
                 </Button>
             </form>
-            <a
+            <Link
                 className="portal-text-link portal-inline-icon"
                 href={login.url()}
             >
                 <ArrowLeft size={15} aria-hidden="true" />
                 Quay lại đăng nhập
-            </a>
+            </Link>
         </AccountPanel>
     );
 }

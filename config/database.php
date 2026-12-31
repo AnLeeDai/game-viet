@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Str;
+use Pdo\Pgsql;
 
 return [
 
@@ -42,8 +43,18 @@ return [
             'charset' => env('DB_CHARSET', 'utf8'),
             'prefix' => '',
             'prefix_indexes' => true,
-            'search_path' => 'public',
+            // Set the schema during the PostgreSQL handshake instead of issuing SET per request.
+            'server_options' => ['search_path' => 'public'],
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            'keepalives' => 1,
+            'keepalives_idle' => 30,
+            'keepalives_interval' => 10,
+            'keepalives_count' => 3,
+            'options' => [
+                PDO::ATTR_PERSISTENT => env('DB_PERSISTENT', false),
+                // Use libpq's single-call parameter binding without named server-side statements.
+                (class_exists(Pgsql::class) ? Pgsql::ATTR_DISABLE_PREPARES : PDO::PGSQL_ATTR_DISABLE_PREPARES) => true,
+            ],
         ],
 
         'sqlsrv' => [

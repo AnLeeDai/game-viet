@@ -31,6 +31,7 @@ import {
     VietcoinMatchNotice,
 } from '@/components/vietcoin';
 import type { VietcoinPlayProps } from '@/components/vietcoin';
+import { useRoomPolling } from '@/hooks/use-room-polling';
 import { index } from '@/routes/games';
 import { index as roomsIndex } from '@/routes/games/lieng/rooms';
 
@@ -226,7 +227,7 @@ export default function Lieng(props: Props) {
     function post(endpoint: string, body: object, signal?: AbortSignal) {
         return fetch(endpoint, {
             method: 'POST',
-            signal,
+            signal: signal ?? AbortSignal.timeout(20000),
             headers: {
                 Accept: 'application/json',
                 'Content-Type': 'application/json',
@@ -279,7 +280,9 @@ export default function Lieng(props: Props) {
                 setError(undefined);
             return response.ok;
         } catch {
-            setError('Kết nối tạm gián đoạn. Hãy thử lại.');
+            setError(
+                'Chưa nhận được phản hồi. Hãy kiểm tra bàn trước khi thử lại.',
+            );
             return false;
         } finally {
             locked.current = false;
@@ -287,81 +290,51 @@ export default function Lieng(props: Props) {
         }
     }
 
-    const syncRoom = useEffectEvent(
-        async (endpoint: string, signal: AbortSignal) => {
-            if (locked.current) return;
-            const revision = epoch.current;
-            try {
-                const response = await post(endpoint, {}, signal);
-                if (
-                    signal.aborted ||
-                    locked.current ||
-                    revision !== epoch.current
-                )
-                    return;
-                if ([401, 403, 404, 419].includes(response.status)) {
-                    const detail: Reply | null =
-                        response.status === 403
-                            ? await response.json().catch(() => null)
-                            : null;
-                    if (
-                        signal.aborted ||
-                        locked.current ||
-                        revision !== epoch.current
-                    )
-                        return;
-                    if (detail?.kicked) setKicked(true);
-                    setUnavailable(true);
-                    setError(
-                        detail?.kicked
-                            ? detail.message
-                            : 'Không còn kết nối với phòng.',
-                    );
-                    return;
-                }
-                if (!response.ok) throw Error('Room sync failed');
-                const reply: Reply = await response.json();
-                if (
-                    !signal.aborted &&
-                    !locked.current &&
-                    revision === epoch.current
-                ) {
-                    apply(reply);
-                    setError((current) =>
-                        current === 'Đang kết nối lại với phòng.'
-                            ? undefined
-                            : current,
-                    );
-                }
-            } catch {
-                if (
-                    !signal.aborted &&
-                    !locked.current &&
-                    revision === epoch.current
-                )
-                    setError('Đang kết nối lại với phòng.');
-            }
-        },
-    );
+    async function syncRoom(endpoint: string, signal: AbortSignal) {
+        if (locked.current) return;
+        const revision = epoch.current;
+        const response = await post(
+            endpoint,
+            { revision: room?.revision },
+            signal,
+        );
+        if (signal.aborted || locked.current || revision !== epoch.current)
+            return;
+        if ([401, 403, 404, 419].includes(response.status)) {
+            const detail: Reply | null =
+                response.status === 403
+                    ? await response.json().catch(() => null)
+                    : null;
+            if (signal.aborted || locked.current || revision !== epoch.current)
+                return;
+            if (detail?.kicked) setKicked(true);
+            setUnavailable(true);
+            setError(
+                detail?.kicked
+                    ? detail.message
+                    : 'Không còn kết nối với phòng.',
+            );
+            return;
+        }
+        if (!response.ok) throw Error('Room sync failed');
+        const reply: Reply | null =
+            response.status === 204 ? null : await response.json();
+        if (!signal.aborted && !locked.current && revision === epoch.current) {
+            if (reply) apply(reply);
+            setError((current) =>
+                current === 'Đang kết nối lại với phòng.' ? undefined : current,
+            );
+        }
+    }
 
     const connected = Boolean(room && room.status !== 'closed' && !unavailable);
     const live = game != null && game.winner === null;
-    useEffect(() => {
-        if (!connected || !endpoints.sync) return;
-        const controller = new AbortController();
-        const endpoint = endpoints.sync;
-        let timer = 0;
-        async function poll() {
-            await syncRoom(endpoint, controller.signal);
-            if (!controller.signal.aborted)
-                timer = window.setTimeout(poll, live ? 900 : 1400);
-        }
-        void poll();
-        return () => {
-            controller.abort();
-            window.clearTimeout(timer);
-        };
-    }, [connected, endpoints.sync, live]);
+    useRoomPolling(
+        connected ? endpoints.sync : undefined,
+        live ? (game.viewer === game.turn ? 1600 : 1000) : 1800,
+        syncRoom,
+        () => setError('Đang kết nối lại với phòng.'),
+    );
 
     const computer = useEffectEvent(() => {
         if (game)

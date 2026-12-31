@@ -1,4 +1,4 @@
-import { Form, usePage } from '@inertiajs/react';
+import { Link, Form, usePage } from '@inertiajs/react';
 import { Mail, MailCheck, Send } from 'lucide-react';
 import { Button } from '@/components';
 import { AccountPanel, AccountStatus } from '@/components/account-panel';
@@ -34,13 +34,13 @@ export default function VerifyEmail({
                     </Button>
                 )}
             </Form>
-            <a
+            <Link
                 className="portal-text-link portal-inline-icon"
                 href={editProfile.url()}
             >
                 <Mail size={15} aria-hidden="true" />
                 Đổi địa chỉ email
-            </a>
+            </Link>
         </AccountPanel>
     );
 }

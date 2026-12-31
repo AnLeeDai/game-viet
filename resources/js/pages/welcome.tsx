@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react';
 import { ArrowRight, Play, Search, X } from 'lucide-react';
 import { useState } from 'react';
 import { Button, Card, Input, Select, Stack, Text } from '@/components';
@@ -21,9 +22,9 @@ type WelcomeProps = {
 function PlayLink({ game }: { game: Game }) {
     return (
         <Button asChild icon={Play}>
-            <a href={game.href} aria-label={`Chơi ngay ${game.title}`}>
+            <Link href={game.href} aria-label={`Chơi ngay ${game.title}`}>
                 Chơi ngay
-            </a>
+            </Link>
         </Button>
     );
 }
@@ -98,9 +99,9 @@ function Home({ games }: { games: Game[] }) {
                     Chọn game
                 </Text>
                 <Button asChild variant="outline">
-                    <a href={index.url()}>
+                    <Link href={index.url()}>
                         Tất cả game <ArrowRight size={16} aria-hidden="true" />
-                    </a>
+                    </Link>
                 </Button>
             </div>
             <GameGrid games={games} />

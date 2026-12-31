@@ -37,6 +37,7 @@ export type LiengGame = {
 };
 
 export type LiengRoom = {
+    revision: string | null;
     code: string;
     name: string;
     stake: number;

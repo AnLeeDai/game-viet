@@ -1,4 +1,4 @@
-import { usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import {
     CircleCheck,
     KeyRound,
@@ -198,13 +198,13 @@ export function CredentialsForm({
                                 {...field('remember')}
                             />
                             {canResetPassword && (
-                                <a
+                                <Link
                                     className="portal-text-link portal-inline-icon"
                                     href={requestPassword.url()}
                                 >
                                     <KeyRound size={14} aria-hidden="true" />
                                     Quên mật khẩu?
-                                </a>
+                                </Link>
                             )}
                         </div>
                     )}
@@ -221,7 +221,7 @@ export function CredentialsForm({
             {(registering || canRegister) && (
                 <p className="portal-muted portal-account-alternative">
                     {registering ? 'Đã có tài khoản?' : 'Chưa có tài khoản?'}{' '}
-                    <a
+                    <Link
                         className="portal-text-link"
                         href={
                             registering
@@ -230,7 +230,7 @@ export function CredentialsForm({
                         }
                     >
                         {registering ? 'Đăng nhập' : 'Đăng ký'}
-                    </a>
+                    </Link>
                 </p>
             )}
         </AccountPanel>

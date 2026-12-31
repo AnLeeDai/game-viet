@@ -1,6 +1,6 @@
-import { Link, router } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { ArrowLeftRight, LogIn, UsersRound } from 'lucide-react';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button, Modal, Stack, Text } from '@/components';
 import {
     MatchHeader,
@@ -39,6 +39,8 @@ import type { VietcoinPlayProps } from '@/components/vietcoin';
 import { XiangqiBoard } from '@/components/xiangqi/board';
 import { xiangqiColors } from '@/components/xiangqi/piece';
 import { XiangqiRules } from '@/components/xiangqi/rules';
+import { useRoomPresence } from '@/hooks/use-room-presence';
+import { useRoomPolling } from '@/hooks/use-room-polling';
 import { index } from '@/routes/games';
 import { index as chessRoomsIndex } from '@/routes/games/chess/rooms';
 import { index as xiangqiRoomsIndex } from '@/routes/games/xiangqi/rooms';
@@ -104,7 +106,7 @@ function ChessMatch({
     const [error, setError] = useState<string>();
     const inFlight = useRef(false);
     const actionEpoch = useRef(0);
-    const lastHeartbeat = useRef(0);
+    const lastHeartbeat = useRef(Date.now());
     const audio = useChessSound();
     const { playSound } = audio;
     const frame = motion ?? game;
@@ -220,145 +222,73 @@ function ChessMatch({
         if (!timedOut) setError('Phòng đã được dọn vì không còn người.');
     }
 
-    const syncRoom = useEffectEvent(async (signal: AbortSignal) => {
+    async function syncRoom(endpoint: string, signal: AbortSignal) {
         const heartbeat =
             presence && Date.now() - lastHeartbeat.current >= 15000;
-        if (
-            !room ||
-            !endpoints.sync ||
-            (document.hidden && !heartbeat) ||
-            inFlight.current
-        )
+        if (!room || (document.hidden && !heartbeat) || inFlight.current)
             return;
         const epoch = actionEpoch.current;
-        try {
-            const url = new URL(endpoints.sync, window.location.origin);
-            url.searchParams.set('id', game.id);
-            url.searchParams.set('version', String(game.version));
-            url.searchParams.set('status', room.status);
-            url.searchParams.set('rematch', room.rematchRevision);
-            url.searchParams.set(
-                'ready',
-                `${Number(room.ready.w)}${Number(room.ready.b)}`,
-            );
-            if (heartbeat) url.searchParams.set('presence', presence);
-            const response = await fetch(url, {
-                headers: {
-                    Accept: 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                },
-                signal,
-            });
-            if (
-                signal.aborted ||
-                inFlight.current ||
-                epoch !== actionEpoch.current
-            )
-                return;
-            if (response.status === 404 || response.status === 410) {
-                markRoomUnavailable();
-                return;
-            }
-            if (response.status === 401) {
-                setSessionExpired(true);
-                return;
-            }
-            if (!response.ok) throw new Error('Sync failed');
-            if (heartbeat) lastHeartbeat.current = Date.now();
-            const result =
-                response.status === 204
-                    ? null
-                    : ((await response.json()) as Reply);
-            if (
-                signal.aborted ||
-                inFlight.current ||
-                epoch !== actionEpoch.current
-            )
-                return;
-            setConnectionLost(false);
-            if (!result) return;
-            inFlight.current = true;
-            try {
-                await applyReply(result, result.game?.ply === game.ply + 1);
-            } finally {
-                setMotion(null);
-                inFlight.current = false;
-            }
-        } catch {
-            if (
-                !signal.aborted &&
-                !inFlight.current &&
-                epoch === actionEpoch.current
-            )
-                setConnectionLost(true);
+        const url = new URL(endpoint, window.location.origin);
+        url.searchParams.set('id', game.id);
+        url.searchParams.set('version', String(game.version));
+        url.searchParams.set('status', room.status);
+        url.searchParams.set('rematch', room.rematchRevision);
+        url.searchParams.set(
+            'ready',
+            `${Number(room.ready.w)}${Number(room.ready.b)}`,
+        );
+        if (heartbeat) url.searchParams.set('presence', presence);
+        const response = await fetch(url, {
+            headers: {
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            signal,
+        });
+        if (signal.aborted || inFlight.current || epoch !== actionEpoch.current)
+            return;
+        if (response.status === 404 || response.status === 410) {
+            markRoomUnavailable();
+            return;
         }
-    });
+        if ([401, 403, 419].includes(response.status)) {
+            setSessionExpired(true);
+            return;
+        }
+        if (!response.ok) throw new Error('Sync failed');
+        if (heartbeat) lastHeartbeat.current = Date.now();
+        const result =
+            response.status === 204 ? null : ((await response.json()) as Reply);
+        if (signal.aborted || inFlight.current || epoch !== actionEpoch.current)
+            return;
+        setConnectionLost(false);
+        if (!result) return;
+        inFlight.current = true;
+        try {
+            await applyReply(result, result.game?.ply === game.ply + 1);
+        } finally {
+            setMotion(null);
+            inFlight.current = false;
+        }
+    }
 
     const activeRoom =
         room !== undefined && room.status !== 'closed' && !sessionExpired;
-    useEffect(() => {
-        if (!activeRoom || !endpoints.sync) return;
-        const controller = new AbortController();
-        let timeout = 0;
-        async function poll() {
-            await syncRoom(controller.signal);
-            if (!controller.signal.aborted)
-                timeout = window.setTimeout(poll, 1400);
-        }
-        void poll();
-        return () => {
-            controller.abort();
-            window.clearTimeout(timeout);
-        };
-    }, [activeRoom, endpoints.sync]);
+    useRoomPolling(
+        activeRoom ? endpoints.sync : undefined,
+        room?.status === 'playing' && game.turn === game.playerColor
+            ? 2500
+            : 1250,
+        syncRoom,
+        () => setConnectionLost(true),
+    );
 
-    useEffect(() => {
-        const endpoint = endpoints.leave;
-        if (!endpoint || !presence) return;
-
-        function onPageHide() {
-            const data = new FormData();
-            data.append('_token', csrfToken);
-            data.append('presence', presence ?? '');
-            data.append('defer', '1');
-            if (endpoint) navigator.sendBeacon(endpoint, data);
-        }
-        function onPageShow(event: PageTransitionEvent) {
-            lastHeartbeat.current = 0;
-            if (event.persisted) window.location.reload();
-        }
-        window.addEventListener('pagehide', onPageHide);
-        window.addEventListener('pageshow', onPageShow);
-        return () => {
-            window.removeEventListener('pagehide', onPageHide);
-            window.removeEventListener('pageshow', onPageShow);
-        };
-    }, [csrfToken, endpoints.leave, presence]);
-
-    async function leaveRoom() {
-        if (presence && endpoints.leave) {
-            const controller = new AbortController();
-            const timeout = window.setTimeout(() => controller.abort(), 2500);
-            try {
-                await fetch(endpoints.leave, {
-                    method: 'POST',
-                    keepalive: true,
-                    signal: controller.signal,
-                    headers: {
-                        Accept: 'application/json',
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': csrfToken,
-                    },
-                    body: JSON.stringify({ presence }),
-                });
-            } catch {
-                // The server expires the presence if the browser cannot send a departure.
-            } finally {
-                window.clearTimeout(timeout);
-            }
-        }
-        router.visit(roomsIndex.url());
-    }
+    const leaveRoom = useRoomPresence(
+        endpoints.leave,
+        presence,
+        csrfToken,
+        roomsIndex.url(),
+    );
 
     async function request(action: Action, body: Record<string, unknown> = {}) {
         const endpoint = endpoints[action];
@@ -372,6 +302,7 @@ function ChessMatch({
         try {
             const response = await fetch(endpoint, {
                 method: 'POST',
+                signal: AbortSignal.timeout(20000),
                 headers: {
                     Accept: 'application/json',
                     'Content-Type': 'application/json',
@@ -429,7 +360,9 @@ function ChessMatch({
                 if (action === 'start') setSetupOpen(false);
             }
         } catch {
-            setError('Kết nối bị gián đoạn. Hãy thử lại.');
+            setError(
+                'Chưa nhận được phản hồi. Hãy kiểm tra trạng thái trước khi thử lại.',
+            );
         } finally {
             setMotion(null);
             setPending(null);

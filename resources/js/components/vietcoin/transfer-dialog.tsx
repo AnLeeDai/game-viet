@@ -25,7 +25,8 @@ type Receipt = Omit<Review, 'requestId'> & {
 
 type ApiError = { message?: string; errors?: Record<string, string[]> };
 
-const networkError = 'Kết nối bị gián đoạn. Hãy thử gửi lại yêu cầu này.';
+const networkError =
+    'Chưa nhận được phản hồi. Hãy kiểm tra sao kê trước khi thử lại.';
 
 function accountDigits(value: string) {
     return value.replace(/[\s-]/g, '');
@@ -34,6 +35,7 @@ function accountDigits(value: string) {
 async function post<T>(url: string, data: object, token: string) {
     const response = await fetch(url, {
         method: 'POST',
+        signal: AbortSignal.timeout(20000),
         headers: {
             Accept: 'application/json',
             'Content-Type': 'application/json',

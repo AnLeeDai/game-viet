@@ -111,6 +111,7 @@ export function ArcadeRoomLobby({
         try {
             const response = await fetch(endpoints[action], {
                 method: 'POST',
+                signal: AbortSignal.timeout(20000),
                 headers: {
                     Accept: 'application/json',
                     'Content-Type': 'application/json',
@@ -144,7 +145,9 @@ export function ArcadeRoomLobby({
                 setError('Chưa thể kết nối với sảnh. Hãy thử lại.');
             }
         } catch {
-            setError('Kết nối bị gián đoạn. Hãy thử lại.');
+            setError(
+                'Chưa nhận được phản hồi. Hãy kiểm tra trạng thái trước khi thử lại.',
+            );
         } finally {
             inFlight.current = false;
             setPending(null);

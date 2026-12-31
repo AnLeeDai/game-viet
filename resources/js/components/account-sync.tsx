@@ -23,6 +23,7 @@ export function AccountSync({
         let confirmedAccount = initialAuth.user?.id;
         let sound: HTMLAudioElement | undefined;
         let visits = 0;
+        let lastGameUpdate = 0;
 
         function observe(auth: Auth, balance: number | null) {
             const id = auth.user?.id;
@@ -53,6 +54,7 @@ export function AccountSync({
         }
 
         function fromGame(event: Event) {
+            lastGameUpdate = Date.now();
             cancelRefresh();
             const { detail: balance } = event as CustomEvent<number | null>;
             observe(displayedAuth, balance);
@@ -70,6 +72,10 @@ export function AccountSync({
                 const controller = new AbortController();
                 const restoredUrl = window.location.href;
                 pending = controller;
+                const timeout = window.setTimeout(
+                    () => controller.abort(),
+                    8000,
+                );
 
                 void fetch(account.url(), {
                     headers: {
@@ -114,6 +120,7 @@ export function AccountSync({
                     })
                     .catch(() => {})
                     .finally(() => {
+                        window.clearTimeout(timeout);
                         if (pending === controller) pending = undefined;
                     });
             });
@@ -121,13 +128,13 @@ export function AccountSync({
 
         function restoreDocument(event: PageTransitionEvent) {
             if (!event.persisted) return;
-            if (restoreSolo()) return;
+            if (restoreMatch()) return;
             refresh();
         }
 
-        function restoreSolo() {
+        function restoreMatch() {
             if (
-                !/^\/game-online\/(co-vua|co-tuong|bi-a|lieng)\/?$/.test(
+                !/^\/game-online\/(co-vua|co-tuong|bi-a|lieng)(?:\/phong\/[A-Z0-9]{8})?\/?$/.test(
                     window.location.pathname,
                 )
             ) {
@@ -138,17 +145,22 @@ export function AccountSync({
         }
 
         function refreshVisible() {
-            if (document.visibilityState === 'visible') refresh();
+            if (!document.hidden && navigator.onLine && !visits) refresh();
         }
 
         document.addEventListener('visibilitychange', refreshVisible);
+        window.addEventListener('online', refreshVisible);
         window.addEventListener('pageshow', restoreDocument);
         window.addEventListener('popstate', refresh);
         window.addEventListener(balanceEvent, fromGame);
         const interval = window.setInterval(() => {
-            if (displayedAuth.user && !document.hidden && !pending && !visits)
-                refresh();
-        }, 5000);
+            if (
+                displayedAuth.user &&
+                !pending &&
+                Date.now() - lastGameUpdate >= 5000
+            )
+                refreshVisible();
+        }, 8000);
         const stopOnVisit = router.on('start', () => {
             visits++;
             cancelRefresh();
@@ -166,7 +178,7 @@ export function AccountSync({
         }
         const followPage = router.on('navigate', ({ detail }) => {
             followProps(detail.page.props);
-            if (detail.type === 'history' && restoreSolo()) return;
+            if (detail.type === 'history' && restoreMatch()) return;
             if (detail.type === 'history' || detail.cached) refresh();
             else observe(displayedAuth, displayedBalance);
         });
@@ -189,6 +201,7 @@ export function AccountSync({
             window.removeEventListener(balanceEvent, fromGame);
             sound?.pause();
             document.removeEventListener('visibilitychange', refreshVisible);
+            window.removeEventListener('online', refreshVisible);
             window.removeEventListener('pageshow', restoreDocument);
             window.removeEventListener('popstate', refresh);
         };

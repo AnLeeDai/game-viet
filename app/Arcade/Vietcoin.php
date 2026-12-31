@@ -66,7 +66,7 @@ final class Vietcoin
         if ($stake > 0 && ($user === null || $mode !== 'computer')) {
             throw ValidationException::withMessages(['stake' => 'Hãy đăng nhập và chọn đấu máy để đặt Vietcoin.']);
         }
-        if ($user === null) {
+        if ($user === null || ($previous === null && $stake === 0)) {
             return;
         }
 

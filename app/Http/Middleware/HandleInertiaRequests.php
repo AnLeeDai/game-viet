@@ -39,6 +39,7 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $user = $request->user();
+        $teamUser = $request->routeIs('home', 'games.*', 'session.account') ? null : $user;
 
         return [
             ...parent::share($request),
@@ -46,12 +47,12 @@ class HandleInertiaRequests extends Middleware
             'auth' => Inertia::always([
                 'user' => $user,
             ]),
-            'vietcoinBalance' => $user === null ? null : app(Vietcoin::class)->available($user),
+            'vietcoinBalance' => fn () => $user === null ? null : app(Vietcoin::class)->available($user),
             'vietcoinMaxStake' => Vietcoin::MAX_STAKE,
             'canRegister' => Route::has('register'),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
-            'currentTeam' => fn () => $user?->currentTeam ? $user->toUserTeam($user->currentTeam) : null,
-            'teams' => fn () => $user?->toUserTeams(includeCurrent: true) ?? [],
+            'currentTeam' => fn () => $teamUser?->currentTeam ? $teamUser->toUserTeam($teamUser->currentTeam) : null,
+            'teams' => fn () => $teamUser?->toUserTeams(includeCurrent: true) ?? [],
         ];
     }
 }

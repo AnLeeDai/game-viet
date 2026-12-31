@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react';
 import { ArrowLeft, KeyRound, Send } from 'lucide-react';
 import { Button, Input } from '@/components';
 import { AccountPanel, AccountStatus } from '@/components/account-panel';
@@ -51,13 +52,13 @@ export default function ForgotPassword({ status }: { status?: string | null }) {
                     {isSubmitting ? 'Đang gửi…' : 'Gửi liên kết đặt lại'}
                 </Button>
             </form>
-            <a
+            <Link
                 className="portal-text-link portal-inline-icon"
                 href={login.url()}
             >
                 <ArrowLeft size={15} aria-hidden="true" />
                 Quay lại đăng nhập
-            </a>
+            </Link>
         </AccountPanel>
     );
 }

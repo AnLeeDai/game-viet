@@ -186,7 +186,11 @@ abstract class ArcadeRoomController extends Controller
                     if ($current === null) {
                         return response()->json(['message' => 'Hãy tải lại trang để kết nối lại với phòng.'], 410);
                     }
-                    $room->registerPresence($lease, $player, $color);
+                    if ($current->expires_at->isFuture()) {
+                        $current->update(['expires_at' => now()->addSeconds(ChessRoom::PRESENCE_SECONDS)]);
+                    } else {
+                        $room->registerPresence($lease, $player, $color);
+                    }
                     $this->forfeitAbsent($room);
                 }
 
@@ -207,7 +211,7 @@ abstract class ArcadeRoomController extends Controller
             && $request->integer('version', -1) === $match->version()
             && $request->query('status') === $status
             && $request->query('ready', '00') === ((int) $ready['w']).((int) $ready['b'])
-            && $request->query('rematch', '') === $room->rematchRevision()) {
+            && ($request->query('rematch') ?? '') === $room->rematchRevision()) {
             return response()->json(null, 204, ['Cache-Control' => 'no-store']);
         }
 

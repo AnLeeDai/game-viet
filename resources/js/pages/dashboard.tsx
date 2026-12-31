@@ -1,4 +1,4 @@
-import { Form, usePage } from '@inertiajs/react';
+import { Link, Form, usePage } from '@inertiajs/react';
 import { Check, Gamepad2, ShieldCheck, UserRound, X } from 'lucide-react';
 import { Button, Card, Stack, Text } from '@/components';
 import { ArcadeLayout } from '@/components/arcade-layout';
@@ -41,13 +41,13 @@ export default function Dashboard({
                     </Stack>
                     <Stack direction="row">
                         <Button asChild icon={Gamepad2}>
-                            <a href={games.url()}>Chơi game</a>
+                            <Link href={games.url()}>Chơi game</Link>
                         </Button>
                         <Button asChild variant="outline" icon={UserRound}>
-                            <a href={profile.url()}>Hồ sơ</a>
+                            <Link href={profile.url()}>Hồ sơ</Link>
                         </Button>
                         <Button asChild variant="outline" icon={ShieldCheck}>
-                            <a href={security.url()}>Bảo mật</a>
+                            <Link href={security.url()}>Bảo mật</Link>
                         </Button>
                     </Stack>
                 </Card>

@@ -124,7 +124,38 @@ final class LiengRoomController extends Controller
 
     public function sync(Request $request, string $code): JsonResponse
     {
+        $revision = $request->input('revision');
+        if (is_string($revision) && $revision !== '') {
+            $user = $this->user($request);
+            $room = LiengRoom::query()->where('code', $code)->first();
+            if ($room !== null && $revision === $this->syncRevision($room, $user->id)) {
+                return response()->json(null, 204, ['Cache-Control' => 'private, no-store']);
+            }
+        }
+
         return $this->operate($request, $code, fn (): null => null);
+    }
+
+    // Only skip the locked tick when no timer, presence or wallet work is due.
+    private function syncRevision(LiengRoom $room, int $viewer): ?string
+    {
+        $member = $room->memberIndex($viewer);
+        $now = now()->getTimestamp();
+        $hand = $room->hand;
+        $settings = $room->settings();
+        if ($member === null || $hand === null || $room->status() !== 'playing'
+            || $settings['paused'] || $settings['proposal'] !== null
+            || $room->members[$member]['seen'] <= $now - 3
+            || array_any($room->members, fn (array $player) => $player['seen'] <= $now - LiengRoom::PRESENCE_SECONDS)
+            || ($hand['deadline'] !== null && $hand['deadline'] <= $now)
+            || $room->match()?->botDue()
+            || ($hand['stake'] > 0 && $hand['seats'][$hand['turn']]['id'] === $viewer)) {
+            return null;
+        }
+
+        return hash('xxh128', json_encode([
+            $viewer, $hand['id'], $hand['version'], $room->stake, array_column($room->members, 'id'), $settings,
+        ], JSON_THROW_ON_ERROR));
     }
 
     public function ready(Request $request, string $code): JsonResponse
@@ -480,6 +511,7 @@ final class LiengRoomController extends Controller
         return [
             'game' => $hand === null ? null : $this->wallet->liengView($hand, $hand->viewersSeat($user->id)),
             'room' => $room->summary() + [
+                'revision' => $this->syncRevision($room, $user->id),
                 'members' => array_map(fn (array $member): array => [
                     'id' => $member['id'], 'name' => $member['name'], 'ready' => $member['ready'],
                 ], $room->members),

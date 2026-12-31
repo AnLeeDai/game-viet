@@ -68,6 +68,39 @@ test('Liêng rejects pass and play and discards its old session state', function
         ->assertSessionMissing('lieng.hand');
 });
 
+test('Liêng skips unchanged polls only for the same member while no timers or actions are due', function () {
+    $this->freezeTime();
+    [$host, $guest, $other] = User::factory()->count(3)->create();
+    $route = 'games.lieng.rooms.';
+    $code = $this->actingAs($host)->postJson(route($route.'create'), [
+        'name' => 'Đồng bộ', 'public' => true, 'stake' => 100,
+    ])->assertCreated()->json('code');
+    $this->actingAs($guest)->postJson(route($route.'join'), ['code' => $code, 'stake' => 100])->assertOk();
+    foreach ([$guest, $host] as $user) {
+        $this->actingAs($user)->postJson(route($route.'ready', $code), ['ready' => true, 'stake' => 100])->assertOk();
+    }
+    $game = $this->postJson(route($route.'deal', $code))->assertOk()->json('game');
+    $viewer = $game['turn'] === 0 ? $guest : $host;
+    $actor = $game['turn'] === 0 ? $host : $guest;
+    $url = route($route.'sync', $code);
+    $revision = $this->actingAs($viewer)->postJson($url)->assertOk()->json('room.revision');
+    expect($revision)->toBeString();
+    $poll = ['revision' => $revision];
+    DB::enableQueryLog();
+    $this->postJson($url, $poll)->assertNoContent();
+    $queries = collect(DB::getQueryLog())->pluck('query')->implode(' ');
+    DB::disableQueryLog();
+    expect(strtolower($queries))->not->toContain('for update', 'lieng_wagers', 'teams');
+    $this->actingAs($other)->postJson($url, $poll)->assertForbidden();
+    $this->actingAs($actor)->postJson($url, $poll)->assertOk()->assertJsonPath('room.revision', null);
+    $this->travel(3)->seconds();
+    $this->actingAs($viewer)->postJson($url, $poll)->assertOk()->assertJsonPath('game.version', 0);
+    $this->travel(Hand::TURN_SECONDS - 4)->seconds();
+    $this->postJson($url, $poll)->assertOk();
+    $this->travel(1)->second();
+    $this->postJson($url, $poll)->assertOk()->assertJsonPath('game.version', 1);
+});
+
 test('a six-seat Liêng room keeps hands private and deals the next hand at the same stake', function () {
     $this->freezeTime();
     $route = 'games.lieng.rooms.';
