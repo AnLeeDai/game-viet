@@ -4,7 +4,7 @@ FROM php:8.5-apache-bookworm AS runtime
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libpq-dev libstdc++6 libatomic1 tini \
-    && docker-php-ext-install pdo_pgsql pdo_mysql \
+    && docker-php-ext-install pdo_pgsql \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /var/www/html

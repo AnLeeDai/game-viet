@@ -14,8 +14,8 @@ abstract class TestCase extends BaseTestCase
     {
         $app = parent::createApplication();
 
-        if (DB::getDriverName() !== 'mysql' || DB::getDatabaseName() !== 'miniserver_test') {
-            throw new RuntimeException('Feature tests require the miniserver_test MySQL database. Clear the cached configuration before running tests.');
+        if (DB::getDriverName() !== 'pgsql' || DB::getDatabaseName() !== 'gameviet_test') {
+            throw new RuntimeException('Feature tests require the gameviet_test PostgreSQL database. Clear the cached configuration before running tests.');
         }
 
         return $app;
