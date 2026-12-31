@@ -180,18 +180,25 @@ final class Rooms
         }
         $this->resolveVote($room);
         $settings = $room->settings();
-        if ($settings['paused'] && $this->shortages($room) === []) {
+        $now = now()->getTimestamp();
+        if ($settings['paused'] && $now >= $settings['dealAfter'] && $this->shortages($room) === []) {
             $settings['paused'] = false;
             $room->table_settings = $settings;
             $room->save();
         }
         $nextAt = $hand?->nextAt();
-        $now = now()->getTimestamp();
         if ($autoDeal && $settings['running'] && ! $settings['paused'] && $settings['proposal'] === null
             && $room->occupied() >= 2 && $nextAt !== null
             && $now >= max($nextAt, $settings['dealAfter'])
-            && array_filter($room->members, fn (array $member): bool => $member['seen'] <= $now - Hand::BETWEEN_SECONDS) === []
-            && ! $this->deal($room)) {
+            && array_filter($room->members, fn (array $member): bool => $member['seen'] <= $now - Hand::BETWEEN_SECONDS) === []) {
+            try {
+                if ($this->deal($room)) {
+                    return true;
+                }
+            } catch (ValidationException $error) {
+                $settings['notice'] = $error->errors()['stake'][0] ?? 'Không thể chia ván mới.';
+                $settings['dealAfter'] = $now + Hand::BETWEEN_SECONDS;
+            }
             $settings['paused'] = true;
             $room->table_settings = $settings;
             $room->save();

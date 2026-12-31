@@ -9,6 +9,10 @@ use App\Models\VietcoinWager;
 use App\Pool\PoolMatch;
 use Inertia\Testing\AssertableInertia as Assert;
 
+beforeEach(function () {
+    User::factory()->create(['is_admin' => true, 'vietcoin_balance' => Vietcoin::ADMIN_OPENING_BALANCE]);
+});
+
 test('only accounts can stake Vietcoin and practice can still start for guests', function (string $game) {
     $this->postJson(route("games.{$game}.start"), ['mode' => 'computer', 'color' => 'w', 'stake' => 500])
         ->assertUnprocessable()->assertJsonValidationErrors('stake');
@@ -42,7 +46,8 @@ test('both games debit one wallet and a repeated winning shot pays only once', f
         ->assertJsonPath('game.winner', 'w')->assertJsonPath('wager.payout', 10000)->assertJsonPath('walletBalance', 10000);
     $this->postJson(route('games.pool.shot'), $shot)->assertConflict()->assertJsonPath('walletBalance', 10000);
     expect($player->refresh()->vietcoin_balance)->toBe(10000);
-    $this->assertDatabaseCount('vietcoin_entries', 4);
+    expect(VietcoinEntry::query()->where('user_id', $player->id)->count())->toBe(4);
+    $this->assertDatabaseCount('vietcoin_entries', 6);
     $this->get(route('vietcoin.index'))->assertInertia(fn (Assert $page) => $page
         ->component('vietcoin')->where('vietcoinBalance', 10000)->has('entries', 4)
         ->where('entries.0.kind', 'win')->where('entries.0.from.name', 'Máy · Game Việt')->where('entries.0.delta', 5000)

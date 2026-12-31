@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
 use App\Lieng\Loans;
+use App\Models\LiengWager;
 use App\Models\User;
+use App\Models\VietcoinWager;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -35,6 +37,9 @@ class ProfileController extends Controller
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
         $request->user()->fill($request->validated());
+        if ($request->user()->is_admin && $request->user()->isDirty(['name', 'email'])) {
+            throw ValidationException::withMessages(['email' => 'Không thể đổi tên đăng nhập hoặc email tài khoản quản trị ở đây.']);
+        }
 
         if ($request->user()->isDirty('email')) {
             $request->user()->email_verified_at = null;
@@ -56,8 +61,16 @@ class ProfileController extends Controller
 
         DB::transaction(function () use ($user): void {
             $locked = User::query()->lockForUpdate()->findOrFail($user->id);
+            if ($locked->is_admin) {
+                throw ValidationException::withMessages(['password' => 'Không thể xóa tài khoản quản trị giữ quỹ máy.']);
+            }
             if (Loans::hasDebt($locked->id, lock: true)) {
                 throw ValidationException::withMessages(['password' => 'Hãy tất toán dư nợ Vietcoin trước khi xóa tài khoản.']);
+            }
+            if (VietcoinWager::query()->where('status', 'held')
+                ->where(fn ($query) => $query->where('first_user_id', $locked->id)->orWhere('second_user_id', $locked->id))->exists()
+                || LiengWager::query()->where('user_id', $locked->id)->where('status', 'held')->exists()) {
+                throw ValidationException::withMessages(['password' => 'Hãy chờ các ván cược được quyết toán trước khi xóa tài khoản.']);
             }
             $locked->delete();
         }, 3);

@@ -1,11 +1,16 @@
 <?php
 
+use App\Arcade\Vietcoin;
 use App\Models\User;
 use App\Models\VietcoinAccount;
 use App\Models\VietcoinEntry;
 use App\Models\VietcoinTransfer;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
+
+beforeEach(function () {
+    User::factory()->create(['is_admin' => true, 'vietcoin_balance' => Vietcoin::ADMIN_OPENING_BALANCE]);
+});
 
 test('wallets have stable unique account numbers and closed numbers stay reserved', function () {
     [$first, $second] = User::factory()->count(2)->create();

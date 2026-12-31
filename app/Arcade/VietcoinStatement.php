@@ -58,6 +58,9 @@ final class VietcoinStatement
                 $accounts->get($opponentId),
             );
             $liengWinner = $lieng?->winner_id;
+            $botNote = $entry->kind === 'hold' && $lieng?->bot_count > 0
+                ? "Giữ vốn cho {$lieng->bot_count} máy Liêng. Phần chưa cược được hoàn khi ván kết thúc."
+                : null;
             $legacyPayout = $entry->kind === 'win' && $entry->counterparty === null;
             $counterparty = $entry->counterparty ?? match ($entry->kind) {
                 'stake_return', 'refund', 'hold' => self::TABLE,
@@ -89,7 +92,7 @@ final class VietcoinStatement
                 },
                 'wagerStatus' => $wager->status ?? $lieng?->status,
                 'legacyPayout' => $legacyPayout,
-                'note' => $transfer->note ?? ($legacyPayout ? 'Bút toán trước đây lưu tổng tiền trả cho ván.' : null),
+                'note' => $transfer->note ?? $botNote ?? ($legacyPayout ? 'Bút toán trước đây lưu tổng tiền trả cho ván.' : null),
             ];
         }
 
@@ -116,7 +119,7 @@ final class VietcoinStatement
 
     private function matchId(VietcoinEntry $entry): ?string
     {
-        if (! in_array($entry->kind, ['hold', 'win', 'refund', 'stake_return', 'guest_win'], true)) {
+        if (! in_array($entry->kind, ['hold', 'win', 'refund', 'stake_return', 'guest_win', 'guest_reward'], true)) {
             return null;
         }
         $matchId = explode(':', $entry->event_key)[1] ?? '';

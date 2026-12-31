@@ -11,8 +11,10 @@ use App\Http\Responses\RegisterResponse;
 use App\Http\Responses\TwoFactorLoginResponse;
 use App\Http\Responses\VerifyEmailResponse;
 use App\Models\TeamInvitation;
+use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -58,6 +60,15 @@ class FortifyServiceProvider extends ServiceProvider
     private function configureActions(): void
     {
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
+        Fortify::authenticateUsing(function (Request $request): ?User {
+            $login = Str::lower(trim($request->string('email')->toString()));
+            $user = str_contains($login, '@')
+                ? User::query()->where('email', $login)->first()
+                : User::query()->where('is_admin', true)->whereRaw('lower(name) = ?', [$login])->first();
+
+            return $user !== null && $user->blocked_at === null && Hash::check($request->string('password')->toString(), $user->password)
+                ? $user : null;
+        });
         Fortify::createUsersUsing(CreateNewUser::class);
     }
 

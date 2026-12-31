@@ -8,6 +8,14 @@
 
 Ứng dụng lưu dữ liệu trong `gameviet_schema`. Lệnh `php artisan test` dùng riêng `gameviet_test` và có thể xóa các bảng trong database kiểm thử này.
 
+## Khởi tạo quản trị viên
+
+Điền `ADMIN_USERNAME`, `ADMIN_EMAIL` và `ADMIN_PASSWORD` trong `.env` local hoặc Environment của web service trên Render. Tên đăng nhập gồm 3–64 ký tự chữ Latin, số, dấu chấm, gạch ngang hoặc gạch dưới. Mật khẩu cần ít nhất 12 ký tự. Giữ kín các giá trị thật và không đặt tiền tố `VITE_`.
+
+Khi cài local, chạy `php artisan db:seed --class=AdminSeeder` sau migration. Trên Render, ứng dụng tự chạy lệnh này mỗi lần khởi động. Seed chỉ tạo một quản trị viên và cấp 1.000.000.000 Vietcoin đúng một lần. Nếu email đã thuộc người chơi khác, seed dừng để tránh cấp nhầm quyền. Sau khi tạo thành công, quản trị viên có thể đổi mật khẩu trong phần Bảo mật. Các lần deploy sau giữ nguyên mật khẩu và số dư hiện tại.
+
+Đăng nhập bằng email hoặc tên quản trị và vào `/admin` để tra cứu, khóa, mở khóa hoặc chuyển Vietcoin cho người chơi. Quỹ máy dùng chung ví này. Cờ vua, cờ tướng và bi-a giữ một phần cược bằng mức người chơi đặt. Mỗi máy Liêng giữ tối đa ba lần mức cọc trước khi chia bài và hoàn phần chưa dùng sau ván. Người chơi có thể chơi thử khi quỹ máy chưa được thiết lập.
+
 ## Triển khai từ GitHub lên Render Free
 
 1. Vào [Render Dashboard](https://dashboard.render.com/) và chọn **New → Blueprint**.

@@ -342,9 +342,6 @@ final class Hand
     public function finishDepartedTable(): void
     {
         // Resolve the existing bets when there is nobody left to respond to a raise.
-        if (! $this->hasHumanAllIn()) {
-            return;
-        }
         foreach ($this->state['seats'] as $index => $seat) {
             if (! $seat['bot']) {
                 $this->leave($index);
@@ -363,6 +360,11 @@ final class Hand
     private function cap(): int
     {
         return $this->state['cap'] ?? throw new \LogicException('Missing table stack.');
+    }
+
+    public function botReserve(): int
+    {
+        return $this->cap() * count(array_filter($this->state['seats'], fn (array $seat): bool => $seat['bot']));
     }
 
     public function pot(): int

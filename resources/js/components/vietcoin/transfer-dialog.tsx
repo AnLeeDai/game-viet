@@ -25,7 +25,6 @@ type Receipt = Omit<Review, 'requestId'> & {
 
 type ApiError = { message?: string; errors?: Record<string, string[]> };
 
-const emptyFields = { account: '', amount: '', note: '' };
 const networkError = 'Kết nối bị gián đoạn. Hãy thử gửi lại yêu cầu này.';
 
 function accountDigits(value: string) {
@@ -74,11 +73,13 @@ export function TransferDialog({
     maxTransfer,
     account,
     blocked = false,
+    recipient,
 }: {
     csrfToken: string;
     maxTransfer: number;
     account: Party & { accountNumber: string };
     blocked?: boolean;
+    recipient?: Party & { accountNumber: string };
 }) {
     const { vietcoinBalance } = usePage().props;
     const limit = Math.min(vietcoinBalance ?? 0, maxTransfer);
@@ -90,6 +91,11 @@ export function TransferDialog({
     const [receipt, setReceipt] = useState<Receipt>();
     const lock = useRef(false);
     const formId = useId();
+    const emptyFields = {
+        account: recipient?.accountNumber ?? '',
+        amount: '',
+        note: '',
+    };
     const form = useForm<TransferFields>({ defaultValues: emptyFields });
 
     function changeOpen(next: boolean) {
@@ -163,6 +169,12 @@ export function TransferDialog({
             setUncertain(false);
             setReceipt(result.data);
             updateVietcoinBalance(result.data.walletBalance);
+            if (recipient) {
+                router.reload({
+                    only: ['players', 'stats', 'vietcoinBalance'],
+                });
+                return;
+            }
             router.get(
                 index.url(),
                 {},
@@ -196,14 +208,17 @@ export function TransferDialog({
             description={
                 review && !receipt
                     ? 'Kiểm tra người nhận và số tiền trước khi xác nhận.'
-                    : undefined
+                    : recipient && !receipt
+                      ? `Người nhận: ${recipient.name} · ID ${recipient.userId}`
+                      : undefined
             }
             open={open}
             onOpenChange={changeOpen}
             trigger={
                 <Button
                     icon={Send}
-                    fullWidth
+                    fullWidth={!recipient}
+                    size={recipient ? 'sm' : 'md'}
                     disabled={blocked}
                     title={
                         blocked ? 'Trả hết dư nợ để chuyển khoản' : undefined
@@ -214,7 +229,9 @@ export function TransferDialog({
             }
             footer={
                 receipt ? (
-                    <Button onClick={() => changeOpen(false)}>Về sao kê</Button>
+                    <Button onClick={() => changeOpen(false)}>
+                        {recipient ? 'Đóng' : 'Về sao kê'}
+                    </Button>
                 ) : review ? (
                     <>
                         <Button
@@ -319,7 +336,7 @@ export function TransferDialog({
                             autoComplete="off"
                             maxLength={17}
                             placeholder="12 chữ số"
-                            readOnly={busy}
+                            readOnly={busy || Boolean(recipient)}
                             error={form.formState.errors.account?.message}
                             {...form.register('account', {
                                 validate: (value) => {

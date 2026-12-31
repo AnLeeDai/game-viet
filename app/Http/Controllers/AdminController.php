@@ -1,0 +1,92 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Arcade\Vietcoin;
+use App\Arcade\VietcoinStatement;
+use App\Lieng\Loans;
+use App\Models\LiengLoan;
+use App\Models\LiengWager;
+use App\Models\User;
+use App\Models\VietcoinAccount;
+use App\Models\VietcoinWager;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Inertia\Inertia;
+use Inertia\Response;
+
+final class AdminController extends Controller
+{
+    public function index(Request $request): Response
+    {
+        $admin = $request->user();
+        abort_if($admin === null, 401);
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'in:active,blocked'],
+        ]);
+        $search = $filters['q'] ?? '';
+        $status = $filters['status'] ?? '';
+        $players = User::query()->where('is_admin', false);
+        $total = (clone $players)->count();
+        $blocked = (clone $players)->whereNotNull('blocked_at')->count();
+        $page = $players->join('vietcoin_accounts', 'users.id', '=', 'vietcoin_accounts.user_id')
+            ->select(['users.id', 'users.name', 'users.email', 'users.blocked_at', 'users.vietcoin_balance', 'vietcoin_accounts.number'])
+            ->selectSub(LiengLoan::query()->selectRaw('coalesce(sum(amount), 0)')
+                ->whereColumn('borrower_id', 'users.id')->whereNotNull('lender_id')->where('status', 'active'), 'debt')
+            ->when($status === 'active', fn (Builder $query) => $query->whereNull('blocked_at'))
+            ->when($status === 'blocked', fn (Builder $query) => $query->whereNotNull('blocked_at'))
+            ->when($search !== '', fn (Builder $query) => $query->where(function (Builder $q) use ($search) {
+                $pattern = '%'.addcslashes($search, '\\%_').'%';
+                $q->whereLike('users.name', $pattern)->orWhereLike('users.email', $pattern)
+                    ->orWhereLike('vietcoin_accounts.number', $pattern)
+                    ->orWhereRaw('cast(users.id as text) = ?', [ltrim($search, '#')]);
+            }))->orderByDesc('users.id')->paginate(15)->withQueryString();
+
+        $reserved = (int) VietcoinWager::query()->where('second_user_id', $admin->id)
+            ->whereNotNull('expires_at')->where('status', 'held')->sum('amount')
+            + (int) LiengWager::query()->where('user_id', $admin->id)->where('bot_count', '>', 0)->where('status', 'held')->sum('reserved');
+
+        return Inertia::render('admin', [
+            'account' => VietcoinStatement::party($admin->name, $admin->id, VietcoinAccount::numberFor($admin->id)),
+            'maxTransfer' => Vietcoin::MAX_BALANCE,
+            'transferBlocked' => Loans::hasDebt($admin->id),
+            'csrfToken' => $request->session()->token(),
+            'stats' => ['total' => $total, 'blocked' => $blocked, 'reserved' => $reserved],
+            'filters' => ['q' => $search, 'status' => $status],
+            'players' => $page->getCollection()->map(fn (User $user): array => [
+                'userId' => $user->id, 'name' => $user->name, 'email' => $user->email,
+                'accountNumber' => $user->getAttribute('number'), 'balance' => $user->vietcoin_balance,
+                'debt' => (int) $user->getAttribute('debt'), 'blocked' => $user->blocked_at !== null,
+            ]),
+            'pagination' => [
+                'previous' => $page->previousPageUrl(), 'next' => $page->nextPageUrl(),
+                'current' => $page->currentPage(), 'last' => $page->lastPage(), 'total' => $page->total(),
+            ],
+        ]);
+    }
+
+    public function access(Request $request, User $user): RedirectResponse
+    {
+        $blocked = $request->validate(['blocked' => ['required', 'boolean:strict']])['blocked'];
+
+        DB::transaction(function () use ($user, $blocked): void {
+            $player = User::query()->lockForUpdate()->findOrFail($user->id);
+            abort_if($player->is_admin, 403);
+            if ($blocked === ($player->blocked_at !== null)) {
+                return;
+            }
+            $player->blocked_at = $blocked ? now() : null;
+            if ($blocked) {
+                $player->setRememberToken(Str::random(60));
+                DB::table('sessions')->where('user_id', $player->id)->delete();
+            }
+            $player->save();
+        }, 3);
+
+        return back();
+    }
+}

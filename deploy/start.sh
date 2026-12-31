@@ -13,6 +13,8 @@ fi
 
 php artisan config:cache
 php artisan migrate --force --no-interaction
+php artisan db:seed --class=AdminSeeder --force --no-interaction
+unset ADMIN_USERNAME ADMIN_EMAIL ADMIN_PASSWORD
 php artisan route:cache
 php artisan view:cache
 

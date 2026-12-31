@@ -153,12 +153,25 @@ export function CredentialsForm({
                         />
                     )}
                     <Input
-                        label="Email"
-                        type="email"
-                        autoComplete="email"
+                        label={
+                            registering ? 'Email' : 'Email hoặc tên đăng nhập'
+                        }
+                        type={registering ? 'email' : 'text'}
+                        autoComplete={registering ? 'email' : 'username'}
                         aria-required="true"
                         error={errors.email?.message}
-                        {...field('email', emailRules)}
+                        {...field(
+                            'email',
+                            registering
+                                ? emailRules
+                                : {
+                                      required:
+                                          'Nhập email hoặc tên đăng nhập.',
+                                      maxLength: emailRules.maxLength,
+                                      setValueAs: (value: string) =>
+                                          value.trim(),
+                                  },
+                        )}
                     />
                     {registering ? (
                         <PasswordFields

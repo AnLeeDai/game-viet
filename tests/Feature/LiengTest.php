@@ -16,6 +16,10 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 
+beforeEach(function () {
+    User::factory()->create(['is_admin' => true, 'vietcoin_balance' => Vietcoin::ADMIN_OPENING_BALANCE]);
+});
+
 test('Liêng scores sáp, both ace straights, portraits and point hands in order', function () {
     $card = fn (int $rank, int $suit = 0): int => ($rank - 2) * 4 + $suit;
     $sap = [$card(2), $card(2, 1), $card(2, 2)];
@@ -593,7 +597,7 @@ test('a paid solo move survives stale session writes and expiry settles an all-i
     $id = $this->actingAs($user)->postJson(route('games.lieng.start'), ['mode' => 'computer', 'stake' => 100])
         ->assertOk()->assertJsonPath('walletBalance', 9900)->json('game.id');
     $stale = session('lieng.hand');
-    $wager = LiengWager::query()->where('match_id', $id)->sole();
+    $wager = LiengWager::query()->where('match_id', $id)->where('user_id', $user->id)->sole();
     $state = $wager->solo_hand;
     $state['seats'][0]['cards'] = [48, 49, 50];
     for ($seat = 1; $seat <= 5; $seat++) {
@@ -724,7 +728,7 @@ test('solo Liêng credits the full pot and unused hold, or offers the guest bonu
     }
     $this->withSession(['lieng.hand' => $state]);
     if ($stake > 0) {
-        LiengWager::query()->where('match_id', $id)->firstOrFail()->update(['solo_hand' => $state]);
+        LiengWager::query()->where('match_id', $id)->where('bot_count', 0)->sole()->update(['solo_hand' => $state]);
     }
     $details = ['id' => $id, 'version' => 0, 'action' => 'check'];
     $result = $this->postJson(route('games.lieng.act'), $details)->assertOk()

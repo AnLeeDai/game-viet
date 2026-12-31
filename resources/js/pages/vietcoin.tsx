@@ -39,7 +39,7 @@ export default function VietcoinWallet({
     liengLoans: LiengWalletLoan[];
     debtBalance: number;
 }) {
-    const { vietcoinBalance } = usePage().props;
+    const { vietcoinBalance, errors } = usePage().props;
     const [processing, setProcessing] = useState(false);
 
     function claimReward() {
@@ -161,6 +161,7 @@ export default function VietcoinWallet({
                     </Card>
                 )}
                 {claimStatus && <Text role="status">{claimStatus}</Text>}
+                {errors.reward && <Text role="alert">{errors.reward}</Text>}
                 <Card title="Dư nợ">
                     <Stack gap="xs">
                         <Text weight="bold">{coinAmount(debtBalance)}</Text>

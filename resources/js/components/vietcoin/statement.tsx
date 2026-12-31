@@ -14,6 +14,8 @@ import { formatAccount } from './statement-types';
 import type { Party, StatementEntry, StatementPage } from './statement-types';
 
 const eventNames: Record<string, string> = {
+    opening: 'Số dư khởi tạo',
+    guest_reward: 'Trả thưởng chơi thử',
     hold: 'Đặt cược',
     win: 'Tiền thắng',
     stake_return: 'Nhận lại tiền cược',

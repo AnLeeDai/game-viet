@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property ?int $room_id
  * @property ?int $winner_id
  * @property int $reserved
+ * @property int $bot_count
  * @property int $committed
  * @property int $payout
  * @property string $status

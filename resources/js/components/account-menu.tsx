@@ -1,13 +1,21 @@
-import { Form, Link } from '@inertiajs/react';
+import { Form, Link, usePage } from '@inertiajs/react';
 import * as Menu from '@radix-ui/react-dropdown-menu';
-import { ChevronDown, LogOut, ShieldCheck, UserRound } from 'lucide-react';
+import {
+    ChevronDown,
+    LogOut,
+    ShieldCheck,
+    UserRound,
+    UsersRound,
+} from 'lucide-react';
 import { logout } from '@/routes';
+import { index as admin } from '@/routes/admin';
 import { edit as profile } from '@/routes/profile';
 import { edit as security } from '@/routes/security';
 import { Button } from './button';
 import { UserAvatar } from './user-avatar';
 
 export function AccountMenu({ name }: { name: string }) {
+    const { auth } = usePage().props;
     return (
         <Form
             action={logout()}
@@ -38,6 +46,20 @@ export function AccountMenu({ name }: { name: string }) {
                             sideOffset={8}
                             collisionPadding={12}
                         >
+                            {auth.user?.is_admin && (
+                                <Menu.Item
+                                    asChild
+                                    className="portal-account-option"
+                                >
+                                    <Link href={admin.url()}>
+                                        <UsersRound
+                                            size={16}
+                                            aria-hidden="true"
+                                        />{' '}
+                                        Quản trị
+                                    </Link>
+                                </Menu.Item>
+                            )}
                             <Menu.Item
                                 asChild
                                 className="portal-account-option"

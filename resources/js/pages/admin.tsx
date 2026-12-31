@@ -1,0 +1,372 @@
+import { Link, router, usePage } from '@inertiajs/react';
+import {
+    Bot,
+    ChevronLeft,
+    ChevronRight,
+    LockKeyhole,
+    LockKeyholeOpen,
+    ReceiptText,
+    Search,
+    UsersRound,
+    Wallet,
+} from 'lucide-react';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import {
+    Button,
+    Card,
+    Grid,
+    Input,
+    Modal,
+    Stack,
+    Text,
+    toast,
+} from '@/components';
+import { ArcadeLayout } from '@/components/arcade-layout';
+import { UserAvatar } from '@/components/user-avatar';
+import { coinAmount } from '@/components/vietcoin';
+import { formatAccount } from '@/components/vietcoin/statement-types';
+import type { Party } from '@/components/vietcoin/statement-types';
+import { TransferDialog } from '@/components/vietcoin/transfer-dialog';
+import { access, index } from '@/routes/admin';
+import { index as wallet } from '@/routes/vietcoin';
+
+type Account = Party & { userId: number; accountNumber: string };
+type Player = Account & {
+    email: string;
+    balance: number;
+    debt: number;
+    blocked: boolean;
+};
+type Props = {
+    account: Account;
+    csrfToken: string;
+    maxTransfer: number;
+    transferBlocked: boolean;
+    players: Player[];
+    stats: { total: number; blocked: number; reserved: number };
+    filters: { q: string; status: string };
+    pagination: {
+        current: number;
+        last: number;
+        total: number;
+        previous: string | null;
+        next: string | null;
+    };
+};
+
+const statuses = [
+    ['', 'Tất cả'],
+    ['active', 'Đang hoạt động'],
+    ['blocked', 'Đã khóa'],
+] as const;
+
+function AccountAccess({ player }: { player: Player }) {
+    const [open, setOpen] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const action = player.blocked ? 'Mở khóa' : 'Khóa';
+    function confirm() {
+        router.patch(
+            access.url(player.userId),
+            { blocked: !player.blocked },
+            {
+                preserveScroll: true,
+                onStart: () => setBusy(true),
+                onFinish: () => setBusy(false),
+                onSuccess: () => {
+                    setOpen(false);
+                    toast(
+                        player.blocked
+                            ? 'Đã mở khóa tài khoản'
+                            : 'Đã khóa tài khoản',
+                        { variant: 'success' },
+                    );
+                },
+            },
+        );
+    }
+    return (
+        <Modal
+            open={open}
+            onOpenChange={(value) => {
+                if (!busy) setOpen(value);
+            }}
+            title={action + ' tài khoản?'}
+            trigger={
+                <Button
+                    size="sm"
+                    variant="outline"
+                    icon={player.blocked ? LockKeyholeOpen : LockKeyhole}
+                >
+                    {action}
+                </Button>
+            }
+            footer={
+                <>
+                    <Button
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => setOpen(false)}
+                    >
+                        Hủy
+                    </Button>
+                    <Button
+                        variant={player.blocked ? 'primary' : 'danger'}
+                        loading={busy}
+                        onClick={confirm}
+                    >
+                        {action} tài khoản
+                    </Button>
+                </>
+            }
+        >
+            <Stack gap="sm">
+                <Text weight="bold">
+                    {player.name} · ID {player.userId}
+                </Text>
+                <Text tone="muted">
+                    {player.blocked
+                        ? 'Người chơi có thể đăng nhập lại và sử dụng ví.'
+                        : 'Người chơi sẽ bị đăng xuất và không thể đăng nhập lại cho tới khi bạn mở khóa. Số dư được giữ nguyên.'}
+                </Text>
+            </Stack>
+        </Modal>
+    );
+}
+
+export default function Admin({
+    account,
+    csrfToken,
+    maxTransfer,
+    transferBlocked,
+    players,
+    stats,
+    filters,
+    pagination,
+}: Props) {
+    const { vietcoinBalance } = usePage().props;
+    const { register, handleSubmit, getValues } = useForm({
+        defaultValues: { q: filters.q },
+    });
+    function filter(status: string) {
+        router.get(
+            index.url(),
+            { q: getValues('q').trim(), status },
+            { preserveScroll: true },
+        );
+    }
+
+    return (
+        <ArcadeLayout title="Quản trị">
+            <div className="vietcoin-page">
+                <header className="vietcoin-title-bar">
+                    <Text as="h1" size="display" weight="bold">
+                        Quản trị
+                    </Text>
+                    <Button
+                        asChild
+                        size="sm"
+                        variant="outline"
+                        icon={ReceiptText}
+                    >
+                        <Link href={wallet.url()}>Sao kê Vietcoin</Link>
+                    </Button>
+                </header>
+                <Grid columns={3} breakpoint="lg">
+                    <Card gap="sm" className="h-full">
+                        <Stack direction="row" gap="sm">
+                            <Wallet size={18} />
+                            <Text weight="semibold">Số dư khả dụng</Text>
+                        </Stack>
+                        <Text
+                            size="lg"
+                            weight="bold"
+                            className="wrap-anywhere tabular-nums"
+                        >
+                            {coinAmount(vietcoinBalance ?? 0)}
+                        </Text>
+                        <Text tone="muted" size="sm">
+                            {account.name} ·{' '}
+                            {formatAccount(account.accountNumber)}
+                        </Text>
+                    </Card>
+                    <Card gap="sm" className="h-full">
+                        <Stack direction="row" gap="sm">
+                            <Bot size={18} />
+                            <Text weight="semibold">Cược đang giữ cho máy</Text>
+                        </Stack>
+                        <Text
+                            size="lg"
+                            weight="bold"
+                            className="wrap-anywhere tabular-nums"
+                        >
+                            {coinAmount(stats.reserved)}
+                        </Text>
+                        <Text tone="muted" size="sm">
+                            Gồm cả phần dự trữ cho máy tố Liêng.
+                        </Text>
+                    </Card>
+                    <Card gap="sm" className="h-full">
+                        <Stack direction="row" gap="sm">
+                            <UsersRound size={18} />
+                            <Text weight="semibold">Người chơi</Text>
+                        </Stack>
+                        <Text
+                            size="lg"
+                            weight="bold"
+                            className="wrap-anywhere tabular-nums"
+                        >
+                            {stats.total.toLocaleString('vi-VN')}
+                        </Text>
+                        <Text tone="muted" size="sm">
+                            {stats.total - stats.blocked} đang hoạt động ·{' '}
+                            {stats.blocked} đã khóa
+                        </Text>
+                    </Card>
+                </Grid>
+                <Card gap="lg">
+                    <Stack direction="row" justify="between">
+                        <Text as="h2" size="lg" weight="bold">
+                            Tài khoản người chơi
+                        </Text>
+                        <Text tone="muted" size="sm">
+                            {pagination.total} kết quả
+                        </Text>
+                    </Stack>
+                    <form
+                        className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2"
+                        noValidate
+                        onSubmit={handleSubmit(() => filter(filters.status))}
+                    >
+                        <Input
+                            type="search"
+                            label="Tìm người chơi"
+                            placeholder="Tên, email, ID, số TK"
+                            maxLength={100}
+                            {...register('q')}
+                        />
+                        <Button icon={Search} type="submit">
+                            Tìm
+                        </Button>
+                    </form>
+                    <Stack direction="row" gap="xs">
+                        {statuses.map(([key, label]) => (
+                            <Button
+                                key={key}
+                                size="sm"
+                                aria-pressed={filters.status === key}
+                                variant={
+                                    filters.status === key ? 'primary' : 'ghost'
+                                }
+                                onClick={() => filter(key)}
+                            >
+                                {label}
+                            </Button>
+                        ))}
+                    </Stack>
+                    {transferBlocked && (
+                        <Text role="status">
+                            Hãy trả hết dư nợ để mở lại chuyển khoản.
+                        </Text>
+                    )}
+                    {players.length === 0 && (
+                        <Text tone="muted" align="center">
+                            Không tìm thấy người chơi phù hợp.
+                        </Text>
+                    )}
+                    <ul className="divide-y divide-line">
+                        {players.map((player) => (
+                            <li
+                                className="grid items-center gap-4 py-5 first:pt-0 last:pb-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_auto]"
+                                key={player.userId}
+                            >
+                                <div className="flex min-w-0 items-center gap-3">
+                                    <UserAvatar name={player.name} size="lg" />
+                                    <Stack
+                                        gap="xs"
+                                        className="min-w-0 wrap-anywhere"
+                                    >
+                                        <Text weight="bold">
+                                            {player.name}{' '}
+                                            <span className="text-sm text-muted">
+                                                #{player.userId}
+                                            </span>
+                                        </Text>
+                                        <Text tone="muted" size="sm">
+                                            {player.email}
+                                        </Text>
+                                        <Text size="sm">
+                                            {formatAccount(
+                                                player.accountNumber,
+                                            )}
+                                        </Text>
+                                    </Stack>
+                                </div>
+                                <Stack gap="xs">
+                                    <Text weight="bold">
+                                        {coinAmount(player.balance)}
+                                    </Text>
+                                    <Text size="sm" tone="muted">
+                                        Dư nợ {coinAmount(player.debt)}
+                                    </Text>
+                                    <span
+                                        className={
+                                            player.blocked
+                                                ? 'text-sm text-danger'
+                                                : 'text-sm text-success'
+                                        }
+                                    >
+                                        {player.blocked
+                                            ? 'Đã khóa'
+                                            : 'Đang hoạt động'}
+                                    </span>
+                                </Stack>
+                                <Stack direction="row" gap="sm">
+                                    <TransferDialog
+                                        account={account}
+                                        recipient={player}
+                                        csrfToken={csrfToken}
+                                        maxTransfer={maxTransfer}
+                                        blocked={transferBlocked}
+                                    />
+                                    <AccountAccess player={player} />
+                                </Stack>
+                            </li>
+                        ))}
+                    </ul>
+                    {pagination.last > 1 && (
+                        <Stack direction="row" justify="between">
+                            <Button
+                                variant="outline"
+                                icon={ChevronLeft}
+                                size="sm"
+                                disabled={!pagination.previous}
+                                onClick={() =>
+                                    pagination.previous &&
+                                    router.visit(pagination.previous)
+                                }
+                            >
+                                Trước
+                            </Button>
+                            <Text size="sm">
+                                Trang {pagination.current} / {pagination.last}
+                            </Text>
+                            <Button
+                                variant="outline"
+                                icon={ChevronRight}
+                                size="sm"
+                                disabled={!pagination.next}
+                                onClick={() =>
+                                    pagination.next &&
+                                    router.visit(pagination.next)
+                                }
+                            >
+                                Sau
+                            </Button>
+                        </Stack>
+                    )}
+                </Card>
+            </div>
+        </ArcadeLayout>
+    );
+}
