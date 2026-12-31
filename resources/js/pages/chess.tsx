@@ -311,8 +311,17 @@ function ChessMatch({
         }
     }
 
+    const { leave: leaveRoom, exiting } = useRoomPresence(
+        endpoints.leave,
+        presence,
+        csrfToken,
+        room ? roomsIndex.url() : index.url(),
+    );
     const activeRoom =
-        room !== undefined && room.status !== 'closed' && !sessionExpired;
+        room !== undefined &&
+        room.status !== 'closed' &&
+        !sessionExpired &&
+        !exiting;
     useRoomPolling(
         activeRoom ? endpoints.sync : undefined,
         room?.status === 'playing'
@@ -322,13 +331,6 @@ function ChessMatch({
             : 1400,
         syncRoom,
         () => setConnectionLost(true),
-    );
-
-    const leaveRoom = useRoomPresence(
-        endpoints.leave,
-        presence,
-        csrfToken,
-        roomsIndex.url(),
     );
 
     async function request(
@@ -585,6 +587,7 @@ function ChessMatch({
                                     color={game.playerColor}
                                     disabled={
                                         pending !== null ||
+                                        exiting ||
                                         connectionLost ||
                                         sessionExpired
                                     }
@@ -603,8 +606,9 @@ function ChessMatch({
                                 />
                             ) : (
                                 <SoloControls
-                                    disabled={pending !== null}
+                                    disabled={pending !== null || exiting}
                                     awaitingStart={vietcoin.awaitingStart}
+                                    onExit={result ? leaveRoom : undefined}
                                     onSetup={() => {
                                         setError(undefined);
                                         setSetupOpen(true);
@@ -622,14 +626,18 @@ function ChessMatch({
                                     >
                                         Lật bàn
                                     </Button>
-                                    <ResignButton
-                                        disabled={
-                                            pending !== null ||
-                                            vietcoin.awaitingStart ||
-                                            game.status !== 'playing'
-                                        }
-                                        onResign={() => void request('resign')}
-                                    />
+                                    {!result && (
+                                        <ResignButton
+                                            disabled={
+                                                pending !== null ||
+                                                vietcoin.awaitingStart ||
+                                                game.status !== 'playing'
+                                            }
+                                            onResign={() =>
+                                                void request('resign')
+                                            }
+                                        />
+                                    )}
                                 </SoloControls>
                             )}
                         </div>
@@ -657,6 +665,8 @@ function ChessMatch({
             )}
             <GameResultDialog
                 result={result}
+                onExit={leaveRoom}
+                exiting={exiting}
                 wager={vietcoin.wager}
                 guestReward={vietcoin.guestReward}
                 onSound={(outcome) => playSound(outcome, { delay: 0.16 })}

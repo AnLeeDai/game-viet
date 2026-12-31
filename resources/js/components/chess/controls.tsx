@@ -5,6 +5,7 @@ import {
     Flag,
     Globe2,
     LockKeyhole,
+    LogOut,
     RotateCcw,
     UsersRound,
 } from 'lucide-react';
@@ -410,10 +411,10 @@ export function RoomControls({
                         size="sm"
                         variant="ghost"
                         fullWidth
-                        icon={UsersRound}
+                        icon={room.status === 'finished' ? LogOut : UsersRound}
                         onClick={onLeave}
                     >
-                        Về sảnh
+                        {room.status === 'finished' ? 'Thoát' : 'Về sảnh'}
                     </Button>
                 )}
             </Stack>

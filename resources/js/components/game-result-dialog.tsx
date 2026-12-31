@@ -1,4 +1,4 @@
-import { Flag, Handshake, Trophy } from 'lucide-react';
+import { Flag, Handshake, LogOut, Trophy } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button, Modal, ModalClose } from '@/components';
@@ -24,12 +24,18 @@ export function GameResultDialog({
     wager,
     guestReward,
     onSound,
+    onExit,
+    exitDisabled,
+    exiting,
     children,
 }: {
     result: GameResult | null;
     wager: Wager | null;
     guestReward: number | null;
     onSound: (outcome: GameOutcome) => void;
+    onExit: () => void;
+    exitDisabled?: boolean;
+    exiting?: boolean;
     children?: ReactNode;
 }) {
     const [dismissed, setDismissed] = useState<string>();
@@ -67,9 +73,20 @@ export function GameResultDialog({
             size="sm"
             className="game-result-dialog"
             footer={
-                <ModalClose asChild>
-                    <Button>Xem bàn</Button>
-                </ModalClose>
+                <>
+                    <Button
+                        variant="outline"
+                        icon={LogOut}
+                        disabled={exitDisabled}
+                        loading={exiting}
+                        onClick={onExit}
+                    >
+                        Thoát
+                    </Button>
+                    <ModalClose asChild>
+                        <Button disabled={exiting}>Xem bàn</Button>
+                    </ModalClose>
+                </>
             }
         >
             <span

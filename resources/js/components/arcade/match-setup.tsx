@@ -4,6 +4,7 @@ import {
     Bot,
     Globe2,
     LogIn,
+    LogOut,
     Play,
     RotateCcw,
     UsersRound,
@@ -215,12 +216,14 @@ export function SoloControls({
     awaitingStart,
     setupLabel = 'Ván mới',
     onSetup,
+    onExit,
     children,
 }: {
     disabled: boolean;
     awaitingStart: boolean;
     setupLabel?: string;
     onSetup: () => void;
+    onExit?: () => void;
     children?: React.ReactNode;
 }) {
     return (
@@ -233,9 +236,20 @@ export function SoloControls({
             >
                 {awaitingStart ? 'Thiết lập ván đấu' : setupLabel}
             </Button>
-            {children && (
+            {(children || onExit) && (
                 <Stack direction="row" gap="xs">
                     {children}
+                    {onExit && (
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            icon={LogOut}
+                            disabled={disabled}
+                            onClick={onExit}
+                        >
+                            Thoát
+                        </Button>
+                    )}
                 </Stack>
             )}
         </Card>

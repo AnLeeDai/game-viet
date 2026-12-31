@@ -34,6 +34,7 @@ final class LiengController extends Controller
                 'start' => route('games.lieng.start', absolute: false),
                 'act' => route('games.lieng.act', absolute: false),
                 'next' => route('games.lieng.next', absolute: false),
+                'leave' => route('games.lieng.leave', absolute: false),
             ],
         ]);
     }
@@ -65,6 +66,24 @@ final class LiengController extends Controller
         }
 
         return $this->deal($request, $previous->store()['stake'], $previous);
+    }
+
+    public function leave(Request $request): JsonResponse
+    {
+        $data = $request->validate(self::revisionRules());
+        $hand = $this->current($request);
+        if ($hand !== null) {
+            $state = $hand->store();
+            if ($state['id'] !== $data['id'] || $state['version'] !== $data['version'] || $hand->nextAt() === null) {
+                return $this->conflict($request, $hand);
+            }
+
+            // The session lock also covers /next. A delayed deal for this hand
+            // must not reserve a fresh stake after the player has left.
+            $request->session()->forget(['lieng.hand', 'lieng.owner']);
+        }
+
+        return response()->json(null, 204);
     }
 
     private function deal(Request $request, int $stake, ?Hand $previous): JsonResponse

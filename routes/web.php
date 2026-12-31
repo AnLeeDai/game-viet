@@ -98,6 +98,7 @@ Route::prefix('/game-online/lieng')->name('games.lieng.')->group(function () {
     Route::post('/new', [LiengController::class, 'start'])->name('start')->block(10, 5);
     Route::post('/act', [LiengController::class, 'act'])->name('act')->block(10, 5);
     Route::post('/next', [LiengController::class, 'next'])->name('next')->block(10, 5);
+    Route::post('/leave', [LiengController::class, 'leave'])->name('leave')->block(10, 5);
     Route::prefix('phong')->name('rooms.')->middleware('auth')->controller(LiengRoomController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'create')->name('create')->middleware('throttle:12,1,lieng-create');

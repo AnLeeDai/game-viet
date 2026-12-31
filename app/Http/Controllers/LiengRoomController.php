@@ -292,7 +292,14 @@ final class LiengRoomController extends Controller
 
     public function leave(Request $request, string $code): JsonResponse
     {
-        return $this->operate($request, $code, function (LiengRoom $room, User $user, int $member): int {
+        $finished = $request->validate(['finishedHand' => ['sometimes', 'uuid']])['finishedHand'] ?? null;
+
+        return $this->operate($request, $code, function (LiengRoom $room, User $user, int $member) use ($finished): int {
+            // Another player's sync may already have dealt the next hand.
+            // Closing the previous result must never fold that new hand.
+            if ($finished !== null && ($room->status() !== 'finished' || $room->hand['id'] !== $finished)) {
+                return 409;
+            }
             $members = $room->members;
             array_splice($members, $member, 1);
             $room->members = $members;

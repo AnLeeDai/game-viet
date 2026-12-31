@@ -339,7 +339,7 @@ export default function Pool(props: PoolProps) {
     const activeStake =
         vietcoin.wager?.status === 'held' ? vietcoin.wager.stake : 0;
     const replacing = (game.version > 0 || activeStake > 0) && !game.winner;
-    const disabled = Boolean(pending || motion || unavailable);
+    const disabled = Boolean(pending || motion || unavailable || match.exiting);
     const playing = room
         ? room.status === 'playing'
         : !vietcoin.awaitingStart && game.status === 'playing';
@@ -536,19 +536,22 @@ export default function Pool(props: PoolProps) {
                             <SoloControls
                                 disabled={disabled}
                                 awaitingStart={vietcoin.awaitingStart}
+                                onExit={result ? match.leave : undefined}
                                 onSetup={() => {
                                     match.clearMessage();
                                     setSetupOpen(true);
                                 }}
                             >
-                                <ResignButton
-                                    disabled={
-                                        disabled ||
-                                        vietcoin.awaitingStart ||
-                                        Boolean(game.winner)
-                                    }
-                                    onResign={resign}
-                                />
+                                {!result && (
+                                    <ResignButton
+                                        disabled={
+                                            disabled ||
+                                            vietcoin.awaitingStart ||
+                                            Boolean(game.winner)
+                                        }
+                                        onResign={resign}
+                                    />
+                                )}
                             </SoloControls>
                         )}
                     </aside>
@@ -556,6 +559,8 @@ export default function Pool(props: PoolProps) {
             </section>
             <GameResultDialog
                 result={result}
+                onExit={match.leave}
+                exiting={match.exiting}
                 wager={vietcoin.wager}
                 guestReward={vietcoin.guestReward}
                 onSound={(outcome) => {

@@ -768,18 +768,48 @@ test('leaving just as auto-deal is due does not charge another ante', function (
         $this->actingAs($user)->postJson(route($route.'sync', $code))->assertOk();
     }
     $this->travel(1)->second();
-    $this->actingAs($users[$game['turn']])->postJson(route($route.'leave', $code))->assertNoContent();
+    $this->actingAs($users[$game['turn']])->postJson(route($route.'leave', $code), [
+        'finishedHand' => $game['id'],
+    ])->assertNoContent();
     $this->assertDatabaseCount('lieng_wagers', 2);
     expect($users[$game['turn']]->refresh()->vietcoin_balance)->toBe(9900);
 });
 
-test('solo Liêng credits the full pot and unused hold, or offers the guest bonus once', function (int $stake) {
+test('leaving from an old result cannot fold the new online hand', function () {
+    $this->freezeTime();
+    $route = 'games.lieng.rooms.';
+    $users = User::factory()->count(2)->create();
+    $code = $this->actingAs($users[0])->postJson(route($route.'create'), [
+        'name' => 'Ván mới', 'public' => false, 'stake' => 100,
+    ])->assertCreated()->json('code');
+    $this->actingAs($users[1])->postJson(route($route.'join'), ['code' => $code, 'stake' => 100])->assertOk();
+    foreach ($users as $user) {
+        $this->actingAs($user)->postJson(route($route.'ready', $code), ['ready' => true, 'stake' => 100])->assertOk();
+    }
+    $game = $this->actingAs($users[0])->postJson(route($route.'deal', $code))->assertOk()->json('game');
+    $this->actingAs($users[$game['turn']])->postJson(route($route.'move', $code), [
+        'id' => $game['id'], 'version' => 0, 'action' => 'fold',
+    ])->assertOk();
+    $this->travel(Hand::BETWEEN_SECONDS - 1)->seconds();
+    foreach ($users as $user) {
+        $this->actingAs($user)->postJson(route($route.'sync', $code))->assertOk();
+    }
+    $this->travel(1)->second();
+    $new = $this->postJson(route($route.'sync', $code))->assertOk()->assertJsonPath('room.status', 'playing')->json('game.id');
+    expect($new)->not->toBe($game['id']);
+    $this->actingAs($users[0])->postJson(route($route.'leave', $code), ['finishedHand' => $game['id']])
+        ->assertConflict()->assertJsonPath('game.id', $new)->assertJsonPath('game.version', 0)
+        ->assertJsonCount(2, 'room.members')->assertJsonPath('game.seats.0.folded', false);
+});
+
+test('solo Liêng credits the full pot and unused hold, or offers the guest bonus once', function (int $stake, bool $exit) {
     $this->freezeTime();
     if ($stake > 0) {
         $this->actingAs(User::factory()->create());
     }
     $id = $this->postJson(route('games.lieng.start'), ['mode' => 'computer', 'stake' => $stake])
         ->assertOk()->json('game.id');
+    $this->postJson(route('games.lieng.leave'), ['id' => $id, 'version' => 0])->assertConflict();
     $state = session('lieng.hand');
     $state['seats'][0]['cards'] = [48, 49, 50];
     for ($seat = 1; $seat < 6; $seat++) {
@@ -801,8 +831,22 @@ test('solo Liêng credits the full pot and unused hold, or offers the guest bonu
     $this->postJson(route('games.lieng.act'), $details)->assertConflict();
     $next = ['id' => $id, 'version' => $result->json('game.version')];
     $this->postJson(route('games.lieng.next'), $next)->assertConflict();
+    if ($exit) {
+        $entries = VietcoinEntry::count();
+        $this->postJson(route('games.lieng.leave'), $next)->assertNoContent()
+            ->assertSessionMissing('lieng.hand')->assertSessionMissing('lieng.owner');
+        $this->travel(Hand::BETWEEN_SECONDS)->seconds();
+        $this->postJson(route('games.lieng.next'), $next)->assertConflict()->assertJsonPath('game', null);
+        $this->postJson(route('games.lieng.leave'), $next)->assertNoContent();
+        expect(VietcoinEntry::count())->toBe($entries);
+        if ($stake === 0) {
+            expect(session('vietcoin.guestReward.id'))->toBe($id);
+        }
+
+        return;
+    }
     $this->travel(Hand::BETWEEN_SECONDS)->seconds();
     $this->postJson(route('games.lieng.next'), $next + ['stake' => 100000])
         ->assertOk()->assertJsonPath('game.stake', $stake)->assertJsonMissing(['id' => $id]);
     $this->postJson(route('games.lieng.next'), $next)->assertConflict();
-})->with([0, 101]);
+})->with([0, 101])->with([false, true]);

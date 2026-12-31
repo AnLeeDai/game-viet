@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export function useRoomPresence(
     endpoint: string | undefined,
@@ -8,6 +8,7 @@ export function useRoomPresence(
     lobby: string,
 ) {
     const leaving = useRef(false);
+    const [exiting, setExiting] = useState(false);
     useEffect(() => {
         if (!endpoint || !presence) return;
         leaving.current = false;
@@ -29,9 +30,10 @@ export function useRoomPresence(
         };
     }, [endpoint, presence, csrfToken]);
 
-    return async function leave() {
+    async function leave() {
         if (leaving.current) return;
         leaving.current = true;
+        setExiting(true);
         try {
             if (endpoint && presence) {
                 await fetch(endpoint, {
@@ -50,10 +52,14 @@ export function useRoomPresence(
             // Presence expires on the server if a departure cannot be sent.
         } finally {
             router.visit(lobby, {
+                replace: true,
                 onFinish: () => {
                     leaving.current = false;
+                    setExiting(false);
                 },
             });
         }
-    };
+    }
+
+    return { leave, exiting };
 }

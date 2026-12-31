@@ -153,7 +153,14 @@ export default function Lieng(props: Props) {
         [],
     );
     const { endpoints, csrfToken } = props;
-    const nextAt = room ? room.nextAt : setup || error ? null : game?.nextAt;
+    const nextAt =
+        busy === 'leave'
+            ? null
+            : room
+              ? room.nextAt
+              : setup || error
+                ? null
+                : game?.nextAt;
     const nextSeconds = useSecondsUntil(
         nextAt,
         room?.serverTime ?? game?.serverTime,
@@ -263,8 +270,15 @@ export default function Lieng(props: Props) {
                 action === 'leave' &&
                 (response.ok || response.status === 404)
             ) {
-                router.visit(roomsIndex.url());
-                return response.ok;
+                // Keep the action lock until navigation completes so a slow
+                // page load cannot restart the auto-deal countdown.
+                await new Promise<void>((resolve) => {
+                    router.visit(room ? roomsIndex.url() : index.url(), {
+                        replace: true,
+                        onFinish: () => resolve(),
+                    });
+                });
+                return true;
             }
             const result: Reply = await response.json();
             if (revision !== epoch.current) return false;
@@ -291,9 +305,11 @@ export default function Lieng(props: Props) {
                 if ([401, 404, 419].includes(response.status))
                     setUnavailable(true);
                 setError(
-                    Object.values(result.errors ?? {})[0]?.[0] ??
-                        result.message ??
-                        'Bàn đã thay đổi. Vui lòng thử lại.',
+                    action === 'leave' && response.status === 409
+                        ? 'Bàn đã chuyển sang ván khác. Hãy kiểm tra lại trước khi rời bàn.'
+                        : (Object.values(result.errors ?? {})[0]?.[0] ??
+                              result.message ??
+                              'Bàn đã thay đổi. Vui lòng thử lại.'),
                 );
             }
             if (response.ok && action === 'start') setSetup(false);
@@ -348,7 +364,9 @@ export default function Lieng(props: Props) {
         }
     }
 
-    const connected = Boolean(room && room.status !== 'closed' && !unavailable);
+    const connected = Boolean(
+        room && room.status !== 'closed' && !unavailable && busy !== 'leave',
+    );
     const live = game != null && game.winner === null;
     useRoomPolling(
         connected ? endpoints.sync : undefined,
@@ -392,6 +410,17 @@ export default function Lieng(props: Props) {
             action,
             amount,
         });
+    }
+
+    function leave() {
+        if (room) {
+            void request(
+                'leave',
+                game?.winner != null ? { finishedHand: game.id } : {},
+            );
+        } else if (game?.winner != null) {
+            void request('leave', { id: game.id, version: game.version });
+        }
     }
 
     const result: GameResult | null =
@@ -568,7 +597,7 @@ export default function Lieng(props: Props) {
                                 onBots={(count) =>
                                     void request('bots', { count })
                                 }
-                                onLeave={() => void request('leave')}
+                                onLeave={leave}
                             />
                         ) : (
                             <SoloControls
@@ -576,6 +605,7 @@ export default function Lieng(props: Props) {
                                 disabled={Boolean(busy)}
                                 setupLabel="Đổi mức cọc"
                                 onSetup={openStake}
+                                onExit={result ? leave : undefined}
                             />
                         )}
                         {unavailable && (
@@ -606,6 +636,9 @@ export default function Lieng(props: Props) {
                     />
                 )}
                 <GameResultDialog
+                    onExit={leave}
+                    exitDisabled={Boolean(busy)}
+                    exiting={busy === 'leave'}
                     result={
                         !setup && !unavailable && revealedResult === resultId
                             ? result
@@ -620,6 +653,7 @@ export default function Lieng(props: Props) {
                     }}
                 >
                     <Stack gap="sm">
+                        <FormError message={error} />
                         {game?.result && game.stake > 0 && (
                             <Text weight="bold">
                                 Kết quả ván này {game.result.net > 0 ? '+' : ''}
@@ -653,6 +687,7 @@ export default function Lieng(props: Props) {
                             <Button
                                 icon={Coins}
                                 variant="outline"
+                                disabled={Boolean(busy)}
                                 onClick={openStake}
                             >
                                 Đổi mức cọc

@@ -85,7 +85,7 @@ export function LiengRoomControls({
             disabled={busy}
             onClick={room.status === 'playing' ? undefined : onLeave}
         >
-            Rời phòng
+            {room.status === 'finished' ? 'Thoát' : 'Rời phòng'}
         </Button>
     );
 

@@ -4,6 +4,7 @@ import { usePlayVietcoin } from '@/components/vietcoin';
 import type { VietcoinPlayProps } from '@/components/vietcoin';
 import { useRoomPresence } from '@/hooks/use-room-presence';
 import { useRoomPolling } from '@/hooks/use-room-polling';
+import { index as gamesIndex } from '@/routes/games';
 import { index as roomsIndex } from '@/routes/games/pool/rooms';
 import { createShotAudio, playPoolJoin } from './audio';
 import type { Motion, PoolGame, PoolReply } from './types';
@@ -216,8 +217,17 @@ export function usePoolMatch(
         if (reply) apply(reply);
     }
 
+    const { leave, exiting } = useRoomPresence(
+        endpoints.leave,
+        presence,
+        csrfToken,
+        room ? roomsIndex.url() : gamesIndex.url(),
+    );
     const active =
-        room !== undefined && room.status !== 'closed' && !unavailable;
+        room !== undefined &&
+        room.status !== 'closed' &&
+        !unavailable &&
+        !exiting;
     useRoomPolling(
         active ? endpoints.sync : undefined,
         room?.status === 'playing'
@@ -227,13 +237,6 @@ export function usePoolMatch(
             : 1400,
         sync,
         () => setConnectionLost(true),
-    );
-
-    const leave = useRoomPresence(
-        endpoints.leave,
-        presence,
-        csrfToken,
-        roomsIndex.url(),
     );
 
     const strikeComputer = useEffectEvent(() => {
@@ -270,6 +273,7 @@ export function usePoolMatch(
         connectionLost,
         request,
         leave,
+        exiting,
         clearMessage: () => setMessage(''),
         finishMotion: () => {
             finishPlayback.current();
