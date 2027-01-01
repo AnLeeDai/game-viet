@@ -137,19 +137,61 @@
 
 .vietcoin-page .vietcoin-wallet-overview {
     align-content: center;
-    justify-items: start;
-    gap: clamp(0.85rem, 2.4vw, 1.55rem);
-    padding: clamp(1.1rem, 3vw, 2.15rem);
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(0.9rem, 2vw, 1.25rem);
+    padding: clamp(1.1rem, 2.1vw, 1.6rem);
+    container-type: inline-size;
     border-radius: clamp(0.85rem, 2.2vw, 1.35rem);
 }
 
 .vietcoin-wallet-balance {
-    font-size: clamp(1.65rem, 4.2vw, 2.95rem);
+    font-size: clamp(1.45rem, 8cqw, 2.45rem);
+    font-variant-numeric: tabular-nums;
     line-height: 1.04;
     letter-spacing: -0.04em;
     overflow-wrap: anywhere;
 }
 
+.wallet-cashflow {
+    display: grid;
+    gap: 0.55rem;
+    font-size: 0.9rem;
+    color: var(--palette-brand-muted);
+}
+.wallet-cashflow p {
+    font-size: 0.8rem;
+    color: var(--palette-muted);
+}
+.wallet-cashflow > div {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.5rem;
+}
+.wallet-cashflow strong {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    overflow-wrap: anywhere;
+    color: var(--palette-foreground);
+}
+.wallet-cashflow > div:first-child svg {
+    color: var(--palette-primary);
+}
+.wallet-cashflow > div:nth-child(2) svg {
+    color: var(--palette-danger);
+}
+.wallet-debt {
+    padding-top: 0.7rem;
+    border-top: 1px solid var(--palette-line);
+}
+.wallet-debt[data-owed] strong {
+    color: var(--palette-wallet-card-gold);
+}
+@media (max-width: 51rem) {
+    .vietcoin-wallet-overview {
+        order: -1;
+    }
+}
 .vietcoin-statement {
     overflow: hidden;
 }

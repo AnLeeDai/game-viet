@@ -375,3 +375,28 @@
         gap: 0.3rem;
     }
 }
+
+@media (orientation: landscape) and (max-height: 33rem) and (min-width: 34rem) {
+    .game-menu .arcade-match-tools {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .game-menu .arcade-match-tools .ui-button[data-icon-only] {
+        min-height: 3.15rem;
+        gap: 0.32rem;
+        padding-inline: 0.48rem;
+        white-space: normal;
+    }
+    .game-menu .arcade-match-tools .ui-button::after {
+        font-size: 0.82rem;
+        line-height: 1.24;
+        text-align: left;
+    }
+    .game-menu-summary {
+        padding: 0.65rem 0.8rem;
+    }
+    .game-menu-tools,
+    .game-menu-actions,
+    .game-tools {
+        gap: 0.45rem;
+    }
+}

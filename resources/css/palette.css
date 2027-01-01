@@ -25,42 +25,49 @@
 }
 
 :root {
-    color-scheme: light dark;
-    --palette-background: #fafafa;
-    --palette-surface: #fff;
-    --palette-subtle: #f3f3f3;
-    --palette-foreground: #171717;
-    --palette-muted: #666;
-    --palette-border: #d4d4d4;
-    --palette-line: #e5e5e5;
-    --palette-primary: #242424;
-    --palette-primary-hover: #3a3a3a;
-    --palette-on-primary: #fff;
-    --palette-primary-soft: #ededed;
-    --palette-accent: #b7291e;
-    --palette-accent-hover: #972116;
-    --palette-accent-soft: #fff0ee;
-    --palette-on-accent: #fff;
-    --palette-focus: #737373;
-    --palette-danger: #9c2034;
-    --palette-danger-hover: #80192b;
-    --palette-on-danger: #fff;
-    --palette-success: #176348;
-    --palette-warning: #8a560f;
-    --palette-info: #235b8b;
-    --palette-overlay: #18181899;
-    --palette-shadow: #17171717;
-    --palette-brand-start: #242020;
-    --palette-brand-end: #171515;
-    --palette-brand-scrim: #211d1d9e;
-    --palette-brand-foreground: #fff;
-    --palette-brand-muted: #ddd6d6;
-    --palette-brand-line: #4b4242;
-    --palette-brand-accent: #ff9185;
-    --palette-wallet-card-edge: #3e1b20;
-    --palette-wallet-card-glow: #9d4636;
-    --palette-wallet-card-ink: #211b1a;
-    --palette-wallet-card-gold: #f3c994;
+    color-scheme: dark;
+    --palette-background: #0a1013;
+    --palette-surface: #131d22;
+    --palette-subtle: #1b282e;
+    --palette-foreground: #f2f6f5;
+    --palette-muted: #a8b9be;
+    --palette-border: #405359;
+    --palette-line: #26363b;
+    --palette-primary: #6dedb8;
+    --palette-primary-hover: #98f8d0;
+    --palette-on-primary: #08271e;
+    --palette-primary-soft: #203e37;
+    --palette-accent: #6dedb8;
+    --palette-accent-hover: #98f8d0;
+    --palette-accent-soft: #18362f;
+    --palette-on-accent: #08271e;
+    --palette-focus: #9ff6de;
+    --palette-danger: #ff958b;
+    --palette-danger-hover: #ffb1aa;
+    --palette-on-danger: #40120d;
+    --palette-success: #6dedb8;
+    --palette-warning: #ffcd7d;
+    --palette-info: #8dd4f9;
+    --palette-overlay: #02070bc9;
+    --palette-shadow: #0005;
+    --palette-brand-start: #18282e;
+    --palette-brand-end: #081215;
+    --palette-brand-scrim: #0a161aac;
+    --palette-brand-foreground: #f5faf9;
+    --palette-brand-muted: #bbcace;
+    --palette-brand-line: #36484b;
+    --palette-brand-accent: #7bf3be;
+    --palette-wallet-card-edge: #15312e;
+    --palette-wallet-card-glow: #247863;
+    --palette-wallet-card-ink: #1f1a10;
+    --palette-wallet-card-gold: #ffcf7d;
+    --palette-felt: #06513d;
+    --palette-felt-rim: #062d27;
+    --palette-wood: #976442;
+    --palette-table-light: #26a77736;
+    --palette-table-shadow: #030909a6;
+    --palette-card-back: #163b4a;
+    --palette-card-trim: #e7c18b;
     --palette-lieng-sheet: #fff5db;
     --palette-lieng-silver: #e6edf1;
     --palette-lieng-jade: #d9e9d8;
@@ -101,35 +108,6 @@
     --palette-chess-moonlight: #b9e4ff;
     --palette-chess-bounce: #a99984;
     --palette-chess-contact: #0d0d12;
-}
-
-@media (prefers-color-scheme: dark) {
-    :root {
-        --palette-background: #141414;
-        --palette-surface: #1c1c1c;
-        --palette-subtle: #262626;
-        --palette-foreground: #f5f5f5;
-        --palette-muted: #ababab;
-        --palette-border: #424242;
-        --palette-line: #333;
-        --palette-primary: #f0f0f0;
-        --palette-primary-hover: #d9d9d9;
-        --palette-on-primary: #191919;
-        --palette-primary-soft: #303030;
-        --palette-accent: #ff8275;
-        --palette-accent-hover: #ff9a90;
-        --palette-accent-soft: #39211e;
-        --palette-on-accent: #301310;
-        --palette-focus: #a6a6a6;
-        --palette-danger: #ffa1ac;
-        --palette-danger-hover: #ffb8c1;
-        --palette-on-danger: #350a12;
-        --palette-success: #83d8b3;
-        --palette-warning: #efbf68;
-        --palette-info: #92c8f8;
-        --palette-overlay: #0a0a0abf;
-        --palette-shadow: #0005;
-    }
 }
 
 :root {

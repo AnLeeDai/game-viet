@@ -282,17 +282,6 @@ body:has([data-phone-table]) .ui-toast .ui-description {
     width: 1.28rem;
     height: 1.28rem;
 }
-[data-phone-table]
-    :is(.lieng-moves, .phom-actions)
-    .ui-button[data-variant='primary'],
-[data-phone-table] .pool-controls > .ui-button {
-    background: var(--palette-wallet-card-gold);
-    color: var(--palette-wallet-card-ink);
-}
-[data-phone-table] .lieng-moves .ui-button:nth-child(3) {
-    color: var(--palette-brand-accent);
-    background: var(--palette-wallet-card-edge);
-}
 [data-phone-table] .lieng-felt {
     inset: 2%;
     border-radius: 17% / 26%;

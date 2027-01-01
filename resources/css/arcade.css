@@ -7,7 +7,7 @@
 }
 
 .portal .portal-width {
-    width: min(72rem, calc(100% - 2rem));
+    width: min(76rem, calc(100% - 2rem));
     margin-inline: auto;
     padding: 0;
 }
@@ -141,11 +141,6 @@
     padding-block: 2rem 4rem;
 }
 
-.portal-catalogue {
-    display: grid;
-    gap: clamp(1.5rem, 4vw, 2.75rem);
-}
-
 .portal-section-title {
     margin: 0 0 1rem;
     color: var(--palette-foreground);
@@ -153,102 +148,6 @@
     font-weight: 700;
     line-height: 1.2;
     letter-spacing: -0.035em;
-}
-
-.portal-catalogue-top {
-    display: flex;
-    align-items: end;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 1rem 2rem;
-    border-bottom: 1px solid var(--palette-line);
-    padding-block-end: 1.2rem;
-}
-
-.portal-catalogue-title {
-    font-size: clamp(2.3rem, 4.5vw, 3.5rem);
-    line-height: 1.05;
-    letter-spacing: -0.045em;
-}
-
-.portal-catalogue-tools {
-    display: grid;
-    width: min(100%, 28rem);
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    gap: 0.75rem;
-}
-
-.portal-catalogue-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: clamp(0.85rem, 2vw, 1.4rem);
-}
-
-@media (min-width: 40rem) {
-    .portal-catalogue-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
-@media (min-width: 64rem) {
-    .portal-catalogue-grid {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-}
-
-.portal-catalogue-empty {
-    display: grid;
-    justify-items: start;
-    gap: 0.75rem;
-    padding-block: 0.6rem 1.5rem;
-}
-
-.portal-game-card {
-    grid-template-rows: auto 1fr;
-    overflow: hidden;
-    transition:
-        border-color 150ms ease,
-        box-shadow 150ms ease;
-}
-
-.portal-game-card:focus-within,
-.portal-game-card:hover {
-    border-color: var(--palette-muted);
-    box-shadow: var(--ui-shadow-panel);
-}
-
-.portal-cover {
-    position: relative;
-    aspect-ratio: 16 / 9;
-    overflow: hidden;
-    background: var(--palette-subtle);
-}
-
-.portal-cover img {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-}
-
-.portal .portal-game-body {
-    align-items: flex-start;
-    padding: clamp(1rem, 2.5vw, 1.6rem);
-}
-
-.portal-game-category {
-    font-weight: 600;
-}
-
-.portal .portal-game-description {
-    max-inline-size: 46ch;
-    line-height: 1.5;
-}
-
-.portal-card-action {
-    margin-top: auto;
-    padding-top: 0.25rem;
 }
 
 .portal-footer {
@@ -472,14 +371,23 @@
     }
 }
 
-@media (max-width: 24rem) {
+@media (max-width: 40rem) {
     .portal-wallet + .portal-account-form .portal-account-name {
         display: none;
     }
 }
 
+.game-result-title {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    font-size: 1.42rem;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+}
 .game-result-icon {
     display: grid;
+    flex-shrink: 0;
     width: 3.4rem;
     aspect-ratio: 1;
     place-items: center;
@@ -508,6 +416,35 @@
 
 .game-result-dialog .ui-modal-footer .ui-button {
     min-block-size: 2.75rem;
+    flex: 1;
+}
+.game-result-dialog .ui-modal-footer {
+    position: sticky;
+    bottom: 0;
+    padding-top: 0.6rem;
+    border-top: 1px solid var(--palette-line);
+    background: var(--palette-surface);
+}
+@media (max-height: 33rem) {
+    .ui-modal.game-result-dialog[data-size='sm'] {
+        width: min(33rem, calc(100vw - 2rem));
+        padding: 0.75rem 1rem;
+        max-height: calc(100dvh - 0.8rem);
+        gap: 0.55rem;
+    }
+    .game-result-dialog .game-result-icon {
+        width: 2.5rem;
+    }
+    .game-result-dialog .game-result-icon svg {
+        width: 1.45rem;
+    }
+    .game-result-dialog .game-result-title {
+        font-size: 1.18rem;
+    }
+    .game-result-dialog .ui-modal-footer {
+        bottom: -0.75rem;
+        padding-bottom: 0.5rem;
+    }
 }
 
 .arcade-mode-picker {

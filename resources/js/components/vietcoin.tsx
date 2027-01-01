@@ -4,6 +4,7 @@ import { Coins, Gift, Wallet } from 'lucide-react';
 import { useState } from 'react';
 import { Button, MoneyInput, Stack, Text } from '@/components';
 import { index } from '@/routes/vietcoin';
+import { moneySuggestions } from '@/components/money-input';
 
 export type Wager = {
     stake: number;
@@ -109,6 +110,8 @@ export function validateStake(value: string, limit: number): string | true {
     return true;
 }
 
+const commonStakes = [1000, 10000, 100000];
+
 export function StakeInput({
     value,
     onChange,
@@ -126,6 +129,16 @@ export function StakeInput({
 }) {
     const { vietcoinBalance } = usePage().props;
     const limit = useStakeLimit(reserveMultiplier);
+    const suggestions = moneySuggestions(value, 1, limit);
+    const current = Number(value);
+    const selected = commonStakes.includes(current) ? [current] : [];
+    const quickAmounts = suggestions.length
+        ? [...selected, ...suggestions]
+        : commonStakes;
+    const stakes = [
+        0,
+        ...quickAmounts.filter((amount) => amount <= limit).slice(0, 3),
+    ];
     const description = [
         reserveMultiplier > 1 &&
             'Giữ trước ' + reserveMultiplier + ' lần mức cọc mỗi ghế.',
@@ -147,31 +160,28 @@ export function StakeInput({
                 onChange={onChange}
                 disabled={disabled}
                 placeholder="Nhập số Vietcoin"
+                suggestionLimit={0}
                 error={error}
                 description={description || undefined}
             />
-            <Stack direction="row" gap="xs">
-                {(Number(value) > 0 ? [0] : [0, 500, 1000, 2000])
-                    .filter((amount) => amount <= limit)
-                    .map((amount) => (
-                        <Button
-                            key={amount}
-                            type="button"
-                            size="sm"
-                            variant={
-                                value === String(amount)
-                                    ? 'secondary'
-                                    : 'outline'
-                            }
-                            aria-pressed={value === String(amount)}
-                            disabled={disabled}
-                            onClick={() => onChange(String(amount))}
-                        >
-                            {amount === 0
-                                ? 'Không cược'
-                                : amount.toLocaleString('en-US')}
-                        </Button>
-                    ))}
+            <Stack direction="row" gap="xs" className="stake-options">
+                {stakes.map((amount) => (
+                    <Button
+                        key={amount}
+                        type="button"
+                        size="sm"
+                        variant={
+                            value === String(amount) ? 'secondary' : 'outline'
+                        }
+                        aria-pressed={value === String(amount)}
+                        disabled={disabled}
+                        onClick={() => onChange(String(amount))}
+                    >
+                        {amount === 0
+                            ? 'Không cược'
+                            : amount.toLocaleString('en-US')}
+                    </Button>
+                ))}
             </Stack>
         </Stack>
     );

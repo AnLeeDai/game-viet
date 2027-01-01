@@ -20,6 +20,7 @@ import {
     Stack,
     Text,
 } from '@/components';
+import { GameArt } from '@/components/arcade/game-art';
 import type { Color, Mode } from '@/components/chess/types';
 import { FormError } from '@/components/form-error';
 import {
@@ -81,7 +82,10 @@ export function MatchSetup({
     }) => void;
 }) {
     const formId = useId();
-    const user = usePage().props.auth.user;
+    const {
+        auth: { user },
+        vietcoinBalance,
+    } = usePage().props;
     const limit = useStakeLimit(reserveMultiplier);
     const form = useForm<{
         mode: ModeChoice;
@@ -100,10 +104,204 @@ export function MatchSetup({
     const canStake = Boolean(user && mode === 'computer');
     const online = mode === 'online';
 
+    const wager = Number(form.watch('stake'));
+    const start = online ? (
+        <Button asChild icon={user ? Globe2 : LogIn}>
+            <Link href={roomsHref}>
+                {user ? 'Vào sảnh' : 'Đăng nhập để chơi'}
+            </Link>
+        </Button>
+    ) : (
+        <Button type="submit" form={formId} icon={Play} loading={busy}>
+            Bắt đầu ván
+        </Button>
+    );
+    const fields = (
+        <form
+            id={formId}
+            noValidate
+            onSubmit={form.handleSubmit((choice) => {
+                if (choice.mode === 'online' || busy) return;
+                onStart({
+                    mode: choice.mode,
+                    color: choice.mode === 'local' ? 'w' : choice.color,
+                    stake: canStake ? Number(choice.stake) : 0,
+                    ...(initialBalanced === undefined
+                        ? {}
+                        : { balanced: choice.balanced }),
+                });
+            })}
+        >
+            <div className="game-setup-fields">
+                <Stack gap="md">
+                    {!onBack && <GameBalance />}
+                    <div
+                        className="arcade-mode-picker"
+                        role="group"
+                        aria-label="Chế độ chơi"
+                    >
+                        {modes
+                            .filter(
+                                (item) => allowLocal || item.value !== 'local',
+                            )
+                            .map((item) => (
+                                <Button
+                                    key={item.value}
+                                    type="button"
+                                    icon={item.icon}
+                                    variant={
+                                        mode === item.value
+                                            ? 'secondary'
+                                            : 'outline'
+                                    }
+                                    aria-pressed={mode === item.value}
+                                    disabled={busy}
+                                    onClick={() => {
+                                        form.setValue('mode', item.value);
+                                        form.clearErrors('stake');
+                                    }}
+                                >
+                                    {item.label}
+                                </Button>
+                            ))}
+                    </div>
+                    {mode === 'computer' && seat && (
+                        <Controller
+                            control={form.control}
+                            name="color"
+                            render={({ field }) => (
+                                <Select
+                                    label={seat.label}
+                                    value={field.value}
+                                    disabled={busy}
+                                    options={[
+                                        { value: 'w', label: seat.red },
+                                        { value: 'b', label: seat.black },
+                                    ]}
+                                    onValueChange={(color) =>
+                                        field.onChange(color as Color)
+                                    }
+                                />
+                            )}
+                        />
+                    )}
+                    {canStake && initialBalanced !== undefined && (
+                        <Checkbox
+                            label="Chơi cân bằng · Mỗi ghế cược tối đa 3 lần mức cọc."
+                            {...form.register('balanced')}
+                        />
+                    )}
+                </Stack>
+                <Stack gap="md">
+                    {canStake ? (
+                        <Controller
+                            control={form.control}
+                            name="stake"
+                            rules={{
+                                validate: (value) =>
+                                    !canStake || validateStake(value, limit),
+                            }}
+                            render={({ field, fieldState }) => (
+                                <StakeInput
+                                    showBalance={false}
+                                    value={field.value}
+                                    reserveMultiplier={reserveMultiplier}
+                                    onChange={field.onChange}
+                                    disabled={busy}
+                                    error={fieldState.error?.message}
+                                />
+                            )}
+                        />
+                    ) : (
+                        <Text size="sm" tone="muted">
+                            {online
+                                ? 'Chọn mức cược khi tạo phòng hoặc xác nhận khi vào phòng.'
+                                : mode === 'local'
+                                  ? 'Hai người chung máy chơi với mức cược 0 Vietcoin.'
+                                  : 'Khách chơi với mức cược 0 Vietcoin.'}
+                        </Text>
+                    )}
+                    {canStake &&
+                        vietcoinBalance != null &&
+                        wager > 0 &&
+                        wager <= limit && (
+                            <div className="stake-breakdown" role="status">
+                                <span>
+                                    Giữ trước{' '}
+                                    <strong>
+                                        {coinAmount(wager * reserveMultiplier)}
+                                    </strong>
+                                </span>
+                                <span>
+                                    Ví còn{' '}
+                                    <strong>
+                                        {coinAmount(
+                                            vietcoinBalance -
+                                                wager * reserveMultiplier,
+                                        )}
+                                    </strong>
+                                </span>
+                            </div>
+                        )}
+                    {replacing && (
+                        <Text size="sm" tone="muted">
+                            {reserveMultiplier > 1 && activeStake > 0
+                                ? 'Bắt đầu ván mới sẽ tính ván hiện tại là bỏ ván. Hệ thống quyết toán tiền phạt và hoàn phần còn dư.'
+                                : activeStake > 0
+                                  ? `Bắt đầu ván mới sẽ kết thúc ván hiện tại và mất ${coinAmount(activeStake)} đang cược.`
+                                  : 'Bắt đầu ván mới sẽ kết thúc ván hiện tại.'}
+                        </Text>
+                    )}
+                    <FormError message={error} />
+                </Stack>
+            </div>
+        </form>
+    );
+    if (onBack) {
+        if (!open) return null;
+        return (
+            <section className="game-launch" aria-label={'Thiết lập ' + name}>
+                <header className="launch-bar">
+                    <Button
+                        variant="outline"
+                        icon={ArrowLeft}
+                        disabled={busy}
+                        onClick={onBack}
+                    >
+                        Quay lại
+                    </Button>
+                    <GameBalance />
+                </header>
+                <div className="launch-body">
+                    <div className="launch-poster">
+                        <GameArt name={name} />
+                        <div>
+                            <span className="club-eyebrow">
+                                <UsersRound size={16} aria-hidden />
+                                {name === 'Liêng'
+                                    ? '2 – 6'
+                                    : name === 'Phỏm'
+                                      ? '2 – 4'
+                                      : '2'}{' '}
+                                người
+                            </span>
+                            <h1>{name}</h1>
+                        </div>
+                    </div>
+                    <div className="launch-play">
+                        <h2>Thiết lập ván chơi</h2>
+                        {fields}
+                        <div className="launch-submit">{start}</div>
+                    </div>
+                </div>
+            </section>
+        );
+    }
+
     return (
         <Modal
             className="game-setup"
-            title={`Ván mới · ${name}`}
+            title={'Ván mới · ' + name}
             open={open}
             onOpenChange={(next) => {
                 if (!next && !busy) onClose();
@@ -114,148 +312,15 @@ export function MatchSetup({
                         variant="outline"
                         icon={ArrowLeft}
                         disabled={busy}
-                        onClick={onBack ?? onClose}
+                        onClick={onClose}
                     >
-                        {onBack ? 'Quay lại' : 'Về bàn'}
+                        Về bàn
                     </Button>
-                    {online ? (
-                        <Button asChild icon={user ? Globe2 : LogIn}>
-                            <Link href={roomsHref}>
-                                {user ? 'Vào sảnh' : 'Đăng nhập để chơi'}
-                            </Link>
-                        </Button>
-                    ) : (
-                        <Button
-                            type="submit"
-                            form={formId}
-                            icon={Play}
-                            loading={busy}
-                        >
-                            Bắt đầu ván
-                        </Button>
-                    )}
+                    {start}
                 </>
             }
         >
-            <form
-                id={formId}
-                noValidate
-                onSubmit={form.handleSubmit((choice) => {
-                    if (choice.mode === 'online' || busy) return;
-                    onStart({
-                        mode: choice.mode,
-                        color: choice.mode === 'local' ? 'w' : choice.color,
-                        stake: canStake ? Number(choice.stake) : 0,
-                        ...(initialBalanced === undefined
-                            ? {}
-                            : { balanced: choice.balanced }),
-                    });
-                })}
-            >
-                <div className="game-setup-fields">
-                    <Stack gap="md">
-                        <GameBalance />
-                        <div
-                            className="arcade-mode-picker"
-                            role="group"
-                            aria-label="Chế độ chơi"
-                        >
-                            {modes
-                                .filter(
-                                    (item) =>
-                                        allowLocal || item.value !== 'local',
-                                )
-                                .map((item) => (
-                                    <Button
-                                        key={item.value}
-                                        type="button"
-                                        icon={item.icon}
-                                        variant={
-                                            mode === item.value
-                                                ? 'secondary'
-                                                : 'outline'
-                                        }
-                                        aria-pressed={mode === item.value}
-                                        disabled={busy}
-                                        onClick={() => {
-                                            form.setValue('mode', item.value);
-                                            form.clearErrors('stake');
-                                        }}
-                                    >
-                                        {item.label}
-                                    </Button>
-                                ))}
-                        </div>
-                        {mode === 'computer' && seat && (
-                            <Controller
-                                control={form.control}
-                                name="color"
-                                render={({ field }) => (
-                                    <Select
-                                        label={seat.label}
-                                        value={field.value}
-                                        disabled={busy}
-                                        options={[
-                                            { value: 'w', label: seat.red },
-                                            { value: 'b', label: seat.black },
-                                        ]}
-                                        onValueChange={(color) =>
-                                            field.onChange(color as Color)
-                                        }
-                                    />
-                                )}
-                            />
-                        )}
-                        {canStake && initialBalanced !== undefined && (
-                            <Checkbox
-                                label="Cân bằng · Giới hạn 3 lần cọc mỗi ghế. Bỏ chọn để chơi theo ví."
-                                {...form.register('balanced')}
-                            />
-                        )}
-                    </Stack>
-                    <Stack gap="md">
-                        {canStake ? (
-                            <Controller
-                                control={form.control}
-                                name="stake"
-                                rules={{
-                                    validate: (value) =>
-                                        !canStake ||
-                                        validateStake(value, limit),
-                                }}
-                                render={({ field, fieldState }) => (
-                                    <StakeInput
-                                        showBalance={false}
-                                        value={field.value}
-                                        reserveMultiplier={reserveMultiplier}
-                                        onChange={field.onChange}
-                                        disabled={busy}
-                                        error={fieldState.error?.message}
-                                    />
-                                )}
-                            />
-                        ) : (
-                            <Text size="sm" tone="muted">
-                                {online
-                                    ? 'Chọn mức cược khi tạo phòng hoặc xác nhận khi vào phòng.'
-                                    : mode === 'local'
-                                      ? 'Hai người chung máy chơi với mức cược 0 Vietcoin.'
-                                      : 'Khách chơi với mức cược 0 Vietcoin.'}
-                            </Text>
-                        )}
-                        {replacing && !online && (
-                            <Text size="sm" tone="muted">
-                                {reserveMultiplier > 1 && activeStake > 0
-                                    ? 'Bắt đầu ván mới sẽ tính ván hiện tại là bỏ ván. Hệ thống quyết toán tiền phạt và hoàn phần còn dư.'
-                                    : activeStake > 0
-                                      ? `Bắt đầu ván mới sẽ kết thúc ván hiện tại và mất ${coinAmount(activeStake)} đang cược.`
-                                      : 'Bắt đầu ván mới sẽ kết thúc ván hiện tại.'}
-                            </Text>
-                        )}
-                        <FormError message={error} />
-                    </Stack>
-                </div>
-            </form>
+            {fields}
         </Modal>
     );
 }

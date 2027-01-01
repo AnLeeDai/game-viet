@@ -169,7 +169,7 @@
         repeating-linear-gradient(
             36deg,
             transparent 0 2px,
-            var(--palette-shadow) 3px 4px
+            color-mix(in srgb, var(--palette-shadow) 20%, transparent) 3px 4px
         ),
         radial-gradient(
             ellipse at 48% 35%,

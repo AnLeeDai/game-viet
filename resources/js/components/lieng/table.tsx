@@ -227,7 +227,10 @@ export function LiengTable({
             <div className="lieng-table-content" key={game?.id ?? 'waiting'}>
                 {game ? (
                     <>
-                        <div className="lieng-opponents">
+                        <div
+                            className="lieng-opponents"
+                            data-seats={occupied.length}
+                        >
                             {occupied.map(({ seat, index }) => (
                                 <Player
                                     key={index}

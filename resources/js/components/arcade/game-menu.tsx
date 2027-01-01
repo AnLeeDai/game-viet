@@ -90,6 +90,18 @@ export function GameMenu({
     ) : (
         backButton
     );
+    const summary = (
+        <div className="game-menu-summary">
+            <strong>
+                <Gamepad2 aria-hidden size={18} />
+                {modeName}
+            </strong>
+            <span className="menu-stake">
+                {stake ? 'Cọc ' + coinAmount(stake) : 'Không cược'}
+            </span>
+            <GameBalance />
+        </div>
+    );
     return (
         <header className="game-bar">
             {back}
@@ -125,17 +137,14 @@ export function GameMenu({
             >
                 <div className="game-menu-body">
                     <div className="game-menu-tools">
-                        <div className="game-menu-summary">
-                            <strong>
-                                <Gamepad2 aria-hidden size={18} />
-                                {modeName}
-                            </strong>
-                            <GameBalance />
-                        </div>
+                        {online && summary}
                         {tools}
                         {(!online || !playing) && back}
                     </div>
-                    <div className="game-menu-actions">{children}</div>
+                    <div className="game-menu-actions">
+                        {!online && summary}
+                        {children}
+                    </div>
                 </div>
             </Modal>
         </header>

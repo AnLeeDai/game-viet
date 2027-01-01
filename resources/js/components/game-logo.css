@@ -1,5 +1,5 @@
 .game-logo {
-    --game-logo-accent: var(--palette-accent);
+    --game-logo-accent: var(--palette-primary);
     display: inline-flex;
     align-items: center;
     vertical-align: middle;

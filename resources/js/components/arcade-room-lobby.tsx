@@ -20,6 +20,7 @@ import {
     Stack,
     Text,
 } from '@/components';
+import { GameArt } from '@/components/arcade/game-art';
 import { ArcadeLayout } from '@/components/arcade-layout';
 import type { Room, RoomStatus } from '@/components/chess/types';
 import { FormError } from '@/components/form-error';
@@ -85,6 +86,7 @@ export function ArcadeRoomLobby({
     });
     const joining = useForm({ defaultValues: { code: invite } });
     const [interactive, setInteractive] = useState(false);
+    const [creatingRoom, setCreatingRoom] = useState(false);
     const [pending, setPending] = useState<string | null>(null);
     const [error, setError] = useState<string>();
     const [confirmation, setConfirmation] = useState<LobbyRoom | null>(null);
@@ -206,10 +208,11 @@ export function ArcadeRoomLobby({
     return (
         <ArcadeLayout title={title} activePage="games">
             <section
-                className="chess-page"
+                className="club-lobby"
                 aria-labelledby="arcade-lobby-title"
             >
-                <header className="chess-intro">
+                <header className="club-lobby-banner">
+                    <GameArt name={gameName} />
                     <Link
                         href={playHref}
                         className="portal-back-link portal-inline-icon"
@@ -227,14 +230,23 @@ export function ArcadeRoomLobby({
                         </Text>
                         {tools}
                     </Stack>
-                    <Text tone="muted">
-                        Chọn phòng đang chờ hoặc gửi mã phòng cho bạn bè.
-                    </Text>
+                    <Button
+                        icon={Plus}
+                        onClick={() => {
+                            setError(undefined);
+                            setCreatingRoom(true);
+                        }}
+                    >
+                        Tạo phòng
+                    </Button>
                 </header>
                 {roomUnavailable && (
                     <FormError message="Phòng đã hết hạn hoặc đã được dọn dẹp." />
                 )}
-                <div className="chess-lobby">
+                <div
+                    className="chess-lobby"
+                    data-invite={!!invite || undefined}
+                >
                     <div className="chess-sidebar">
                         <Card padding="md">
                             <Stack
@@ -266,7 +278,8 @@ export function ArcadeRoomLobby({
                                 <div className="chess-room-empty">
                                     <UsersRound size={25} aria-hidden="true" />
                                     <Text size="sm" tone="muted">
-                                        Chưa có phòng công khai đang chờ.
+                                        Chưa có phòng công khai. Tạo phòng mới
+                                        hoặc nhập mã bạn bè gửi.
                                     </Text>
                                 </div>
                             )}
@@ -280,7 +293,7 @@ export function ArcadeRoomLobby({
                         )}
                     </div>
                     <div className="chess-sidebar">
-                        <FormError message={error} />
+                        {!creatingRoom && <FormError message={error} />}
                         <Card title="Vào bằng mã" padding="md">
                             <form
                                 noValidate
@@ -334,87 +347,94 @@ export function ArcadeRoomLobby({
                                 </Stack>
                             </form>
                         </Card>
-                        <Card title="Tạo phòng" padding="md">
-                            <form
-                                noValidate
-                                onSubmit={creating.handleSubmit((data) =>
-                                    submit('create', {
-                                        public: data.public,
-                                        ...(gameName === 'Liêng'
-                                            ? { balanced: data.balanced }
-                                            : {}),
-                                        name: data.name.trim(),
-                                        stake: Number(data.stake),
-                                    }),
-                                )}
-                            >
-                                <Stack gap="sm">
-                                    <Input
-                                        label="Tên phòng"
-                                        maxLength={40}
-                                        autoComplete="off"
-                                        placeholder="Ví dụ Bàn cuối tuần"
-                                        error={
-                                            creating.formState.errors.name
-                                                ?.message
-                                        }
-                                        {...creating.register('name', {
-                                            required: 'Nhập tên phòng.',
-                                            validate: (value) =>
-                                                value.trim().length >= 2 ||
-                                                'Tên phòng cần ít nhất 2 ký tự.',
-                                        })}
-                                    />
-                                    <Controller
-                                        control={creating.control}
-                                        name="stake"
-                                        rules={{
-                                            validate: (value) =>
-                                                validateStake(value, limit),
-                                        }}
-                                        render={({ field, fieldState }) => (
-                                            <StakeInput
-                                                reserveMultiplier={
-                                                    reserveMultiplier
-                                                }
-                                                error={
-                                                    fieldState.error?.message
-                                                }
-                                                value={field.value}
-                                                onChange={field.onChange}
-                                                disabled={
-                                                    !interactive ||
-                                                    pending !== null
-                                                }
-                                            />
-                                        )}
-                                    />
-                                    {gameName === 'Liêng' && (
-                                        <Checkbox
-                                            label="Cân bằng · Mỗi người và máy góp tối đa 3 lần cọc. Bỏ chọn để chơi theo số dư ví."
-                                            {...creating.register('balanced')}
-                                        />
-                                    )}
-                                    <Checkbox
-                                        label="Hiển thị phòng công khai"
-                                        {...creating.register('public')}
-                                    />
-                                    <Button
-                                        type="submit"
-                                        fullWidth
-                                        icon={Plus}
-                                        disabled={
-                                            !interactive || pending !== null
-                                        }
-                                        loading={pending === 'create'}
-                                    >
-                                        Tạo phòng
-                                    </Button>
-                                </Stack>
-                            </form>
-                        </Card>
                     </div>
                 </div>
+                <Modal
+                    open={creatingRoom}
+                    onOpenChange={(next) => {
+                        if (!pending) {
+                            setCreatingRoom(next);
+                            setError(undefined);
+                        }
+                    }}
+                    title={'Tạo phòng · ' + gameName}
+                    className="create-room"
+                >
+                    <form
+                        noValidate
+                        onSubmit={creating.handleSubmit((data) =>
+                            submit('create', {
+                                public: data.public,
+                                ...(gameName === 'Liêng'
+                                    ? { balanced: data.balanced }
+                                    : {}),
+                                name: data.name.trim(),
+                                stake: Number(data.stake),
+                            }),
+                        )}
+                    >
+                        <Stack gap="sm" className="create-room-fields">
+                            <Input
+                                label="Tên phòng"
+                                maxLength={40}
+                                autoComplete="off"
+                                placeholder="Ví dụ Bàn cuối tuần"
+                                error={creating.formState.errors.name?.message}
+                                {...creating.register('name', {
+                                    required: 'Nhập tên phòng.',
+                                    validate: (value) =>
+                                        value.trim().length >= 2 ||
+                                        'Tên phòng cần ít nhất 2 ký tự.',
+                                })}
+                            />
+                            <Controller
+                                control={creating.control}
+                                name="stake"
+                                rules={{
+                                    validate: (value) =>
+                                        validateStake(value, limit),
+                                }}
+                                render={({ field, fieldState }) => (
+                                    <div className="room-wager">
+                                        <StakeInput
+                                            reserveMultiplier={
+                                                reserveMultiplier
+                                            }
+                                            error={fieldState.error?.message}
+                                            value={field.value}
+                                            onChange={field.onChange}
+                                            disabled={
+                                                !interactive || pending !== null
+                                            }
+                                        />
+                                    </div>
+                                )}
+                            />
+                            <Stack gap="xs" className="room-options">
+                                {gameName === 'Liêng' && (
+                                    <Checkbox
+                                        label="Chơi cân bằng · Mỗi ghế cược tối đa 3 lần mức cọc."
+                                        {...creating.register('balanced')}
+                                    />
+                                )}
+                                <Checkbox
+                                    label="Hiển thị phòng công khai"
+                                    {...creating.register('public')}
+                                />
+                            </Stack>
+                            <FormError message={error} />
+                            <Button
+                                type="submit"
+                                fullWidth
+                                icon={Plus}
+                                disabled={!interactive || pending !== null}
+                                loading={pending === 'create'}
+                            >
+                                Tạo phòng
+                            </Button>
+                        </Stack>
+                    </form>
+                </Modal>
             </section>
             <Modal
                 open={confirmation !== null}

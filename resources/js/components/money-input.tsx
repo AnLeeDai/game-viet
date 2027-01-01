@@ -28,7 +28,7 @@ function formatDigits(value: string) {
     return value.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-function suggestions(
+export function moneySuggestions(
     value: string,
     min: number,
     max: number,
@@ -53,7 +53,7 @@ export function MoneyInput({
     suggestionLimit = 4,
     ...props
 }: MoneyInputProps) {
-    const options = suggestions(value, minimum, maximum, exclude).slice(
+    const options = moneySuggestions(value, minimum, maximum, exclude).slice(
         0,
         suggestionLimit,
     );

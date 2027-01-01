@@ -62,10 +62,11 @@
     border: clamp(4px, 1.05vw, 10px) double var(--palette-lieng-rail);
     border-radius: 22% / 32%;
     background:
+        radial-gradient(ellipse, transparent 40%, var(--palette-brand-scrim)),
         repeating-linear-gradient(
             38deg,
             transparent 0 2px,
-            var(--palette-shadow) 3px 4px
+            color-mix(in srgb, var(--palette-shadow) 25%, transparent) 3px 4px
         ),
         radial-gradient(
             ellipse at 48% 40%,
@@ -218,20 +219,26 @@
 
 .lieng-card[data-back] {
     background:
-        repeating-linear-gradient(
-            40deg,
-            transparent 0 4px,
-            var(--palette-lieng-rail) 4.2px 5px,
-            transparent 5.2px 8px
-        ),
+        linear-gradient(45deg, var(--palette-lieng-rail) 1px, transparent 1px)
+            center / 6px 6px,
+        linear-gradient(-45deg, var(--palette-lieng-rail) 1px, transparent 1px)
+            center / 6px 6px,
+        linear-gradient(135deg, transparent, var(--palette-brand-scrim)),
         var(--lieng-back);
 }
 
 .lieng-card[data-back]::after {
     position: absolute;
-    inset: 13%;
-    border: 1px solid var(--palette-wallet-card-gold);
-    border-radius: 37%;
+    inset: 6%;
+    border: 1px solid var(--palette-lieng-rail);
+    background: radial-gradient(
+        ellipse,
+        var(--palette-wallet-card-gold) 0 6%,
+        transparent 7% 16%,
+        var(--palette-lieng-rail) 17% 20%,
+        transparent 21%
+    );
+    border-radius: 0.13em;
     content: '';
 }
 

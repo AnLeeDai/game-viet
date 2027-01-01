@@ -38,20 +38,33 @@ export function AccountPanel({
 }>) {
     return (
         <ArcadeLayout title={title}>
-            <Card className="portal-panel" aria-labelledby="account-title">
-                <div className="portal-account-heading">
-                    {Icon && (
-                        <span className="portal-account-icon">
-                            <Icon size={20} aria-hidden="true" />
-                        </span>
-                    )}
-                    <h1 className="portal-section-title" id="account-title">
-                        {title}
-                    </h1>
+            <div className="club-auth">
+                <div className="club-auth-art" aria-hidden>
+                    <img
+                        className="game-art"
+                        src="/images/games/bi-a.jpg"
+                        alt=""
+                    />
+                    <strong>Game Việt</strong>
+                    <span>Chơi cùng bạn bè</span>
                 </div>
-                {description && <p className="portal-muted">{description}</p>}
-                {children}
-            </Card>
+                <Card className="portal-panel" aria-labelledby="account-title">
+                    <div className="portal-account-heading">
+                        {Icon && (
+                            <span className="portal-account-icon">
+                                <Icon size={20} aria-hidden="true" />
+                            </span>
+                        )}
+                        <h1 className="portal-section-title" id="account-title">
+                            {title}
+                        </h1>
+                    </div>
+                    {description && (
+                        <p className="portal-muted">{description}</p>
+                    )}
+                    {children}
+                </Card>
+            </div>
         </ArcadeLayout>
     );
 }

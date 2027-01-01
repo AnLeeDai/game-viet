@@ -13,6 +13,8 @@
 @import './game-menu.css';
 @import './phone-table.css';
 @import './library.css';
+@import './club.css';
+@import './tables.css';
 
 @font-face {
     font-family: 'Instrument Sans';

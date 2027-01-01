@@ -73,7 +73,19 @@ export function GameResultDialog({
                     onDismiss?.();
                 }
             }}
-            title={result.winnerName ? `${result.winnerName} thắng` : title}
+            title={
+                <span className="game-result-title">
+                    {' '}
+                    <span
+                        className="game-result-icon"
+                        data-outcome={result.outcome}
+                        aria-hidden="true"
+                    >
+                        <Icon size={29} strokeWidth={1.8} />
+                    </span>
+                    {result.winnerName ? `${result.winnerName} thắng` : title}
+                </span>
+            }
             description={result.reason}
             size="sm"
             className="game-result-dialog"
@@ -94,13 +106,6 @@ export function GameResultDialog({
                 </>
             }
         >
-            <span
-                className="game-result-icon"
-                data-outcome={result.outcome}
-                aria-hidden="true"
-            >
-                <Icon size={29} strokeWidth={1.8} />
-            </span>
             <GameBalance />
             <VietcoinMatchNotice wager={wager} guestReward={guestReward} />
             {children}

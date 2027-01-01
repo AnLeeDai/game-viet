@@ -155,12 +155,14 @@ export function PlayerRail({
     game,
     color,
     turn,
+    pieces,
     roomStatus,
     variant,
 }: {
     game: Game;
     color: Color;
     turn: Color;
+    pieces: Game['pieces'];
     roomStatus?: RoomStatus;
     variant: BoardVariant;
 }) {
@@ -197,7 +199,13 @@ export function PlayerRail({
             <div className="chess-player-name">
                 <Text weight="bold">{name}</Text>
                 <Text size="sm" tone="muted">
-                    {colors[color]}
+                    {colors[color]} ·{' '}
+                    {
+                        Object.values(pieces).filter(
+                            (piece) => piece?.[0] === color,
+                        ).length
+                    }{' '}
+                    quân
                 </Text>
             </div>
         </div>

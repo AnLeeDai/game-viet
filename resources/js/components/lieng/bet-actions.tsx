@@ -66,6 +66,7 @@ export function LiengBetActions({
                 Tố
             </Button>
             <Button
+                className="lieng-all-in"
                 icon={Flame}
                 variant="secondary"
                 disabled={busy || allIn === undefined}
@@ -74,6 +75,7 @@ export function LiengBetActions({
                 Tất tay
             </Button>
             <Button
+                className="lieng-fold"
                 icon={ArrowDown}
                 variant="outline"
                 disabled={busy || fold === undefined}

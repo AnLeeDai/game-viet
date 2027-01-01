@@ -5,6 +5,7 @@ import {
     ArrowUpRight,
     Copy,
     Gift,
+    HandCoins,
     Wallet,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -140,50 +141,41 @@ export default function VietcoinWallet({
                                 {coinAmount(vietcoinBalance ?? 0)}
                             </Text>
                         </Stack>
-                        <Stack gap="xs">
-                            <Stack direction="row" justify="between">
-                                <Text size="sm" className="portal-inline-icon">
-                                    <ArrowDownLeft
-                                        size={16}
-                                        aria-hidden="true"
-                                    />{' '}
-                                    Tổng tiền vào
-                                </Text>
-                                <Text
-                                    weight="bold"
-                                    className="wrap-anywhere tabular-nums"
-                                >
-                                    {coinAmount(totals.incoming)}
-                                </Text>
-                            </Stack>
-                            <Stack direction="row" justify="between">
-                                <Text size="sm" className="portal-inline-icon">
-                                    <ArrowUpRight
-                                        size={16}
-                                        aria-hidden="true"
-                                    />{' '}
-                                    Tổng tiền ra
-                                </Text>
-                                <Text
-                                    weight="bold"
-                                    className="wrap-anywhere tabular-nums"
-                                >
-                                    {coinAmount(totals.outgoing)}
-                                </Text>
-                            </Stack>
-                            <Text size="sm" tone="muted">
-                                Toàn bộ sao kê, gồm cả tiền giữ và hoàn cược.
-                            </Text>
-                        </Stack>
+                        <div className="wallet-cashflow">
+                            <div>
+                                <ArrowDownLeft aria-hidden size={17} /> Tổng
+                                tiền vào
+                                <strong>{coinAmount(totals.incoming)}</strong>
+                            </div>
+                            <div>
+                                <ArrowUpRight aria-hidden size={17} /> Tổng tiền
+                                ra
+                                <strong>{coinAmount(totals.outgoing)}</strong>
+                            </div>
+                            <p>
+                                Gồm cả tiền giữ và hoàn cược. Vietcoin chỉ dùng
+                                trong Game Việt.
+                            </p>
+                            <div
+                                className="wallet-debt"
+                                data-owed={debtBalance > 0 || undefined}
+                            >
+                                <HandCoins aria-hidden size={17} /> Dư nợ
+                                <strong>{coinAmount(debtBalance)}</strong>
+                            </div>
+                            {debtBalance > 0 && (
+                                <p>
+                                    Ví tự trả khi đủ số dư. Bạn có thể chuyển
+                                    khoản sau khi trả hết nợ.
+                                </p>
+                            )}
+                        </div>
                         <TransferDialog
                             account={account}
                             csrfToken={csrfToken}
                             maxTransfer={maxTransfer}
                             blocked={debtBalance > 0}
                         />
-                        <Text size="sm" tone="muted">
-                            Vietcoin dùng trong Game Việt.
-                        </Text>
                     </Card>
                 </div>
 
@@ -206,17 +198,6 @@ export default function VietcoinWallet({
                 )}
                 {claimStatus && <Text role="status">{claimStatus}</Text>}
                 {errors.reward && <Text role="alert">{errors.reward}</Text>}
-                <Card title="Dư nợ">
-                    <Stack gap="xs">
-                        <Text weight="bold">{coinAmount(debtBalance)}</Text>
-                        {debtBalance > 0 && (
-                            <Text size="sm" tone="muted">
-                                Ví tự trả khi có tiền vào và đủ số dư trả khoản
-                                vay. Chuyển khoản mở lại sau khi hết dư nợ.
-                            </Text>
-                        )}
-                    </Stack>
-                </Card>
                 <LiengWalletLoans
                     loans={liengLoans}
                     balance={vietcoinBalance ?? 0}

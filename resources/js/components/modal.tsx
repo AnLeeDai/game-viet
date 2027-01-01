@@ -7,7 +7,7 @@ import type { Size, Spacing } from './types';
 
 type ModalProps = Omit<ComponentProps<typeof Dialog.Root>, 'modal'> & {
     trigger?: ReactElement;
-    title: string;
+    title: string | ReactElement;
     description?: string;
     footer?: ReactNode;
     closeLabel?: string;

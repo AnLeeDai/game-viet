@@ -7,6 +7,7 @@ type ToastOptions = ControlLayoutProps & {
     variant?: 'info' | 'success' | 'warning' | 'error';
     description?: string;
     duration?: number;
+    compact?: boolean;
 };
 
 const icons = {
@@ -22,6 +23,7 @@ export function toast(
         variant = 'info',
         description,
         duration,
+        compact = false,
         size = 'md',
         gap = 'sm',
     }: ToastOptions = {},
@@ -54,7 +56,13 @@ export function toast(
                 </Button>
             </div>
         ),
-        { duration },
+        compact
+            ? {
+                  duration: duration ?? 2100,
+                  position: 'top-center',
+                  className: 'game-toast',
+              }
+            : { duration },
     );
 }
 

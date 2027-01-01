@@ -635,6 +635,7 @@ function ChessMatch({
                             game={game}
                             color={topColor}
                             turn={frame.turn}
+                            pieces={frame.pieces}
                             roomStatus={room?.status}
                         />
                         <Board
@@ -653,6 +654,7 @@ function ChessMatch({
                             game={game}
                             color={orientation}
                             turn={frame.turn}
+                            pieces={frame.pieces}
                             roomStatus={room?.status}
                         />
                     </div>
@@ -668,6 +670,15 @@ function ChessMatch({
                                 roomStatus={room?.status}
                                 connectionLost={connectionLost}
                             />
+                            {frame.lastMove && (
+                                <div className="chess-last-move">
+                                    <span>Nước vừa đi</span>
+                                    <strong>
+                                        {frame.lastMove.from} →{' '}
+                                        {frame.lastMove.to}
+                                    </strong>
+                                </div>
+                            )}
                             <FormError message={error} />
                             {sessionExpired && room && (
                                 <Stack gap="xs" role="status">

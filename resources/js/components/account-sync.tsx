@@ -38,6 +38,9 @@ export function AccountSync({
                 toast(
                     `${delta > 0 ? '+' : '−'}${coinAmount(Math.abs(delta))}`,
                     {
+                        compact: Boolean(
+                            document.querySelector('[data-board-page]'),
+                        ),
                         variant: delta > 0 ? 'success' : 'info',
                         description: `Số dư khả dụng: ${coinAmount(balance)}`,
                     },

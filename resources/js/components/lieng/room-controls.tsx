@@ -180,32 +180,6 @@ export function LiengRoomControls({
                 )}
                 {waiting && (
                     <>
-                        <ul className="lieng-members">
-                            {room.members.map((seat, index) => (
-                                <li key={seat.id}>
-                                    <UserRound size={15} aria-hidden="true" />
-                                    <span>
-                                        {seat.name}
-                                        {index === 0 ? ' · Chủ phòng' : ''}
-                                    </span>
-                                    <Text
-                                        as="span"
-                                        size="sm"
-                                        tone={
-                                            seat.ready ? 'highlight' : 'muted'
-                                        }
-                                    >
-                                        {seat.ready ? 'Sẵn sàng' : 'Đang chờ'}
-                                    </Text>
-                                </li>
-                            ))}
-                            {room.botSeats.map((seat) => (
-                                <li key={seat.botId}>
-                                    <Bot size={15} aria-hidden="true" />
-                                    <span>{seat.name} · Máy</span>
-                                </li>
-                            ))}
-                        </ul>
                         {exactAnte && !member?.ready && (
                             <Text size="sm" role="alert">
                                 Cọc sẽ dùng hết số dư. Bài có thể lật ngay khi
@@ -271,6 +245,32 @@ export function LiengRoomControls({
                             </Button>
                         ))}
                     </>
+                )}
+                {waiting && (
+                    <ul className="lieng-members">
+                        {room.members.map((seat, index) => (
+                            <li key={seat.id}>
+                                <UserRound size={15} aria-hidden="true" />
+                                <span>
+                                    {seat.name}
+                                    {index === 0 ? ' · Chủ phòng' : ''}
+                                </span>
+                                <Text
+                                    as="span"
+                                    size="sm"
+                                    tone={seat.ready ? 'highlight' : 'muted'}
+                                >
+                                    {seat.ready ? 'Sẵn sàng' : 'Đang chờ'}
+                                </Text>
+                            </li>
+                        ))}
+                        {room.botSeats.map((seat) => (
+                            <li key={seat.botId}>
+                                <Bot size={15} aria-hidden="true" />
+                                <span>{seat.name} · Máy</span>
+                            </li>
+                        ))}
+                    </ul>
                 )}
                 {!closed && (
                     <>
