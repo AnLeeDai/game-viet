@@ -44,7 +44,6 @@ import { foulNames } from '@/components/pool/types';
 import type { PoolProps } from '@/components/pool/use-match';
 import { usePoolMatch } from '@/components/pool/use-match';
 import { VietcoinMatchNotice } from '@/components/vietcoin';
-import { index as gamesIndex } from '@/routes/games';
 import { index as roomsIndex } from '@/routes/games/pool/rooms';
 
 const groupNames: Record<Group, string> = {
@@ -403,11 +402,7 @@ export default function Pool(props: PoolProps) {
         room.rematch.by !== game.playerColor;
     const notice = message || unavailable || match.connectionLost;
     const header = (
-        <MatchTools
-            backHref={gamesIndex.url()}
-            roomsHref={roomsIndex.url()}
-            online={Boolean(room)}
-        >
+        <MatchTools roomsHref={roomsIndex.url()} online={Boolean(room)}>
             <Rules />
             <GraphicsControls game="pool" graphics={graphics} />
             <Button
@@ -503,6 +498,9 @@ export default function Pool(props: PoolProps) {
             mode={room ? 'online' : game.mode}
             compact={compact}
             stake={room?.stake ?? activeStake}
+            playing={playing && !unavailable}
+            busy={Boolean(pending || match.exiting)}
+            onBack={match.leave}
             tools={header}
             key={[
                 game.id,
@@ -635,6 +633,7 @@ export default function Pool(props: PoolProps) {
                     roomsHref={roomsIndex.url()}
                     replacing={replacing}
                     activeStake={activeStake}
+                    onBack={vietcoin.awaitingStart ? match.leave : undefined}
                     onClose={() => setSetupOpen(false)}
                     onStart={(settings) =>
                         void match.request('start', settings).then((ok) => {

@@ -52,6 +52,26 @@ export function usePlayVietcoin(initial: VietcoinPlayProps) {
     };
 }
 
+export function GameBalance() {
+    const { vietcoinBalance } = usePage().props;
+    if (vietcoinBalance == null) return null;
+    const label = 'Số dư khả dụng ' + coinAmount(vietcoinBalance);
+    return (
+        <span
+            className="game-balance"
+            data-long={vietcoinBalance >= 10_000_000_000 || undefined}
+            role="status"
+            aria-label={label}
+            title={label}
+        >
+            <Wallet aria-hidden size={17} />
+            <span className="game-balance-label">Số dư</span>
+            <strong>{viNumber.format(vietcoinBalance)}</strong>
+            <span className="game-balance-unit">Vietcoin</span>
+        </span>
+    );
+}
+
 export function VietcoinBalance({ balance }: { balance: number }) {
     return (
         <Button
@@ -95,15 +115,24 @@ export function StakeInput({
     disabled,
     error,
     reserveMultiplier = 1,
+    showBalance = true,
 }: {
     value: string;
     onChange: (value: string) => void;
     disabled?: boolean;
     error?: string;
     reserveMultiplier?: number;
+    showBalance?: boolean;
 }) {
     const { vietcoinBalance } = usePage().props;
     const limit = useStakeLimit(reserveMultiplier);
+    const description = [
+        reserveMultiplier > 1 &&
+            'Giữ trước ' + reserveMultiplier + ' lần mức cọc mỗi ghế.',
+        showBalance && 'Số dư ' + coinAmount(vietcoinBalance ?? 0),
+    ]
+        .filter(Boolean)
+        .join(' ');
     return (
         <Stack gap="xs">
             <MoneyInput
@@ -119,11 +148,7 @@ export function StakeInput({
                 disabled={disabled}
                 placeholder="Nhập số Vietcoin"
                 error={error}
-                description={
-                    reserveMultiplier > 1
-                        ? `Giữ trước ${reserveMultiplier} lần mức cọc mỗi ghế. Số dư ${coinAmount(vietcoinBalance ?? 0)}.`
-                        : `Số dư ${coinAmount(vietcoinBalance ?? 0)}`
-                }
+                description={description || undefined}
             />
             <Stack direction="row" gap="xs">
                 {(Number(value) > 0 ? [0] : [0, 500, 1000, 2000])

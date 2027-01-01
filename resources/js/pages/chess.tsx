@@ -511,6 +511,14 @@ function ChessMatch({
                         name={gameName}
                         mode={room ? 'online' : game.mode}
                         stake={room?.stake ?? activeStake}
+                        playing={
+                            room
+                                ? room.status === 'playing' && !sessionExpired
+                                : !vietcoin.awaitingStart &&
+                                  game.status === 'playing'
+                        }
+                        busy={pending !== null || exiting}
+                        onBack={leaveRoom}
                         key={[
                             game.id,
                             room?.status,
@@ -530,7 +538,6 @@ function ChessMatch({
                         }
                         tools={
                             <MatchTools
-                                backHref={index.url()}
                                 roomsHref={roomsIndex.url()}
                                 online={Boolean(room)}
                             >
@@ -698,6 +705,7 @@ function ChessMatch({
                         (game.ply > 0 || activeStake > 0)
                     }
                     activeStake={activeStake}
+                    onBack={vietcoin.awaitingStart ? leaveRoom : undefined}
                     onClose={() => setSetupOpen(false)}
                     onStart={(settings) => void request('start', settings)}
                 />

@@ -1,6 +1,7 @@
+import { usePage } from '@inertiajs/react';
 import { ArrowDown, Coins, Eye, Flame, Plus } from 'lucide-react';
 import { useId, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Button, MoneyInput, Modal, Stack, Text } from '@/components';
 import { FormError } from '@/components/form-error';
 import { coinAmount } from '@/components/vietcoin';
@@ -24,6 +25,12 @@ export function LiengBetActions({
     const amountLabel = (amount: number) =>
         game.stake > 0 ? coinAmount(amount) : `${amount} điểm`;
     const form = useForm({ defaultValues: { amount: String(raise ?? '') } });
+    const balance = usePage().props.vietcoinBalance;
+    const raiseAmount = Number(
+        useWatch({ control: form.control, name: 'amount' }),
+    );
+    const contribution = dialog === 'raise' ? raiseAmount : allIn;
+    const paidGame = game.stake > 0 && balance != null;
     const open = dialog === 'raise' ? raise !== undefined : allIn !== undefined;
 
     const submit = form.handleSubmit(async ({ amount }) => {
@@ -84,6 +91,7 @@ export function LiengBetActions({
                         dialog === 'raise' ? 'Tố tùy chọn' : 'Xác nhận tất tay'
                     }
                     size="sm"
+                    className={paidGame ? 'game-money-dialog' : undefined}
                     footer={
                         dialog === 'raise' ? (
                             <Button form={id} type="submit" loading={busy}>
@@ -105,46 +113,71 @@ export function LiengBetActions({
                         )
                     }
                 >
-                    {dialog === 'raise' && raise !== undefined ? (
-                        <form id={id} noValidate onSubmit={submit}>
-                            <Stack gap="sm">
-                                <Controller
-                                    name="amount"
-                                    control={form.control}
-                                    rules={{
-                                        validate: (value) =>
-                                            (/^\d+$/.test(value.trim()) &&
-                                                Number(value) >= raise &&
-                                                Number(value) <= allIn) ||
-                                            `Nhập số nguyên từ ${raise} đến ${allIn}.`,
-                                    }}
-                                    render={({ field }) => (
-                                        <MoneyInput
-                                            label="Số tiền góp thêm"
-                                            description={`Từ ${amountLabel(raise)} đến ${amountLabel(allIn)}. Đã gồm phần cần theo.`}
-                                            error={
-                                                form.formState.errors.amount
-                                                    ?.message
-                                            }
-                                            {...field}
-                                            minimum={raise}
-                                            maximum={allIn}
-                                        />
+                    <div className={paidGame ? 'game-money-fields' : undefined}>
+                        {paidGame && (
+                            <div className="game-money-summary" role="status">
+                                <span>Số dư</span>
+                                <strong>{coinAmount(balance)}</strong>
+                                {contribution !== undefined &&
+                                    Number.isSafeInteger(contribution) &&
+                                    contribution >=
+                                        (dialog === 'raise'
+                                            ? (raise ?? 0)
+                                            : 0) &&
+                                    contribution <=
+                                        Math.min(balance, allIn) && (
+                                        <>
+                                            <span>Còn lại sau khi góp</span>
+                                            <strong>
+                                                {coinAmount(
+                                                    balance - contribution,
+                                                )}
+                                            </strong>
+                                        </>
                                     )}
-                                />
+                            </div>
+                        )}
+                        {dialog === 'raise' && raise !== undefined ? (
+                            <form id={id} noValidate onSubmit={submit}>
+                                <Stack gap="sm">
+                                    <Controller
+                                        name="amount"
+                                        control={form.control}
+                                        rules={{
+                                            validate: (value) =>
+                                                (/^\d+$/.test(value.trim()) &&
+                                                    Number(value) >= raise &&
+                                                    Number(value) <= allIn) ||
+                                                `Nhập số nguyên từ ${raise} đến ${allIn}.`,
+                                        }}
+                                        render={({ field }) => (
+                                            <MoneyInput
+                                                label="Số tiền góp thêm"
+                                                description={`Từ ${amountLabel(raise)} đến ${amountLabel(allIn)}. Đã gồm phần cần theo.`}
+                                                error={
+                                                    form.formState.errors.amount
+                                                        ?.message
+                                                }
+                                                {...field}
+                                                minimum={raise}
+                                                maximum={allIn}
+                                            />
+                                        )}
+                                    />
+                                    <FormError message={error} />
+                                </Stack>
+                            </form>
+                        ) : (
+                            <Stack gap="sm">
+                                <Text size="sm">
+                                    {allIn > 0
+                                        ? `Góp thêm ${amountLabel(allIn)} để tất tay. Bạn chỉ tranh phần cược tương ứng với số tiền đã góp. Phần vượt mức có người theo sẽ được hoàn.`
+                                        : 'Bạn đã hết số dư khả dụng và sẽ so bài bằng phần đã góp.'}
+                                </Text>
                                 <FormError message={error} />
                             </Stack>
-                        </form>
-                    ) : (
-                        <Stack gap="sm">
-                            <Text size="sm">
-                                {allIn > 0
-                                    ? `Góp thêm ${amountLabel(allIn)} để tất tay. Bạn chỉ tranh phần cược tương ứng với số tiền đã góp. Phần vượt mức có người theo sẽ được hoàn.`
-                                    : 'Bạn đã hết số dư khả dụng và sẽ so bài bằng phần đã góp.'}
-                            </Text>
-                            <FormError message={error} />
-                        </Stack>
-                    )}
+                        )}
+                    </div>
                 </Modal>
             )}
         </div>

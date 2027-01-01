@@ -1,8 +1,7 @@
-import { usePage } from '@inertiajs/react';
-import { CircleAlert, Coins, Menu, Gamepad2 } from 'lucide-react';
+import { ArrowLeft, CircleAlert, Gamepad2, LogOut, Menu } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Button, Modal } from '@/components';
-import { coinAmount } from '@/components/vietcoin';
+import { Button, Modal, ModalClose } from '@/components';
+import { coinAmount, GameBalance } from '@/components/vietcoin';
 
 type Props = {
     name: string;
@@ -11,6 +10,10 @@ type Props = {
     stake?: number;
     prompt?: string;
     openOnEntry?: boolean;
+    playing: boolean;
+    busy: boolean;
+    onBack: () => void;
+    leaveWarning?: string;
     tools: ReactNode;
     children: ReactNode;
 };
@@ -22,70 +25,119 @@ export function GameMenu({
     stake,
     prompt,
     openOnEntry,
+    playing,
+    busy,
+    onBack,
+    leaveWarning,
     tools,
     children,
 }: Props) {
-    const { vietcoinBalance } = usePage().props;
-    const modeName =
-        mode === 'online'
-            ? 'Đấu online'
-            : mode === 'local'
-              ? 'Hai người'
-              : 'Đấu máy';
-    const trigger = (
+    const online = mode === 'online';
+    const modeName = online
+        ? 'Đấu online'
+        : mode === 'local'
+          ? 'Hai người'
+          : 'Đấu máy';
+    const destination = online ? 'Về sảnh' : 'Quay lại';
+    const backButton = (
         <Button
-            className={compact ? 'phone-table-trigger' : 'game-menu-trigger'}
-            icon={prompt ? CircleAlert : Menu}
-            variant={prompt ? 'accent' : 'outline'}
-            aria-label={prompt ? 'Menu · ' + prompt : 'Menu trò chơi'}
-            title="Menu trò chơi"
+            className="game-back"
+            variant="outline"
+            icon={ArrowLeft}
+            aria-label={destination}
+            title={online ? 'Về sảnh ' + name : 'Về danh sách game'}
+            onClick={playing ? undefined : onBack}
+            disabled={!playing && busy}
         >
-            {prompt ?? 'Menu'}
+            <span>{destination}</span>
         </Button>
     );
-    const menu = (
+    const back = playing ? (
         <Modal
-            title={'Menu · ' + name}
-            className="game-menu"
-            size="lg"
-            padding="md"
-            defaultOpen={openOnEntry}
-            trigger={trigger}
+            size="sm"
+            title={'Rời ván ' + name + '?'}
+            description={
+                leaveWarning ??
+                (stake
+                    ? 'Rời ván lúc này được tính là đầu hàng. Bạn có thể mất ' +
+                      coinAmount(stake) +
+                      ' đang cược.'
+                    : online
+                      ? 'Bạn sẽ rời phòng và bỏ ván đang chơi.'
+                      : 'Ván đang chơi sẽ kết thúc khi bạn rời bàn.')
+            }
+            trigger={backButton}
+            footer={
+                <>
+                    <ModalClose asChild>
+                        <Button variant="outline">Ở lại bàn</Button>
+                    </ModalClose>
+                    <ModalClose asChild>
+                        <Button
+                            icon={LogOut}
+                            variant="danger"
+                            disabled={busy}
+                            onClick={onBack}
+                        >
+                            Rời ván
+                        </Button>
+                    </ModalClose>
+                </>
+            }
         >
-            <div className="game-menu-body">
-                <div className="game-menu-tools">
-                    <div className="game-menu-summary">
-                        <strong>
-                            <Gamepad2 aria-hidden size={18} />
-                            {modeName}
-                        </strong>
-                        {vietcoinBalance != null && (
-                            <span>
-                                <Coins aria-hidden size={16} />{' '}
-                                {coinAmount(vietcoinBalance)}
-                            </span>
-                        )}
-                    </div>
-                    {tools}
-                </div>
-                <div className="game-menu-actions">{children}</div>
-            </div>
+            <GameBalance />
         </Modal>
+    ) : (
+        backButton
     );
-    if (compact) return menu;
     return (
         <header className="game-bar">
-            <div className="game-bar-name">
-                <Gamepad2 aria-hidden size={22} />
-                <h1>{name}</h1>
-                <span>{modeName}</span>
-            </div>
-            {!!stake && (
-                <span className="game-bar-stake">
-                    <Coins aria-hidden size={15} /> {coinAmount(stake)}
-                </span>
+            {back}
+            {!compact && (
+                <div className="game-bar-name">
+                    <h1>{name}</h1>
+                    <span>{modeName}</span>
+                </div>
             )}
-            {menu}
+            {!compact && !!stake && (
+                <span className="game-bar-stake">Cọc {coinAmount(stake)}</span>
+            )}
+            <GameBalance />
+            <Modal
+                title={'Menu · ' + name}
+                className="game-menu"
+                size="lg"
+                padding="md"
+                defaultOpen={openOnEntry}
+                trigger={
+                    <Button
+                        className="game-menu-trigger"
+                        icon={prompt ? CircleAlert : Menu}
+                        variant={prompt ? 'accent' : 'outline'}
+                        aria-label={
+                            prompt ? 'Menu · ' + prompt : 'Menu trò chơi'
+                        }
+                        title={prompt ?? 'Menu trò chơi'}
+                    >
+                        <span>{prompt ?? 'Menu'}</span>
+                    </Button>
+                }
+            >
+                <div className="game-menu-body">
+                    <div className="game-menu-tools">
+                        <div className="game-menu-summary">
+                            <strong>
+                                <Gamepad2 aria-hidden size={18} />
+                                {modeName}
+                            </strong>
+                            <GameBalance />
+                        </div>
+                        {tools}
+                        {(!online || !playing) && back}
+                    </div>
+                    <div className="game-menu-actions">{children}</div>
+                </div>
+            </Modal>
         </header>
     );
 }

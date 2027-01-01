@@ -358,7 +358,7 @@ function LoanDialog({
         <Modal
             open
             size="sm"
-            className="loan-dialog"
+            className="game-money-dialog"
             title={borrower ? 'Cho ' + borrower.name + ' vay' : 'Vay Vietcoin'}
             onOpenChange={(open) => {
                 if (!open && !busy) onClose();
@@ -389,7 +389,7 @@ function LoanDialog({
                         onClose();
                 })}
             >
-                <div className="loan-fields">
+                <div className="game-money-fields">
                     <Stack gap="sm">
                         {!borrower && (
                             <Controller
@@ -454,7 +454,7 @@ function LoanDialog({
                         />
                     </Stack>
                     <Stack gap="sm">
-                        <div className="loan-summary" role="status">
+                        <div className="game-money-summary" role="status">
                             <span>
                                 {borrower
                                     ? 'Người vay còn thiếu'

@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button, Modal, ModalClose } from '@/components';
 import type { GameOutcome } from '@/components/game-result-audio';
-import { VietcoinMatchNotice } from '@/components/vietcoin';
+import { GameBalance, VietcoinMatchNotice } from '@/components/vietcoin';
 import type { Wager } from '@/components/vietcoin';
 
 export type GameResult = {
@@ -101,6 +101,7 @@ export function GameResultDialog({
             >
                 <Icon size={29} strokeWidth={1.8} />
             </span>
+            <GameBalance />
             <VietcoinMatchNotice wager={wager} guestReward={guestReward} />
             {children}
         </Modal>

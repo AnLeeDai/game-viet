@@ -155,7 +155,7 @@ export default function Lieng(props: Props) {
     const [viewedResult, setViewedResult] = useState<string>();
     const [revealedResult, setRevealedResult] = useState<string>();
     const vietcoin = usePlayVietcoin(props);
-    useSoloExit(
+    const endSolo = useSoloExit(
         !room && game?.stake ? game.id : undefined,
         props.csrfToken,
         game?.winner === null,
@@ -438,14 +438,36 @@ export default function Lieng(props: Props) {
         });
     }
 
-    function leave() {
-        if (room) {
+    async function leave() {
+        if (locked.current) return;
+        if (unavailable) {
+            router.visit(room ? roomsIndex.url() : index.url(), {
+                replace: true,
+            });
+        } else if (room) {
             void request(
                 'leave',
                 game?.winner != null ? { finishedHand: game.id } : {},
             );
         } else if (game?.winner != null) {
             void request('leave', { id: game.id, version: game.version });
+        } else {
+            // The hand revision endpoint is only for completed hands. Settle
+            // a live solo stake before loading the balance on the games page.
+            locked.current = true;
+            setBusy('leave');
+            try {
+                await endSolo();
+            } catch {
+                // The exit beacon retries on navigation if the request timed out.
+            }
+            router.visit(index.url(), {
+                replace: true,
+                onFinish: () => {
+                    locked.current = false;
+                    setBusy(undefined);
+                },
+            });
         }
     }
 
@@ -525,11 +547,7 @@ export default function Lieng(props: Props) {
                         : undefined;
     const resultVisible = !!result && viewedResult !== result.id;
     const tools = (
-        <MatchTools
-            backHref={index.url()}
-            roomsHref={roomsIndex.url()}
-            online={Boolean(room)}
-        >
+        <MatchTools roomsHref={roomsIndex.url()} online={Boolean(room)}>
             {phom ? <PhomRules /> : <Rules />}
             <GraphicsControls game={gameType} graphics={graphics} />
             <AudioControls sound={audio} gameName={name} />
@@ -698,6 +716,16 @@ export default function Lieng(props: Props) {
                                 compact={compact}
                                 mode={room ? 'online' : 'computer'}
                                 stake={room?.stake ?? game?.stake}
+                                playing={live && !unavailable}
+                                busy={Boolean(busy)}
+                                onBack={leave}
+                                leaveWarning={
+                                    !game?.stake
+                                        ? undefined
+                                        : phom
+                                          ? 'Rời bàn sẽ bị tính là bỏ ván. Hệ thống sẽ trừ tiền phạt và hoàn phần còn lại khi quyết toán.'
+                                          : 'Phần đã góp sẽ nằm lại trong tổng cược. Bài đã tất tay vẫn được so khi ván kết thúc.'
+                                }
                                 tools={tools}
                                 prompt={prompt}
                                 openOnEntry={
@@ -782,6 +810,7 @@ export default function Lieng(props: Props) {
                         replacing={Boolean(game && game.winner === null)}
                         activeStake={game?.stake ? game.seats[0].paid : 0}
                         error={error}
+                        onBack={!game ? leave : undefined}
                         onClose={() => setSetup(false)}
                         onStart={(choice) => void request('start', choice)}
                     />
@@ -792,9 +821,7 @@ export default function Lieng(props: Props) {
                         live={live}
                         online={Boolean(room)}
                         busy={Boolean(busy)}
-                        onLeave={() =>
-                            room || result ? leave() : router.visit(index.url())
-                        }
+                        onLeave={leave}
                     />
                 )}
                 <GameResultDialog

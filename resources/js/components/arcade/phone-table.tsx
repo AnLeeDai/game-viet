@@ -2,6 +2,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { ArrowLeft, RotateCw, Smartphone } from 'lucide-react';
 import { useState, useSyncExternalStore } from 'react';
 import { Button, Stack } from '@/components';
+import { GameBalance } from '@/components/vietcoin';
 
 const portrait =
     '(any-pointer: coarse) and (orientation: portrait) and (max-width: 600px)';
@@ -54,6 +55,7 @@ export function RotatePhone({
                         <RotateCw size={30} />
                     </div>
                     <span>{name}</span>
+                    <GameBalance />
                     <Dialog.Title>Xoay ngang điện thoại</Dialog.Title>
                     <Dialog.Description>
                         {live

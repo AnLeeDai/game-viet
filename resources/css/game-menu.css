@@ -7,50 +7,135 @@
 }
 .game-bar,
 .game-bar-name,
-.game-bar-stake,
-.game-menu-summary > * {
+.game-balance,
+.game-menu-summary > strong {
     display: flex;
     align-items: center;
-    gap: 0.55rem;
+    gap: 0.6rem;
 }
 .game-bar {
+    container: game-bar / inline-size;
+    position: sticky;
+    top: env(safe-area-inset-top);
+    z-index: 10;
     justify-content: space-between;
-    margin-bottom: 0.7rem;
+    margin-bottom: 0.55rem;
+    padding-block: 0.22rem;
+    background: var(--palette-background);
 }
 .lieng-main .game-bar {
     margin-bottom: 0;
 }
+.game-bar .ui-button {
+    min-height: 2.7rem;
+    padding-inline: 0.8rem;
+    flex-shrink: 0;
+}
+.game-back .ui-button-icon {
+    width: 1.25rem;
+    height: 1.25rem;
+}
 .game-bar-name {
     min-width: 0;
-    margin-right: auto;
-}
-.game-bar-name > svg {
-    flex: none;
-    color: var(--palette-accent);
+    margin-inline: 0.3rem auto;
 }
 .game-bar-name h1 {
-    font-size: clamp(1.1rem, 2.5vw, 1.5rem);
+    font-size: clamp(1.1rem, 2.5vw, 1.35rem);
     font-weight: 700;
     line-height: 1.15;
     letter-spacing: -0.035em;
 }
-.game-bar-name span,
+.game-bar-name > span,
 .game-bar-stake {
-    padding: 0.28rem 0.55rem;
-    border-radius: var(--ui-radius-control);
-    background: var(--palette-subtle);
     color: var(--palette-muted);
-    font-size: 0.82rem;
+    font-size: 0.85rem;
     font-weight: 600;
-}
-.game-bar-stake {
-    background: var(--palette-accent-soft);
-    color: var(--palette-accent);
+    white-space: nowrap;
     font-variant-numeric: tabular-nums;
 }
-.game-menu-trigger {
+.game-bar-name > span {
+    padding: 0.25rem 0.55rem;
+    border-radius: var(--ui-radius-control);
+    background: var(--palette-subtle);
+}
+.game-balance {
+    min-width: 0;
+    padding: 0.52rem 0.8rem;
+    gap: 0.4rem;
+    border: 1px solid var(--palette-line);
+    border-radius: var(--ui-radius-control);
+    color: var(--palette-foreground);
+    background: var(--palette-surface);
+    font-size: 0.88rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+.game-balance > svg {
     flex: none;
-    min-height: 2.65rem;
+    color: var(--palette-success);
+}
+.game-balance > strong {
+    font-size: 1.04rem;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+}
+.game-balance-label,
+.game-balance-unit {
+    color: var(--palette-muted);
+}
+.game-bar .game-balance {
+    min-height: 2.7rem;
+}
+@container game-bar (width < 57rem) {
+    .game-bar-stake,
+    .game-bar-name > span {
+        display: none;
+    }
+}
+@container game-bar (width < 28rem) {
+    .game-bar .game-back span,
+    .game-bar .game-balance-label {
+        display: none;
+    }
+    .game-bar .game-back {
+        width: 2.75rem;
+        padding-inline: 0;
+    }
+}
+@container game-bar (width < 38rem) {
+    .game-bar:has(.game-balance) .game-bar-name {
+        display: none;
+    }
+    .game-bar .game-balance {
+        padding-inline: 0.3rem;
+        font-size: 0.76rem;
+        flex: 1;
+        gap: 0.24rem;
+    }
+    .game-bar .game-balance strong {
+        font-size: clamp(0.78rem, 4.25cqw, 1rem);
+    }
+    .game-bar .game-menu-trigger {
+        padding-inline: 0.6rem;
+        font-size: 0.85rem;
+    }
+}
+@container game-bar (width < 23rem) {
+    .game-bar .game-menu-trigger > span {
+        display: none;
+    }
+    .game-bar .game-menu-trigger {
+        width: 2.75rem;
+        padding-inline: 0;
+    }
+}
+@container game-bar (width < 19rem) {
+    .game-bar .game-balance-unit {
+        display: none;
+    }
 }
 .game-menu-body {
     display: grid;
@@ -79,21 +164,26 @@
     );
     gap: 0.3rem;
 }
-.game-menu-summary span {
-    color: var(--palette-wallet-card-gold);
-    font-size: 0.86rem;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
+
+.game-menu-summary .game-balance {
+    padding: 0;
+    border: none;
+    background: transparent;
+    justify-content: flex-start;
+    gap: 0.3rem;
 }
-.game-menu .ui-button,
-.game-menu .portal-back-link {
+.game-menu-summary .game-balance,
+.game-menu-summary .game-balance > * {
+    color: var(--palette-wallet-card-gold);
+}
+.game-menu-summary .game-balance-label {
+    display: none;
+}
+.game-menu .ui-button {
     min-height: 2.55rem;
 }
-.game-tools > .ui-stack {
+.game-tools > .ui-button {
     order: 1;
-}
-.game-tools .portal-back-link {
-    font-size: 0.875rem;
 }
 .arcade-match-tools {
     display: grid;
@@ -126,7 +216,7 @@
 .game-menu-actions .ui-card .ui-button {
     white-space: normal;
 }
-.loan-summary {
+.game-money-summary {
     display: grid;
     grid-template-columns: 1fr auto;
     align-items: center;
@@ -137,11 +227,11 @@
     font-size: 0.84rem;
     font-variant-numeric: tabular-nums;
 }
-.loan-summary strong {
+.game-money-summary strong {
     text-align: right;
 }
-.loan-summary strong:last-child {
-    color: var(--palette-accent);
+.game-money-summary strong:last-child {
+    color: var(--palette-foreground);
 }
 @media (max-width: 38rem) {
     .game-menu-body {
@@ -150,10 +240,6 @@
     }
     .game-menu-tools {
         order: 1;
-    }
-    .game-bar-name span,
-    .game-bar-stake {
-        display: none;
     }
     .game-bar {
         margin-bottom: 0.4rem;
@@ -169,13 +255,13 @@
 }
 @media (max-height: 32rem) {
     .game-menu.ui-modal[data-size='lg'],
-    .loan-dialog.ui-modal[data-size='sm'] {
+    .game-money-dialog.ui-modal[data-size='sm'] {
         max-height: calc(100dvh - 0.6rem);
         padding: 0.65rem;
         gap: 0.5rem;
     }
     .game-menu .ui-modal-header,
-    .loan-dialog .ui-modal-header {
+    .game-money-dialog .ui-modal-header {
         position: sticky;
         top: -0.65rem;
         z-index: 1;
@@ -190,18 +276,18 @@
     }
 }
 
-.loan-fields {
+.game-money-fields {
     display: grid;
     gap: 0.8rem;
     align-items: start;
 }
-.loan-dialog .ui-modal-footer {
+.game-money-dialog .ui-modal-footer {
     position: sticky;
     bottom: -1rem;
     background: var(--palette-surface);
 }
 @media (orientation: landscape) and (max-height: 32rem) and (min-width: 34rem) {
-    .loan-dialog.ui-modal[data-size='sm'] {
+    .game-money-dialog.ui-modal[data-size='sm'] {
         width: min(
             43rem,
             calc(
@@ -210,21 +296,82 @@
             )
         );
     }
-    .loan-fields {
+    .game-money-fields {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 0.75rem;
     }
-    .loan-fields .ui-text {
+    .game-money-fields .ui-text {
         line-height: 1.32;
         font-size: 0.82rem;
     }
-    .loan-summary {
+    .game-money-summary {
         padding: 0.45rem;
         font-size: 0.8rem;
         gap: 0.35rem;
     }
-    .loan-dialog .ui-modal-footer {
+    .game-money-dialog .ui-modal-footer {
         bottom: -0.65rem;
         padding: 0.25rem 0;
+    }
+}
+
+.game-setup {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.game-setup form {
+    min-width: 0;
+    overflow: auto;
+    padding: 0.25rem;
+}
+.game-setup-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+}
+.game-setup .ui-modal-footer {
+    justify-content: space-between;
+}
+@media (orientation: landscape) and (max-height: 32rem) {
+    .game-setup.ui-modal {
+        width: min(
+            45rem,
+            calc(
+                100vw - 1.25rem - env(safe-area-inset-left) -
+                    env(safe-area-inset-right)
+            )
+        );
+        max-height: calc(
+            100dvh - 0.75rem - env(safe-area-inset-top) -
+                env(safe-area-inset-bottom)
+        );
+        padding: 0.75rem;
+        gap: 0.5rem;
+    }
+    .game-setup-fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+    }
+    .game-setup-fields > .ui-stack {
+        gap: 0.65rem;
+    }
+    .game-setup-fields .arcade-mode-picker .ui-button {
+        font-size: 0.82rem;
+        gap: 0.2rem;
+    }
+}
+@media (max-width: 40rem) {
+    .game-setup.ui-modal {
+        padding: 0.85rem;
+        gap: 0.6rem;
+    }
+    .game-setup .ui-button {
+        padding-inline: 0.45rem;
+    }
+    .game-setup-fields .arcade-mode-picker .ui-button-icon {
+        display: none;
+    }
+    .game-setup .ui-modal-footer .ui-button {
+        font-size: 0.83rem;
+        gap: 0.3rem;
     }
 }
