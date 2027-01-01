@@ -1,0 +1,566 @@
+.admin-page {
+    --admin-pad: clamp(1rem, 2.1vw, 1.5rem);
+    display: grid;
+    gap: clamp(0.9rem, 1.6vw, 1.25rem);
+    grid-template-columns: minmax(0, 1fr);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.admin-between,
+.admin-header > div,
+.admin-check,
+.admin-page :is(h2, h3, dt),
+.admin-wallet a,
+.admin-results span,
+.admin-game-title {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+}
+
+.admin-between {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.8rem;
+}
+
+.admin-header > div,
+.admin-page :is(h2, h3) {
+    flex-wrap: wrap;
+}
+
+.admin-header > div {
+    gap: 0.85rem;
+}
+
+.admin-header .ui-text[data-size] {
+    font-size: clamp(1.65rem, 3vw, 2.25rem);
+    letter-spacing: -0.04em;
+    line-height: 1.24;
+}
+
+.admin-header .admin-live[data-mode],
+.admin-chip {
+    border-radius: 99rem;
+    font-weight: 600;
+    font-size: 0.8rem;
+    padding: 0.25rem 0.6rem;
+    line-height: 1.45;
+    background: var(--palette-subtle);
+    letter-spacing: 0;
+}
+
+.admin-header .admin-live[data-mode='live'] {
+    color: var(--palette-success);
+    background: color-mix(in srgb, var(--palette-success) 11%, transparent);
+}
+
+.admin-header .admin-live[data-mode='lost'] {
+    color: var(--palette-danger);
+}
+
+.admin-overview,
+.admin-results,
+.admin-page dl,
+.admin-bot-grid:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+.admin-page .ui-card {
+    padding: var(--admin-pad);
+    border-radius: 1rem;
+}
+
+.admin-page :is(h2, h3) {
+    font-weight: 700;
+    font-size: 1.0625rem;
+    letter-spacing: -0.015em;
+}
+.admin-page :is(h2 small, dt) {
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--palette-muted);
+}
+.admin-page dd {
+    margin-top: 0.15rem;
+    font-weight: 700;
+    font-size: 1.125rem;
+}
+
+.admin-overview > .ui-card {
+    align-content: space-between;
+}
+
+.admin-page .admin-wallet {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background:
+        radial-gradient(
+            ellipse at 115% -10%,
+            var(--palette-wallet-card-glow),
+            transparent 65%
+        ),
+        linear-gradient(
+            128deg,
+            var(--palette-brand-end),
+            var(--palette-wallet-card-ink)
+        );
+    border-color: var(--palette-brand-line);
+    color: var(--palette-brand-foreground);
+}
+
+.admin-wallet::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: repeating-radial-gradient(
+        ellipse 58% 122% at 104% -28%,
+        transparent 0 12px,
+        var(--palette-wallet-card-gold) 12.4px 13px,
+        transparent 13.4px 17px
+    );
+    mask-image: linear-gradient(
+        70deg,
+        transparent 38%,
+        var(--palette-wallet-card-ink) 100%
+    );
+    opacity: 0.29;
+}
+
+.admin-wallet a {
+    padding: 0.45rem 0.7rem;
+    border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+    background: color-mix(in srgb, var(--palette-brand-end) 28%, transparent);
+    border-radius: var(--ui-radius-control);
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+.admin-wallet a:hover {
+    background: var(--palette-brand-line);
+}
+.admin-wallet a:focus-visible {
+    outline-color: var(--palette-wallet-card-gold);
+}
+.admin-page .admin-wallet :is(span, dt) {
+    color: var(--palette-brand-muted);
+    font-size: 0.875rem;
+}
+.admin-wallet p {
+    font-size: clamp(1.8rem, 3vw, 2.4rem);
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1.25;
+    margin-block: 0.2rem;
+}
+.admin-wallet p small {
+    color: var(--palette-wallet-card-gold);
+    font-size: 1rem;
+    letter-spacing: 0;
+}
+.admin-wallet dl {
+    padding-top: 0.95rem;
+    border-top: 1px solid var(--palette-brand-line);
+}
+.admin-wallet dt svg,
+.admin-wallet h2 svg {
+    color: var(--palette-wallet-card-gold);
+}
+.admin-results {
+    gap: 0.75rem;
+}
+.admin-profit {
+    color: var(--palette-success);
+}
+.admin-loss {
+    color: var(--palette-danger);
+}
+.admin-results > div {
+    padding: 1rem;
+    border-radius: 0.75rem;
+    background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.admin-results :is(span, small) {
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+.admin-results strong {
+    display: block;
+    font-size: clamp(1.35rem, 2.3vw, 1.75rem);
+    letter-spacing: -0.025em;
+    line-height: 1.25;
+    margin: 0.4rem 0 0.8rem;
+}
+.admin-results small {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
+    align-items: center;
+    justify-content: space-between;
+    border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+    padding-top: 0.6rem;
+}
+.admin-stakes {
+    padding-inline: 1rem;
+}
+.admin-stakes dt svg {
+    color: var(--palette-foreground);
+}
+.admin-page .admin-audit {
+    padding-block: 0.95rem;
+}
+.admin-symbol {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 2.6rem;
+    height: 2.6rem;
+    background: color-mix(in srgb, currentColor 10%, transparent);
+    border-radius: 0.8rem;
+    color: var(--palette-info);
+}
+.admin-check {
+    gap: 0.9rem;
+}
+.admin-check .admin-symbol {
+    color: var(--palette-success);
+}
+.admin-audit[data-alert='true'] :is(.admin-symbol, h2) {
+    color: var(--palette-danger);
+}
+.admin-audit[data-alert='true'] {
+    border-color: var(--palette-danger);
+}
+
+.admin-tabs {
+    display: flex;
+    gap: 1.2rem;
+    border-bottom: 1px solid var(--palette-line);
+    margin: calc(-0.5 * var(--admin-pad)) calc(-1 * var(--admin-pad)) 0;
+    padding-inline: var(--admin-pad);
+}
+.admin-tabs .ui-button {
+    border-radius: 0;
+    padding: 0.9rem 0.15rem;
+    margin-bottom: -1px;
+    color: var(--palette-muted);
+    border-bottom: 2px solid transparent;
+}
+.admin-tabs .ui-button[aria-pressed='true'] {
+    color: var(--palette-foreground);
+    border-bottom-color: var(--palette-accent);
+}
+.admin-tabs span {
+    background: var(--palette-subtle);
+    padding: 0.12rem 0.48rem;
+    border-radius: 1rem;
+    font-size: 0.8125rem;
+}
+.admin-tabs [aria-pressed='true'] span {
+    color: var(--palette-accent);
+    background: var(--palette-accent-soft);
+}
+.admin-search form {
+    flex: 1 1 21rem;
+    max-width: 30rem;
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.55rem;
+}
+.admin-search .ui-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+.admin-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+}
+
+.admin-player {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr) minmax(
+            0,
+            1fr
+        ) auto auto;
+    gap: 1rem;
+    align-items: center;
+    padding: 1.15rem 0;
+}
+.admin-player:last-child {
+    padding-bottom: 0;
+}
+.admin-player .admin-chip {
+    justify-self: start;
+    background: color-mix(in srgb, currentColor 9%, transparent);
+}
+.admin-game {
+    border-top: 1px solid var(--palette-line);
+}
+.admin-game-row.ui-button {
+    display: grid;
+    width: 100%;
+    grid-template-columns: minmax(0, 1.35fr) repeat(3, minmax(0, 1fr)) auto;
+    text-align: start;
+    gap: 0.85rem;
+    padding: 1rem 0.75rem;
+    font-size: 1rem;
+    font-weight: 700;
+}
+.admin-game-row[aria-expanded='true'] {
+    background: var(--palette-subtle);
+}
+.admin-game-row small {
+    display: block;
+    font-size: 0.83rem;
+    font-weight: 500;
+    color: var(--palette-muted);
+    margin-bottom: 0.3rem;
+}
+.admin-game-title small {
+    margin: 0.22rem 0 0;
+}
+.admin-game-title {
+    gap: 0.8rem;
+}
+.admin-game:nth-of-type(even) .admin-symbol {
+    color: var(--palette-accent);
+}
+.admin-bot-grid:not([hidden]) {
+    margin-block: 1rem;
+}
+.admin-bot {
+    padding: 1rem;
+    border: 1px solid var(--palette-line);
+    border-radius: 0.9rem;
+}
+.admin-bot .admin-chip {
+    font-size: 0.75rem;
+    color: var(--palette-muted);
+}
+.admin-bot .admin-results {
+    margin-block: 0.85rem;
+}
+.admin-bot .admin-results > div {
+    padding: 0.8rem;
+}
+.admin-bot .admin-results strong {
+    font-size: 1.15rem;
+}
+.admin-fund-details {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+}
+.admin-fund-details dd {
+    font-weight: 600;
+}
+.admin-bot .admin-fund-details {
+    gap: 0.6rem 1rem;
+}
+.admin-bot .admin-fund-details dd {
+    font-size: 0.95rem;
+}
+
+@media (max-width: 63.999rem) {
+    .admin-player {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    }
+    .admin-player > :first-child {
+        grid-column: span 2;
+    }
+    .admin-player .admin-chip {
+        grid-area: 1/3;
+        justify-self: end;
+    }
+    .admin-overview {
+        grid-template-columns: 1fr;
+    }
+    .admin-bot-grid:not([hidden]) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (max-width: 42rem) {
+    .admin-performance .admin-between {
+        gap: 0.35rem;
+    }
+    .admin-performance .ui-button {
+        padding-inline: 0.25rem;
+    }
+    .admin-performance h2 {
+        font-size: 1rem;
+        gap: 0.4rem;
+    }
+    .admin-performance h2 small {
+        font-size: 0.75rem;
+    }
+    .admin-page .admin-header h1.ui-text {
+        font-size: 1.5rem;
+    }
+    .admin-header > div {
+        gap: 0.5rem;
+    }
+    .admin-header .admin-live[data-mode] {
+        font-size: 0.75rem;
+    }
+    .admin-header > .ui-button {
+        padding-inline: 0.5rem;
+    }
+    .admin-check .admin-symbol {
+        width: 2.25rem;
+        height: 2.25rem;
+    }
+    .admin-audit .admin-between {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .admin-audit .ui-button {
+        justify-self: stretch;
+    }
+    .admin-results,
+    .admin-page dl {
+        gap: 0.55rem;
+    }
+    .admin-results > div,
+    .admin-bot .admin-results > div {
+        padding: 0.7rem;
+    }
+    .admin-stakes {
+        padding-inline: 0.65rem;
+    }
+    .admin-results strong {
+        font-size: 1.125rem;
+    }
+    .admin-results small,
+    .admin-results span,
+    .admin-page dt {
+        font-size: 0.8rem;
+    }
+    .admin-page dd {
+        font-size: 1rem;
+    }
+    .admin-tabs {
+        gap: 0.8rem;
+    }
+    .admin-tabs .ui-button {
+        font-size: 0.9rem;
+    }
+    .admin-filters {
+        gap: 0;
+        justify-content: space-between;
+        width: 100%;
+    }
+    .admin-filters .ui-button {
+        gap: 0.25rem;
+        padding-inline: 0.5rem;
+        font-size: 0.8rem;
+    }
+    .admin-player {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .admin-player > :first-child {
+        grid-column: 1/-1;
+    }
+    .admin-player .admin-chip {
+        grid-area: 1/2;
+    }
+    .admin-player > :first-child {
+        padding-right: 5.5rem;
+    }
+    .admin-player > :last-child {
+        grid-column: 1/-1;
+        flex-wrap: wrap;
+    }
+    .admin-game-row.ui-button {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.75rem 0.4rem;
+        font-size: 0.88rem;
+        padding: 0.85rem 0.3rem;
+    }
+    .admin-game-title {
+        grid-column: span 2;
+    }
+    .admin-game-row > svg {
+        grid-area: 1/3;
+        justify-self: end;
+    }
+    .admin-game-row small {
+        font-size: 0.75rem;
+    }
+    .admin-bot {
+        padding: 0.75rem;
+    }
+    .admin-bot .admin-results strong {
+        font-size: 1rem;
+    }
+}
+
+@media (max-width: 26rem) {
+    .admin-performance .ui-button {
+        font-size: 0.8rem;
+    }
+    .admin-performance .ui-button svg {
+        display: none;
+    }
+    .admin-results small {
+        display: grid;
+        gap: 0.05rem;
+    }
+    .admin-player {
+        gap: 0.8rem;
+    }
+}
+@media (max-width: 23rem) {
+    .admin-performance h2 svg,
+    .admin-stakes svg,
+    .admin-results span svg {
+        display: none;
+    }
+    .admin-performance .admin-between {
+        column-gap: 0;
+    }
+    .admin-header .ui-button svg {
+        display: none;
+    }
+    .admin-header .ui-button {
+        font-size: 0.79rem;
+    }
+    .admin-wallet p {
+        font-size: 1.6rem;
+    }
+    .admin-page .admin-wallet dt {
+        font-size: 0.8rem;
+    }
+    .admin-game-row.ui-button {
+        font-size: 0.8rem;
+    }
+    .admin-page .admin-wallet dd {
+        font-size: 0.9rem;
+    }
+    .admin-filters .ui-button {
+        padding-inline: 0.2rem;
+    }
+    .admin-tabs {
+        gap: 0.6rem;
+    }
+    .admin-page .admin-tabs .ui-button {
+        gap: 0.25rem;
+    }
+    .admin-bot-grid:not([hidden]) {
+        margin-inline: -0.45rem;
+    }
+    .admin-results :is(span, small) {
+        font-size: 0.77rem;
+    }
+    .admin-bot .admin-results > div {
+        padding: 0.55rem;
+    }
+}

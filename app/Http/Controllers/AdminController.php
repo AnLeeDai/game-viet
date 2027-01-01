@@ -104,6 +104,15 @@ final class AdminController extends Controller
             'id' => $row->match_id, 'game' => $row->game, 'reserved' => (int) $row->reserved,
             'expiresAt' => $row->expires_at === null ? null : Carbon::parse($row->expires_at)->toIso8601String(),
         ]);
+        // On closure the accountant returns principal and profit separately.
+        // Use only the bot side of these paired entries. Grants are positive,
+        // repayments negative, and unreturned principal is the final loss.
+        $closed = DB::table('bot_funds as f')->join('bot_entries as e', 'e.fund_id', '=', 'f.id')
+            ->where('f.admin_id', $adminId)->whereNotNull('f.closed_at')
+            ->whereIn('e.kind', ['bot_grant', 'bot_return', 'bot_profit'])
+            ->selectRaw("f.bot_id, -sum(e.delta) filter (where e.kind='bot_profit') as profit,
+                sum(e.delta) filter (where e.kind in ('bot_grant','bot_return')) as loss")
+            ->groupBy('f.bot_id')->get()->keyBy('bot_id');
         $history = DB::table('bot_performances')->get()->keyBy('bot_id');
         $bots = [];
         foreach (GameBots::ROSTERS as $game => $roster) {
@@ -111,13 +120,20 @@ final class AdminController extends Controller
                 $performance = BotPerformance::summary($history->get($id));
                 $bps = VietcoinAccountant::rate($performance['level']);
                 $bots[] = ['id' => $id, 'name' => $name, 'game' => $game, 'reserved' => $amounts[$id] ?? 0,
-                    'cash' => $funding['liquid'][$id] ?? 0, 'net' => $funding['profit'][$id] ?? 0,
+                    'cash' => $funding['liquid'][$id] ?? 0,
+                    'openProfit' => $funding['profit'][$id] ?? 0, 'openLoss' => $funding['loss'][$id] ?? 0,
+                    'profit' => (int) ($closed[$id]->profit ?? 0), 'loss' => (int) ($closed[$id]->loss ?? 0),
                     'exposure' => $funding['exposure'][$id] ?? 0, 'bps' => $bps,
                     'limit' => VietcoinAccountant::limit($funding['capital'], $bps), 'performance' => $performance];
             }
         }
 
-        return ['capital' => $funding['capital'], 'botCash' => array_sum($funding['liquid']), 'botNet' => array_sum($funding['profit']), 'reserved' => $reserved, 'legacyReserved' => (int) $legacy->sum('reserved'), 'legacyHolds' => $legacyHolds, 'bots' => $bots];
+        return [
+            'capital' => $funding['capital'], 'botCash' => array_sum($funding['liquid']), 'reserved' => $reserved,
+            'openProfit' => array_sum($funding['profit']), 'openLoss' => array_sum($funding['loss']),
+            'profit' => (int) $closed->sum('profit'), 'loss' => (int) $closed->sum('loss'),
+            'legacyReserved' => (int) $legacy->sum('reserved'), 'legacyHolds' => $legacyHolds, 'bots' => $bots,
+        ];
     }
 
     public function journal(Request $request): Response
@@ -164,19 +180,25 @@ final class AdminController extends Controller
             }
         }
         $search = trim($filters['q'] ?? '');
-        if (preg_match('/^(VC|BOT)-([0-9]+)$/i', $search, $ref)) {
+        $botNames = array_merge(...array_values(GameBots::ROSTERS));
+        if (($filters['book'] ?? '') === 'bot' && isset($botNames[$search])) {
+            // A reference in the other side's event key is not this bot's entry.
+            $query->where('bot_id', $search);
+        } elseif (preg_match('/^(VC|BOT)-([0-9]+)$/i', $search, $ref)) {
             $query->where('book', strtoupper($ref[1]) === 'BOT' ? 'bot' : 'wallet')->whereRaw('id::text = ?', [ltrim($ref[2], '0')]);
         } elseif ($search !== '') {
             $needle = str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], preg_replace('/^(?:VC|BOT)-/i', '', $search) ?? $search);
-            $query->where(function ($q) use ($needle) {
+            $matchingBots = array_keys(array_filter($botNames, fn ($name) => mb_stripos($name, $search) !== false));
+            $query->where(function ($q) use ($needle, $matchingBots) {
                 $q->whereRaw("concat_ws(' ',owner,account,bot_id,party,party_account,event_key,fund_id,note,loan_id) ILIKE ?", ["%{$needle}%"])
+                    ->orWhereIn('bot_id', $matchingBots)
                     ->orWhereRaw('user_id::text=? OR party_id=? OR player_id::text=? OR id::text=?', [ltrim($needle, '#'), ltrim($needle, '#'), ltrim($needle, '#'), ltrim($needle, '0')]);
             });
         }
         $page = $query->orderByDesc('created_at')->orderBy('book')->orderByDesc('id')->simplePaginate(20)->withQueryString();
 
         return Inertia::render('admin-journal', [
-            'entries' => $page->items(), 'filters' => $filters,
+            'entries' => $page->items(), 'filters' => $filters, 'botNames' => $botNames,
             'previous' => $page->previousPageUrl(), 'next' => $page->nextPageUrl(), 'page' => $page->currentPage(),
         ]);
     }

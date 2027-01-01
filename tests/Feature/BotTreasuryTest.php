@@ -60,6 +60,45 @@ test('a grant is shared across hands, late exits are ignored and the scheduler s
     DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
 });
 
+test('admin sees profits and losses separately across tables of one bot and after collection', function () {
+    $admin = fundedSponsor();
+    $winner = treasuryPlayer();
+    $loser = treasuryPlayer();
+    $wallet = app(Vietcoin::class);
+    $a = fundedHand($loser, 100);
+    $b = fundedHand($winner, 80);
+    $this->actingAs($admin);
+    $check = function (int $openProfit, int $openLoss, int $profit, int $loss, int $held) {
+        $this->get(route('admin.index'))->assertInertia(fn (Assert $p) => $p
+            ->where('stats.reserved', $held)->where('audit.total', 0)
+            ->where('stats.openProfit', $openProfit)->where('stats.openLoss', $openLoss)
+            ->where('stats.profit', $profit)->where('stats.loss', $loss)
+            ->where('stats.bots', function ($bots) use ($openProfit, $openLoss, $profit, $loss) {
+                $bot = $bots->firstWhere('id', 'lieng-1');
+
+                return $bot['openProfit'] === $openProfit && $bot['openLoss'] === $openLoss
+                    && $bot['profit'] === $profit && $bot['loss'] === $loss;
+            }));
+    };
+    $check(0, 0, 0, 0, 540);
+    $a->play(0, 'fold');
+    $b->leave(1);
+    $wallet->finishLieng($a);
+    $wallet->finishLieng($b);
+    $check(100, 80, 0, 0, 0);
+
+    // Reusing funds and topping up the losing table cannot change its result.
+    $next = fundedHand($winner, 80, $b->store()['id']);
+    $check(100, 80, 0, 0, 240);
+    $next->leave(1);
+    $wallet->finishLieng($next);
+    VietcoinAccountant::collectBots($a->store()['id']);
+    $check(0, 160, 100, 0, 0);
+    VietcoinAccountant::collectBots($next->store()['id']);
+    $check(0, 0, 100, 160, 0);
+    expect($admin->refresh()->vietcoin_balance)->toBe(Vietcoin::ADMIN_OPENING_BALANCE - 60);
+});
+
 test('all tables of a bot share one limit which follows performance without changing the stack rule', function () {
     $admin = User::factory()->create(['is_admin' => true, 'vietcoin_balance' => 60000]);
     $a = User::factory()->create();
@@ -98,6 +137,9 @@ test('an active departure waits for the hand and the ledger pairs each individua
         ->where('entries.1.book', 'wallet')->where('entries.1.delta', -300));
     $this->get(route('admin.journal', ['q' => 'lieng-1', 'book' => 'bot', 'game' => 'lieng', 'kind' => 'receipt']))->assertOk()->assertInertia(fn (Assert $page) => $page
         ->has('entries', 1)->where('entries.0.party_id', (string) $player->id)->where('entries.0.delta', 100));
+    $name = GameBots::ROSTERS['lieng']['lieng-1'];
+    $this->get(route('admin.journal', ['q' => $name, 'book' => 'bot', 'kind' => 'bot_profit']))->assertInertia(fn (Assert $page) => $page
+        ->where('botNames.lieng-1', $name)->has('entries', 1)->where('entries.0.delta', -100));
     expect(app(VietcoinAccountant::class)->audit()['findings'])->toBe([]);
     DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
 });

@@ -50,24 +50,28 @@ trait ManagesBotFunds
      * Only recoverable principal counts as capital. Profits belong to the
      * session until collection. Reinvested profit also consumes the risk limit.
      *
-     * @return array{capital:int,exposure:array<string,int>,profit:array<string,int>,liquid:array<string,int>,held:array<string,int>}
+     * @return array{capital:int,exposure:array<string,int>,profit:array<string,int>,loss:array<string,int>,liquid:array<string,int>,held:array<string,int>}
      */
     public static function funding(User $admin, bool $lock = false): array
     {
         $capital = max(0, $admin->vietcoin_balance - Loans::reservedForRepayment($admin, $lock));
-        $exposure = $profit = $liquid = $held = [];
+        $exposure = $profit = $loss = $liquid = $held = [];
+        // Split each table before summing. A winning table must not hide
+        // the same bot's loss elsewhere. Stakes still in play remain assets.
         $rows = DB::table('bot_funds')->where('admin_id', $admin->id)->whereNull('closed_at')->groupBy('bot_id')
             ->selectRaw('bot_id, sum(least(granted,balance+held)) as principal, sum(greatest(held,least(granted,balance+held))) as exposure,
-                sum(balance+held-granted) as profit, sum(balance) as liquid, sum(held) as held')->get();
+                sum(greatest(balance+held-granted,0)) as profit, sum(greatest(granted-balance-held,0)) as loss,
+                sum(balance) as liquid, sum(held) as held')->get();
         foreach ($rows as $row) {
             $capital += (int) $row->principal;
             $exposure[$row->bot_id] = (int) $row->exposure;
             $profit[$row->bot_id] = (int) $row->profit;
+            $loss[$row->bot_id] = (int) $row->loss;
             $liquid[$row->bot_id] = (int) $row->liquid;
             $held[$row->bot_id] = (int) $row->held;
         }
 
-        return compact('capital', 'exposure', 'profit', 'liquid', 'held');
+        return compact('capital', 'exposure', 'profit', 'loss', 'liquid', 'held');
     }
 
     /**

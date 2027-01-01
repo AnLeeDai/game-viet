@@ -32,9 +32,12 @@ const games: Record<string, string> = {
     phom: 'Phỏm',
 };
 const filtersList = {
-    book: { label: 'Sổ', items: { wallet: 'Ví tài khoản', bot: 'Quỹ máy' } },
+    book: {
+        label: 'Xem giao dịch của',
+        items: { wallet: 'Ví tài khoản', bot: 'Quỹ bot' },
+    },
     game: { label: 'Trò chơi', items: games },
-    kind: { label: 'Nghiệp vụ', items: eventNames },
+    kind: { label: 'Loại giao dịch', items: eventNames },
 } as const;
 type Filters = { q: string; book: string; game: string; kind: string };
 type Entry = {
@@ -63,7 +66,17 @@ type Entry = {
     player_id: number | null;
     loan_id: string | null;
 };
+const botEvents: Record<string, string> = {
+    bot_grant: 'Bot nhận vốn',
+    bot_return: 'Bot trả vốn về ví',
+    bot_profit: 'Bot chuyển lãi về ví',
+    lock: 'Bot đặt cược',
+    unlock: 'Bot nhận lại tiền cược',
+    payment: 'Bot trả tiền cược',
+    receipt: 'Bot nhận tiền thắng',
+};
 type Props = {
+    botNames: Record<string, string>;
     entries: Entry[];
     filters: Partial<Filters>;
     page: number;
@@ -78,14 +91,25 @@ const when = new Intl.DateTimeFormat('vi-VN', {
 function signed(value: number) {
     return (value > 0 ? '+' : '') + coinAmount(value);
 }
-function JournalEntry({ entry: e }: { entry: Entry }) {
+function JournalEntry({
+    entry: e,
+    names,
+}: {
+    entry: Entry;
+    names: Props['botNames'];
+}) {
     const bot = e.book === 'bot';
     const amount = e.delta || e.held_delta;
     const date = when.format(new Date(e.created_at.replace(' ', 'T') + 'Z'));
-    const title = eventNames[e.kind] ?? e.kind;
+    const title = (bot ? botEvents[e.kind] : eventNames[e.kind]) ?? e.kind;
     const ref = (bot ? 'BOT-' : 'VC-') + String(e.id).padStart(8, '0');
-    const owner = e.owner + (e.user_id ? ' · ID ' + e.user_id : '');
-    const party = e.party + (e.party_id ? ' · ID ' + e.party_id : '');
+    const owner = bot
+        ? 'Bot ' + (names[e.owner] ?? e.owner)
+        : e.owner + (e.user_id ? ' · ID ' + e.user_id : '');
+    const party =
+        (amount > 0 ? 'Từ ' : 'Đến ') +
+        e.party +
+        (e.party_id ? ' · ID ' + e.party_id : '');
     const match = e.game ? e.event_key.split(':')[1] : null;
     return (
         <li className="py-4 wrap-anywhere first:pt-0 last:pb-0">
@@ -103,18 +127,21 @@ function JournalEntry({ entry: e }: { entry: Entry }) {
                     <Text size="sm">{owner}</Text>
                     {e.party && (
                         <Text size="sm" tone="muted">
-                            Đối ứng · {party}
+                            {party}
                         </Text>
                     )}
                 </Stack>
                 <Stack direction="row" gap="sm" justify="between">
                     <Text
                         weight="bold"
-                        className="tabular-nums"
-                        tone={amount > 0 ? 'highlight' : undefined}
+                        className={
+                            amount > 0
+                                ? 'text-success tabular-nums'
+                                : 'text-danger tabular-nums'
+                        }
                     >
                         {signed(amount)}
-                        {!e.delta && ' từ tiền giữ'}
+                        {!e.delta && ' từ tiền cược'}
                     </Text>
                     <Modal
                         title={title}
@@ -136,13 +163,13 @@ function JournalEntry({ entry: e }: { entry: Entry }) {
                             </Text>
                             {e.party && (
                                 <Text>
-                                    Đối ứng · {party}
+                                    {party}
                                     {e.party_account &&
                                         ' · ' + formatAccount(e.party_account)}
                                 </Text>
                             )}
                             {e.note && <Text>Nội dung · {e.note}</Text>}
-                            <Text>Khả dụng · {signed(e.delta)}</Text>
+                            <Text>Thay đổi số dư · {signed(e.delta)}</Text>
                             <Text size="sm" tone="muted">
                                 {coinAmount(e.balance_after - e.delta)} →{' '}
                                 {coinAmount(e.balance_after)}
@@ -150,7 +177,8 @@ function JournalEntry({ entry: e }: { entry: Entry }) {
                             {bot && (
                                 <>
                                     <Text>
-                                        Đang giữ cược · {signed(e.held_delta)}
+                                        Thay đổi tiền đang cược ·{' '}
+                                        {signed(e.held_delta)}
                                     </Text>
                                     <Text size="sm" tone="muted">
                                         {coinAmount(
@@ -197,7 +225,7 @@ function JournalEntry({ entry: e }: { entry: Entry }) {
                                         query: { q: e.fund_id },
                                     })}
                                 >
-                                    Quỹ máy · {e.fund_id}
+                                    Quỹ bot · {e.fund_id}
                                 </Link>
                             )}
                             <Button asChild variant="outline" size="sm">
@@ -225,6 +253,7 @@ function JournalEntry({ entry: e }: { entry: Entry }) {
 }
 export default function AdminJournal({
     entries,
+    botNames,
     filters,
     previous,
     next,
@@ -240,8 +269,8 @@ export default function AdminJournal({
     });
     return (
         <ArcadeLayout title="Sổ giao dịch">
-            <div className="vietcoin-page">
-                <header className="vietcoin-title-bar">
+            <div className="admin-page">
+                <header className="admin-between admin-header">
                     <div>
                         <Text as="h1" size="display" weight="bold">
                             Sổ giao dịch
@@ -269,7 +298,8 @@ export default function AdminJournal({
                     >
                         <Stack gap="md">
                             <Input
-                                label="Tra cứu"
+                                type="search"
+                                label="Tìm giao dịch"
                                 placeholder="Tên, ID, số tài khoản, mã ván hoặc mã đối soát"
                                 maxLength={100}
                                 {...register('q')}
@@ -326,10 +356,20 @@ export default function AdminJournal({
                     </form>
                 </Card>
                 <Card gap="md">
-                    <Text size="sm" tone="muted">
-                        Mỗi dòng là một bút toán. Khi cấp hoặc thu vốn, ví quản
-                        trị và quỹ máy ghi hai khoản ngược dấu cùng mã đối soát.
-                    </Text>
+                    <div>
+                        <h2>
+                            {filters.book === 'bot' &&
+                            filters.q &&
+                            botNames[filters.q]
+                                ? 'Giao dịch của bot ' + botNames[filters.q]
+                                : 'Danh sách giao dịch'}
+                        </h2>
+                        <Text size="sm" tone="muted">
+                            Dấu + là tiền vào, dấu − là tiền ra. Khi cấp hoặc
+                            thu vốn, cùng một giao dịch xuất hiện ở cả ví quản
+                            trị và quỹ bot.
+                        </Text>
+                    </div>
                     {entries.length === 0 ? (
                         <Text>Không có giao dịch phù hợp.</Text>
                     ) : (
@@ -338,6 +378,7 @@ export default function AdminJournal({
                                 <JournalEntry
                                     key={entry.book + entry.id}
                                     entry={entry}
+                                    names={botNames}
                                 />
                             ))}
                         </ul>

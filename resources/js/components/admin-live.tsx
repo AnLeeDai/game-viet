@@ -168,7 +168,8 @@ export function AdminLive({ view }: { view: keyof typeof liveProps }) {
         <Text
             size="sm"
             tone={mode === 'live' ? 'highlight' : 'muted'}
-            className="portal-inline-icon"
+            className="portal-inline-icon admin-live"
+            data-mode={mode}
             role="status"
         >
             <Icon size={15} aria-hidden="true" />
