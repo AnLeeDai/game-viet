@@ -29,7 +29,7 @@ export function LiengWalletLoans({
     if (!loans.length) return null;
 
     return (
-        <Card title="Khoản vay Vietcoin từ bàn Liêng">
+        <Card title="Khoản vay Vietcoin từ bàn bài">
             <Stack gap="md">
                 {loans.map((loan) => (
                     <Stack
@@ -74,7 +74,7 @@ export function LiengWalletLoans({
                             if (!open && !busy) setSelection(undefined);
                         }}
                         title="Xác nhận trả khoản vay"
-                        description={`Chuyển ${coinAmount(selection.amount)} cho ${selection.name} để tất toán khoản vay từ bàn Liêng.`}
+                        description={`Chuyển ${coinAmount(selection.amount)} cho ${selection.name} để tất toán khoản vay từ bàn bài.`}
                         size="sm"
                         footer={
                             <Button

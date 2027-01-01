@@ -28,15 +28,29 @@ Khi cài local, chạy `php artisan db:seed --class=AdminSeeder` sau migration. 
 
 Đăng nhập bằng email hoặc tên quản trị và vào `/admin` để tra cứu, khóa, mở khóa hoặc chuyển Vietcoin cho người chơi. Quỹ máy dùng chung ví này. Cờ vua, cờ tướng và bi-a giữ một phần cược bằng mức người chơi đặt. Mỗi máy Liêng giữ tối đa ba lần mức cọc trước khi chia bài và hoàn phần chưa dùng sau ván. Người chơi có thể chơi thử khi quỹ máy chưa được thiết lập.
 
-Trong `/admin`, chọn **Xem 14 máy** để xem khoản giữ của từng máy theo game. Tên và mã máy do máy chủ quản lý trong `app/Arcade/GameBots.php`. Mã máy dùng để đối chiếu ván đấu và sao kê. Tất cả giao dịch dùng tài khoản Vietcoin của quản trị viên.
+Trong `/admin`, chọn **Xem 17 máy** để xem khoản giữ của từng máy theo game. Tên và mã máy do máy chủ quản lý trong `app/Arcade/GameBots.php`. Mã máy dùng để đối chiếu ván đấu và sao kê. Tất cả giao dịch dùng tài khoản Vietcoin của quản trị viên.
 
-## Bàn Liêng và phong độ máy
+## Bàn Liêng
 
 Bàn mới mặc định bật **Cân bằng**. Mỗi ghế được góp tối đa 3 lần cọc trong cả ván, kể cả phần cọc ban đầu. Người chơi có thể tắt tùy chọn khi tạo bàn. Khi đó, người thật chơi theo số dư khả dụng và máy vẫn có trần 3 lần cọc. Bàn đang chơi giữ cấu hình cũ.
 
+## Bàn Phỏm
+
+Mở `/game-online/phom` để đấu với 3 máy hoặc vào `/game-online/phom/phong` để lập bàn từ 2 đến 4 ghế. Bàn online yêu cầu đăng nhập. Mỗi người đánh 4 lượt, không tái. Máy chủ kiểm tra từng lá ăn thuộc một phỏm riêng, tự hạ và gửi bài ở lượt cuối. Khi bằng điểm, người hạ trước xếp trên. Người chơi có 25 giây cho mỗi thao tác online và 90 giây để kết nối lại.
+
+Mỗi ghế giữ trước 15 cọc, kể cả máy. Với 3 máy, ví quản trị cần đủ 45 cọc. Cuối ván, hệ thống hoàn phần dư và ghi có riêng theo từng người trả. Bàn cọc 0 chỉ tính điểm.
+
+- Hạng 2, 3, 4 trả người thắng lần lượt 1, 2, 3 cọc. Móm hoặc bỏ ván trả 4 cọc thay tiền hạng.
+- Khi ù, mỗi đối thủ trả 5 cọc thay các mức trên. Người bị ăn lá thứ tư trả thêm 1 cọc cho người ăn.
+- Nếu người ù đã ăn chốt hoặc ăn 3 lá của cùng một người, người cho ăn đền thay cả bàn, tối đa 15 cọc, đã gồm khoản chốt của họ.
+
+Phỏm dùng chung hạ tầng phòng, vay và quyết toán với Liêng. Cột `game` phân biệt dữ liệu trong `lieng_rooms` và `lieng_wagers`. Không cần biến môi trường mới. Bộ kiểm thử riêng nằm ở `tests/Feature/PhomTest.php`.
+
+## Vietcoin và phong độ máy
+
 Ví và trang quản trị cộng tiền vào, tiền ra từ toàn bộ sao kê, bao gồm tiền giữ và hoàn cược. Các khoản cấp, giữ, quyết toán, vay, trả và chuyển tiền đi qua `VietcoinAccountant`. PostgreSQL đối chiếu số dư và các bút toán trước khi chốt giao dịch.
 
-Trong mục **Xem 14 máy**, thành tích chỉ tính trên ván có cược đã quyết toán. Máy cờ và bi-a dùng kết quả thắng, hòa, thua. Máy Liêng tính theo lãi hoặc lỗ của từng ghế kể từ khi bật thống kê. Sau 10 ván, hệ thống xếp loại dựa trên thành tích so với mức kỳ vọng theo số ghế. Đây là chỉ số nội bộ. Khi phong độ giảm, máy cờ ưu tiên tìm sâu một phương án, máy bi-a tăng trọng số phòng thủ và máy Liêng giảm tần suất tố thử. Máy chỉ nhận hệ số điều chỉnh của chính mình.
+Trong mục **Xem 17 máy**, thành tích chỉ tính trên ván có cược đã quyết toán. Máy cờ và bi-a dùng kết quả thắng, hòa, thua. Máy Liêng và Phỏm tính theo lãi hoặc lỗ của từng ghế kể từ khi bật thống kê. Sau 10 ván, hệ thống xếp loại dựa trên thành tích so với mức kỳ vọng theo số ghế. Đây là chỉ số nội bộ. Khi phong độ giảm, máy cờ ưu tiên tìm sâu một phương án, máy bi-a tăng trọng số phòng thủ và máy Liêng giảm tần suất tố thử. Máy Phỏm tăng trọng số rủi ro khi chọn lá đánh, dựa trên bài của mình và những lá công khai. Máy chỉ nhận hệ số điều chỉnh của chính mình.
 
 ## Triển khai từ GitHub lên Render Free
 

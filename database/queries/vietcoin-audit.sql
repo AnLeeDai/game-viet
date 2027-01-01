@@ -23,7 +23,7 @@ WITH defaults AS (
     CROSS JOIN LATERAL (VALUES (w.first_user_id), (w.second_user_id)) p(user_id)
     WHERE p.user_id IS NOT NULL AND w.first_user_id IS NOT NULL AND w.second_user_id IS NOT NULL
     UNION ALL
-    SELECT user_id, 'lieng', match_id::text, reserved,
+    SELECT user_id, game, match_id::text, reserved,
            CASE WHEN status = 'held' THEN 0 ELSE reserved - committed + payout END
     FROM lieng_wagers WHERE user_id IS NOT NULL
 ), issues AS (

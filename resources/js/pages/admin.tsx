@@ -40,6 +40,7 @@ const gameNames = {
     xiangqi: 'Cờ tướng',
     pool: 'Bi-a 8 bóng',
     lieng: 'Liêng',
+    phom: 'Phỏm',
 } as const;
 type BotSeat = {
     id: string;
@@ -189,7 +190,7 @@ function BotFunding({ stats }: Pick<Props, 'stats'>) {
         <Modal
             title="Quỹ và phong độ máy"
             size="lg"
-            description="Máy dùng chung quỹ admin. Thống kê tính trên các ván có cược đã quyết toán. Liêng tính lãi hoặc lỗ từng ghế từ khi bật thống kê. Xếp loại sau 10 ván."
+            description="Máy dùng chung quỹ admin. Thống kê tính trên các ván có cược đã quyết toán. Liêng và Phỏm tính lãi hoặc lỗ từng ghế từ khi bật thống kê. Xếp loại sau 10 ván."
             trigger={
                 <Button size="sm" variant="outline" icon={Bot}>
                     Xem {stats.bots.length} máy

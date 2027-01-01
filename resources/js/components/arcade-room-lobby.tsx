@@ -438,7 +438,7 @@ export function ArcadeRoomLobby({
                                       coinAmount(confirmation.stake * 3)
                                     : ' · Người chơi theo số dư ví, máy tối đa 3 lần cọc.')
                               : reserveMultiplier > 1
-                                ? `Mức cọc ${coinAmount(confirmation.stake)} được dùng cho các ván tiếp theo. Mỗi ván tạm giữ ${coinAmount(confirmation.stake * reserveMultiplier)} để theo, tố hoặc tất tay.`
+                                ? `Mức cọc ${coinAmount(confirmation.stake)} được dùng cho các ván tiếp theo. Mỗi ván tạm giữ ${coinAmount(confirmation.stake * reserveMultiplier)} để thanh toán theo hạng và các khoản phạt.`
                                 : `Mỗi người đặt ${coinAmount(confirmation.stake)} khi cả hai xác nhận sẵn sàng. Người thắng nhận ${coinAmount(confirmation.stake * 2)}.`
                         : undefined
                 }

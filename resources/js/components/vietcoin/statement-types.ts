@@ -9,7 +9,7 @@ export type StatementEntry = {
     id: number;
     reference: string;
     kind: string;
-    game: 'chess' | 'pool' | 'xiangqi' | 'lieng' | null;
+    game: 'chess' | 'pool' | 'xiangqi' | 'lieng' | 'phom' | null;
     matchId: string | null;
     delta: number;
     balanceAfter: number;

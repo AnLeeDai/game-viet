@@ -229,9 +229,11 @@ export function MatchSetup({
                     )}
                     {replacing && !online && (
                         <Text size="sm" tone="muted">
-                            {activeStake > 0
-                                ? `Bắt đầu ván mới sẽ kết thúc ván hiện tại và mất ${coinAmount(activeStake)} đang cược.`
-                                : 'Bắt đầu ván mới sẽ kết thúc ván hiện tại.'}
+                            {reserveMultiplier > 1 && activeStake > 0
+                                ? 'Bắt đầu ván mới sẽ tính ván hiện tại là bỏ ván. Hệ thống quyết toán tiền phạt và hoàn phần còn dư.'
+                                : activeStake > 0
+                                  ? `Bắt đầu ván mới sẽ kết thúc ván hiện tại và mất ${coinAmount(activeStake)} đang cược.`
+                                  : 'Bắt đầu ván mới sẽ kết thúc ván hiện tại.'}
                         </Text>
                     )}
                     <FormError message={error} />

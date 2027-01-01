@@ -33,7 +33,9 @@ import {
 import type { VietcoinPlayProps } from '@/components/vietcoin';
 import { useRoomPolling } from '@/hooks/use-room-polling';
 import { index } from '@/routes/games';
-import { index as roomsIndex } from '@/routes/games/lieng/rooms';
+import { PhomTable, PhomRules, PhomPayments } from '@/components/phom/table';
+import { index as phomRooms } from '@/routes/games/phom/rooms';
+import { index as liengRooms } from '@/routes/games/lieng/rooms';
 
 type Action =
     | 'start'
@@ -61,6 +63,8 @@ type Reply = VietcoinPlayProps & {
     errors?: Record<string, string[]>;
 };
 type Props = Reply & {
+    phom: boolean;
+    reserveMultiplier: number;
     csrfToken: string;
     endpoints: Partial<Record<Action, string>>;
 };
@@ -130,6 +134,10 @@ function Rules() {
 }
 
 export default function Lieng(props: Props) {
+    const { phom } = props;
+    const name = phom ? 'Phỏm' : 'Liêng';
+    const roomsIndex = phom ? phomRooms : liengRooms;
+    const gameType = phom ? 'phom' : 'lieng';
     const { auth, vietcoinBalance } = usePage().props;
     const [game, setGame] = useState(props.game);
     const [room, setRoom] = useState(props.room);
@@ -141,7 +149,7 @@ export default function Lieng(props: Props) {
     const [dismissed, setDismissed] = useState(false);
     const [revealedResult, setRevealedResult] = useState<string>();
     const vietcoin = usePlayVietcoin(props);
-    const graphics = useGameGraphics('lieng');
+    const graphics = useGameGraphics(gameType);
     const audio = useLiengSound();
     const remaining = useTurnClock(unavailable ? null : game, () =>
         audio.playSound('tick'),
@@ -224,6 +232,10 @@ export default function Lieng(props: Props) {
             audio.playSound('deal', { delay: 0.35, pan: 0.26 });
         } else if (reply.game && game && reply.game.version > game.version) {
             const move = reply.game.lastMove;
+            if (reply.game.phom)
+                audio.playSound(
+                    reply.game.phom.action === 'take' ? 'call' : 'deal',
+                );
             if (move) {
                 const distance =
                     (move.seat - (game.viewer ?? 0) + game.seats.length) %
@@ -430,13 +442,19 @@ export default function Lieng(props: Props) {
             ? {
                   id: game.id,
                   outcome: game.result.outcome,
-                  reason:
-                      game.winner !== game.viewer &&
-                      game.seats[game.viewer].awarded > 0
-                          ? `${game.seats[game.winner].name} thắng quỹ chính. Bạn nhận phần thưởng từ quỹ phụ.`
-                          : game.showdown
-                            ? `${game.seats[game.winner].name} có bộ mạnh nhất · ${game.seats[game.winner].rank}`
-                            : `${game.seats[game.winner].name} là người còn bài cuối cùng.`,
+                  reason: game.phom
+                      ? game.seats[game.winner].name +
+                        (game.phom.u ? ' ù' : ' về nhất') +
+                        ' · Bạn hạng ' +
+                        game.phom.details[game.viewer].place +
+                        ' · ' +
+                        game.seats[game.viewer].rank
+                      : game.winner !== game.viewer &&
+                          game.seats[game.viewer].awarded > 0
+                        ? `${game.seats[game.winner].name} thắng quỹ chính. Bạn nhận phần thưởng từ quỹ phụ.`
+                        : game.showdown
+                          ? `${game.seats[game.winner].name} có bộ mạnh nhất · ${game.seats[game.winner].rank}`
+                          : `${game.seats[game.winner].name} là người còn bài cuối cùng.`,
               }
             : null;
     const resultId = result?.id;
@@ -464,24 +482,25 @@ export default function Lieng(props: Props) {
     }, [resultId, showdown]);
 
     return (
-        <ArcadeLayout title="Liêng" activePage="games" boardPage>
+        <ArcadeLayout title={name} activePage="games" boardPage>
             <section
                 className="lieng-page"
                 aria-labelledby="arcade-match-title"
             >
                 <MatchHeader
-                    name="Liêng"
+                    name={name}
                     backHref={room ? roomsIndex.url() : index.url()}
                     backLabel={room ? 'Về sảnh' : 'Game Online'}
                     roomsHref={roomsIndex.url()}
                     online={Boolean(room)}
                 >
-                    <Rules />
-                    <GraphicsControls game="lieng" graphics={graphics} />
-                    <AudioControls sound={audio} gameName="Liêng" />
+                    {phom ? <PhomRules /> : <Rules />}
+                    <GraphicsControls game={gameType} graphics={graphics} />
+                    <AudioControls sound={audio} gameName={name} />
                 </MatchHeader>
                 {room?.proposal && !unavailable && (
                     <LiengStakeVote
+                        reserveMultiplier={props.reserveMultiplier}
                         proposal={room.proposal}
                         serverTime={room.serverTime}
                         busy={Boolean(busy || unavailable)}
@@ -515,26 +534,53 @@ export default function Lieng(props: Props) {
                     )}
                 <div className="lieng-layout">
                     <div className="lieng-main">
-                        <LiengTable
-                            game={game}
-                            graphics={graphics}
-                            remaining={remaining}
-                            nextSeconds={nextSeconds}
-                            unavailable={unavailable}
-                        />
-                        {game && (
-                            <LiengBetActions
-                                key={`${game.id}:${game.version}:${game.actions['all-in']}`}
+                        {phom ? (
+                            <PhomTable
+                                key={game?.id}
                                 game={game}
+                                graphics={graphics}
+                                remaining={remaining}
+                                nextSeconds={nextSeconds}
                                 busy={Boolean(
                                     busy ||
                                     unavailable ||
                                     remaining === 0 ||
                                     setup,
                                 )}
-                                error={error}
-                                onPlay={play}
+                                onPlay={(action, card) => {
+                                    if (game)
+                                        void request(room ? 'move' : 'act', {
+                                            id: game.id,
+                                            version: game.version,
+                                            action,
+                                            card,
+                                        });
+                                }}
                             />
+                        ) : (
+                            <>
+                                <LiengTable
+                                    game={game}
+                                    graphics={graphics}
+                                    remaining={remaining}
+                                    nextSeconds={nextSeconds}
+                                    unavailable={unavailable}
+                                />
+                                {game && (
+                                    <LiengBetActions
+                                        key={`${game.id}:${game.version}:${game.actions['all-in']}`}
+                                        game={game}
+                                        busy={Boolean(
+                                            busy ||
+                                            unavailable ||
+                                            remaining === 0 ||
+                                            setup,
+                                        )}
+                                        error={error}
+                                        onPlay={play}
+                                    />
+                                )}
+                            </>
                         )}
                     </div>
                     <aside className="lieng-sidebar">
@@ -554,10 +600,21 @@ export default function Lieng(props: Props) {
                                         until={room.waitingUntil}
                                     />
                                 )}
-                                <VietcoinMatchNotice
-                                    wager={vietcoin.wager}
-                                    guestReward={vietcoin.guestReward}
-                                />
+                                {game?.phom && game.result && game.stake > 0 ? (
+                                    <>
+                                        <Text weight="bold">
+                                            Lãi lỗ{' '}
+                                            {game.result.net > 0 ? '+' : ''}
+                                            {coinAmount(game.result.net)}
+                                        </Text>
+                                        <PhomPayments game={game} />
+                                    </>
+                                ) : (
+                                    <VietcoinMatchNotice
+                                        wager={vietcoin.wager}
+                                        guestReward={vietcoin.guestReward}
+                                    />
+                                )}
                                 <FormError message={error} />
                                 {!room && game?.computerTurn && error && (
                                     <Button
@@ -624,12 +681,15 @@ export default function Lieng(props: Props) {
                     <MatchSetup
                         open
                         busy={busy === 'start'}
-                        name="Liêng"
+                        name={name}
                         initialMode="computer"
                         allowLocal={false}
                         initialColor="w"
                         initialStake={game?.stake}
-                        initialBalanced={game?.balanced ?? true}
+                        initialBalanced={
+                            phom ? undefined : (game?.balanced ?? true)
+                        }
+                        reserveMultiplier={props.reserveMultiplier}
                         roomsHref={roomsIndex.url()}
                         replacing={Boolean(game && game.winner === null)}
                         activeStake={game?.stake ? game.seats[0].paid : 0}
@@ -647,7 +707,7 @@ export default function Lieng(props: Props) {
                             ? result
                             : null
                     }
-                    wager={vietcoin.wager}
+                    wager={phom ? null : vietcoin.wager}
                     guestReward={
                         result?.outcome === 'win' ? vietcoin.guestReward : null
                     }
@@ -663,7 +723,8 @@ export default function Lieng(props: Props) {
                                 {coinAmount(game.result.net)}
                             </Text>
                         )}
-                        {returned > 0 && game && (
+                        {phom && game && <PhomPayments game={game} />}
+                        {!phom && returned > 0 && game && (
                             <Text size="sm">
                                 Đã hoàn{' '}
                                 {game.stake > 0
@@ -699,7 +760,7 @@ export default function Lieng(props: Props) {
                     </Stack>
                 </GameResultDialog>
                 <Modal
-                    title="Bạn đã rời phòng Liêng"
+                    title={'Bạn đã rời phòng ' + name}
                     description="Chủ phòng đã mời bạn rời bàn trước ván tiếp theo."
                     open={kicked}
                     onOpenChange={(open) => {

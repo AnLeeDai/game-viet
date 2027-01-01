@@ -3,11 +3,16 @@
 namespace App\Models;
 
 use App\Lieng\Hand;
+use App\Phom\Hand as PhomHand;
+use App\Phom\Settlement;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 
 /**
  * @phpstan-import-type State from Hand
+ * @phpstan-import-type State from PhomHand as PhomState
+ *
+ * @property string $game
  *
  * @phpstan-type Member array{id: int, name: string, ready: bool, seen: int}
  * @phpstan-type Proposal array{id: string, stake: int, endsAt: int, votes: array<int, bool|null>}
@@ -20,7 +25,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property bool $balanced
  * @property int $stake
  * @property list<Member> $members
- * @property ?State $hand
+ * @property State|PhomState|null $hand
  * @property ?Settings $table_settings
  * @property ?CarbonImmutable $waiting_until
  */
@@ -30,7 +35,7 @@ final class LiengRoom extends Model
 
     public const WAITING_MINUTES = 30;
 
-    protected $fillable = ['code', 'name', 'is_public', 'balanced', 'stake', 'members', 'hand', 'waiting_until'];
+    protected $fillable = ['game', 'code', 'name', 'is_public', 'balanced', 'stake', 'members', 'hand', 'waiting_until'];
 
     protected function casts(): array
     {
@@ -40,9 +45,9 @@ final class LiengRoom extends Model
         ];
     }
 
-    public function match(): ?Hand
+    public function match(): Hand|PhomHand|null
     {
-        return $this->hand === null ? null : new Hand($this->hand);
+        return $this->hand === null ? null : Hand::restore($this->hand);
     }
 
     public function memberIndex(int $id): ?int
@@ -83,7 +88,7 @@ final class LiengRoom extends Model
 
     public function requiredBalance(): int
     {
-        return $this->stake;
+        return $this->stake * ($this->game === 'phom' ? Settlement::RESERVE : 1);
     }
 
     public function acceptsFunding(): bool
@@ -101,9 +106,9 @@ final class LiengRoom extends Model
     {
         return [
             'code' => $this->code, 'name' => $this->name, 'public' => $this->is_public,
-            'stake' => $this->stake, 'balanced' => $this->balanced, 'status' => $this->status(),
-            'occupied' => $this->occupied(), 'capacity' => Hand::MAX_SEATS,
-            'href' => route('games.lieng.rooms.show', $this->code, absolute: false),
+            'stake' => $this->stake, ...($this->game === 'phom' ? ['phom' => true] : ['balanced' => $this->balanced]), 'status' => $this->status(),
+            'occupied' => $this->occupied(), 'capacity' => $this->game === 'phom' ? PhomHand::MAX_SEATS : Hand::MAX_SEATS,
+            'href' => route('games.'.($this->game ?? 'lieng').'.rooms.show', $this->code, absolute: false),
         ];
     }
 }

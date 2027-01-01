@@ -134,7 +134,7 @@ export function AccountSync({
 
         function restoreMatch() {
             if (
-                !/^\/game-online\/(co-vua|co-tuong|bi-a|lieng)(?:\/phong\/[A-Z0-9]{8})?\/?$/.test(
+                !/^\/game-online\/(co-vua|co-tuong|bi-a|lieng|phom)(?:\/phong\/[A-Z0-9]{8})?\/?$/.test(
                     window.location.pathname,
                 )
             ) {

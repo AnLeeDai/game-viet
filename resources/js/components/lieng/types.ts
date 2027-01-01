@@ -13,7 +13,36 @@ export type Seat = {
     rank: string | null;
 };
 
+export type PhomAction = 'draw' | 'take' | 'discard';
 export type LiengGame = {
+    phom?: {
+        stock: number;
+        groups: number[][];
+        picked: number | null;
+        top: number | null;
+        from: number | null;
+        action: PhomAction | null;
+        canDraw: boolean;
+        canTake: boolean;
+        discardable: number[];
+        u: boolean;
+        liable: number | null;
+        details: {
+            taken: number[];
+            discards: number[];
+            count: number;
+            place: number | null;
+            melds: number[][];
+            sent: number[][];
+            dead: number[];
+        }[];
+        payments: {
+            from: number;
+            to: number;
+            reason: string;
+            amount: number;
+        }[];
+    };
     balanced: boolean;
     id: string;
     mode: 'computer' | 'online';
@@ -38,6 +67,7 @@ export type LiengGame = {
 };
 
 export type LiengRoom = {
+    phom?: boolean;
     revision: string | null;
     code: string;
     name: string;

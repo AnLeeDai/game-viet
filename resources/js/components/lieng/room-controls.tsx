@@ -104,9 +104,13 @@ export function LiengRoomControls({
                         : 'Cọc ván tiếp theo 0 Vietcoin'}
                 </Text>
                 <Text size="sm" weight="semibold">
-                    {room.balanced
-                        ? 'Cân bằng · Tối đa 3 lần cọc mỗi ghế'
-                        : 'Theo ví · Máy tối đa 3 lần cọc'}
+                    {room.phom
+                        ? 'Giữ trước ' +
+                          coinAmount(room.funding.required) +
+                          ' mỗi ghế'
+                        : room.balanced
+                          ? 'Cân bằng · Tối đa 3 lần cọc mỗi ghế'
+                          : 'Theo ví · Máy tối đa 3 lần cọc'}
                 </Text>
                 {room.notice && (
                     <Text size="sm" role="status">
@@ -314,8 +318,12 @@ export function LiengRoomControls({
                 )}
                 {room.status === 'playing' ? (
                     <Modal
-                        title="Rời ván Liêng?"
-                        description="Phần đã góp sẽ nằm lại trong tổng cược. Bài đã tất tay vẫn được so khi ván kết thúc."
+                        title={room.phom ? 'Rời ván Phỏm?' : 'Rời ván Liêng?'}
+                        description={
+                            room.phom
+                                ? 'Bạn bị xử bỏ ván và vẫn phải thanh toán các khoản phạt khi ván kết thúc.'
+                                : 'Phần đã góp sẽ nằm lại trong tổng cược. Bài đã tất tay vẫn được so khi ván kết thúc.'
+                        }
                         trigger={leave}
                         footer={
                             <ModalClose asChild>

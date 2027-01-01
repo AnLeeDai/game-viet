@@ -21,4 +21,9 @@ return [
         'category' => 'Bài',
         'description' => 'Chơi Liêng ba lá, đấu với 5 máy hoặc mời bạn vào phòng tối đa 6 người.',
     ],
+    'phom' => [
+        'title' => 'Phỏm',
+        'category' => 'Bài',
+        'description' => 'Ăn bài, hạ phỏm và gửi bài để về nhất. Đấu với 3 máy hoặc lập bàn 2 đến 4 người.',
+    ],
 ];

@@ -121,7 +121,7 @@ export function StakeInput({
                 error={error}
                 description={
                     reserveMultiplier > 1
-                        ? `Tất tay tối đa ${reserveMultiplier} lần mức cọc. Số dư ${coinAmount(vietcoinBalance ?? 0)}.`
+                        ? `Giữ trước ${reserveMultiplier} lần mức cọc mỗi ghế. Số dư ${coinAmount(vietcoinBalance ?? 0)}.`
                         : `Số dư ${coinAmount(vietcoinBalance ?? 0)}`
                 }
             />

@@ -1,0 +1,452 @@
+import {
+    ArrowDownToLine,
+    ArrowUpFromLine,
+    Bot,
+    CircleHelp,
+    Hand,
+    Layers,
+    UserRound,
+} from 'lucide-react';
+import { useState } from 'react';
+import type { CSSProperties } from 'react';
+import { Button, Modal, Stack, Text } from '@/components';
+import { sceneBackdrop } from '@/components/arcade/scene-backdrop';
+import type { GraphicsPreferences } from '@/components/chess/graphics-preferences';
+import { PlayingCard } from '@/components/lieng/table';
+import type { LiengGame, PhomAction } from '@/components/lieng/types';
+import { coinAmount } from '@/components/vietcoin';
+
+export function PhomRules() {
+    return (
+        <Modal
+            title="Luật Phỏm"
+            trigger={
+                <Button
+                    size="sm"
+                    variant="outline"
+                    iconOnly
+                    icon={CircleHelp}
+                    aria-label="Luật Phỏm"
+                />
+            }
+        >
+            <Stack gap="sm">
+                <Text size="sm">
+                    Bàn 2–4 người. Người đi đầu cầm 10 lá và đánh trước, các ghế
+                    khác nhận 9 lá. Đến lượt, ăn lá vừa đánh hoặc bốc một lá từ
+                    nọc rồi chọn lá để đánh.
+                </Text>
+                <Text size="sm">
+                    Phỏm gồm 3–4 lá cùng số hoặc ít nhất 3 lá liên tiếp cùng
+                    chất. Át tính 1, J, Q, K tính 11, 12, 13. Mỗi lá ăn phải nằm
+                    trong một phỏm riêng. Lá có chữ Ăn hoặc Giữ cần được giữ
+                    lại.
+                </Text>
+                <Text size="sm">
+                    Mỗi người đánh 4 lượt, không tái. Lượt cuối tự hạ phỏm và
+                    gửi bài vào phỏm đã hạ nếu bạn có phỏm. Hết bài rác là ù.
+                    Nếu không ai ù, ít điểm rác nhất thắng. Bằng điểm ưu tiên
+                    người hạ trước. Không có phỏm là móm.
+                </Text>
+                <Text size="sm" weight="bold">
+                    Mỗi ghế giữ trước 15 lần mức cọc. Tiền dư được hoàn sau ván.
+                </Text>
+                <Text size="sm">
+                    Hạng 2, 3, 4 trả người nhất lần lượt 1, 2, 3 cọc. Móm hoặc
+                    bỏ ván trả 4 cọc thay tiền hạng. Khi có người ù, mỗi đối thủ
+                    trả 5 cọc thay tiền hạng. Người bị ăn lá thứ tư trả thêm 1
+                    cọc cho người ăn.
+                </Text>
+                <Text size="sm">
+                    Nếu người ù đã ăn chốt hoặc ăn 3 lá của cùng một người,
+                    người đó đền 5 cọc cho mỗi ghế thua, tối đa 15 cọc, đã gồm
+                    chốt của họ. Bàn không cược chỉ tính điểm.
+                </Text>
+                <Text size="sm">
+                    Mỗi thao tác online có 25 giây. Hết giờ, máy tự bốc hoặc
+                    đánh. Bạn có 90 giây để kết nối lại phòng online. Tải lại
+                    trang khi đang đấu máy có cược sẽ tính là bỏ ván.
+                </Text>
+            </Stack>
+        </Modal>
+    );
+}
+
+export function PhomPayments({ game }: { game: LiengGame }) {
+    const p = game.phom;
+    const mine = game.viewer;
+    if (!p || mine === null || game.winner === null) return null;
+    const amount = (n: number) => (game.stake ? coinAmount(n) : n + ' điểm');
+    return (
+        <Stack gap="xs">
+            {p.payments.map(({ from, to, amount: value, reason }, i) => (
+                <Text
+                    key={i}
+                    size="sm"
+                    weight={from === mine || to === mine ? 'bold' : 'regular'}
+                >
+                    {from === mine ? 'Bạn' : game.seats[from].name} →{' '}
+                    {to === mine ? 'Bạn' : game.seats[to].name} · {reason} ·{' '}
+                    {amount(value)}
+                </Text>
+            ))}
+            {game.stake > 0 && (
+                <Text size="sm" tone="muted">
+                    Giữ trước {amount(game.seats[mine].paid)} · Hoàn dư{' '}
+                    {amount(game.seats[mine].returned)}
+                </Text>
+            )}
+        </Stack>
+    );
+}
+
+function MiniCards({
+    cards,
+    muted = [],
+}: {
+    cards: number[];
+    muted?: number[];
+}) {
+    return (
+        <span className="phom-mini">
+            {cards.map((c) => (
+                <span key={c} data-taken={muted.includes(c) || undefined}>
+                    <PlayingCard card={c} aceLow />
+                </span>
+            ))}
+        </span>
+    );
+}
+
+type Props = {
+    game: LiengGame | null;
+    graphics: GraphicsPreferences;
+    busy: boolean;
+    remaining?: number;
+    nextSeconds?: number;
+    onPlay: (action: PhomAction, card?: number) => void;
+};
+export function PhomTable({
+    game,
+    graphics,
+    busy,
+    remaining,
+    nextSeconds,
+    onPlay,
+}: Props) {
+    const [selected, select] = useState<number>();
+    const [grouped, setGrouped] = useState(true);
+    const p = game?.phom;
+    const viewer = game?.viewer ?? 0;
+    const own = game?.seats[viewer];
+    const mine = p?.details[viewer];
+    const sets = grouped && p ? p.groups.flat() : [];
+    const cards = [
+        ...sets,
+        ...(own?.cards ?? []).filter((c) => !sets.includes(c)),
+    ];
+    const completed = game?.winner != null;
+    const active = game && !completed && game.turn === game.viewer;
+    const discard = Boolean(p?.discardable.length);
+    const canSend = selected !== undefined && p?.discardable.includes(selected);
+    const taken = p?.details.flatMap((s) => s.taken);
+    const instruction = !game
+        ? 'Chờ chia bài'
+        : completed
+          ? nextSeconds === undefined
+              ? 'Đã kết thúc ván'
+              : 'Ván mới sau ' + nextSeconds + ' giây'
+          : !active
+            ? 'Đến lượt ' + game.seats[game.turn].name
+            : discard
+              ? mine?.discards.length === 3
+                  ? 'Đánh chốt · Tự hạ và gửi bài'
+                  : 'Chọn một lá để đánh'
+              : p?.canTake
+                ? 'Ăn bài hoặc bốc nọc'
+                : 'Bốc một lá từ nọc';
+    return (
+        <>
+            <section
+                className="lieng-stage phom-stage"
+                aria-label="Bàn Phỏm"
+                data-board={graphics.board}
+                data-pieces={graphics.pieces}
+                data-detail={graphics.detail}
+                style={
+                    {
+                        '--arcade-scene': sceneBackdrop(graphics.backdrop),
+                    } as CSSProperties
+                }
+            >
+                <div className="lieng-felt" />
+                {game && p && mine ? (
+                    <>
+                        <div className="phom-opponents">
+                            {game.seats.map((_, offset) => {
+                                const index =
+                                    (viewer + offset + 1) % game.seats.length;
+                                if (index === viewer) return null;
+                                const seat = game.seats[index];
+                                const info = p.details[index];
+                                const Icon = seat.bot ? Bot : UserRound;
+                                return (
+                                    <section
+                                        key={index}
+                                        className="phom-seat"
+                                        data-active={
+                                            (!completed &&
+                                                game.turn === index) ||
+                                            index === game.winner ||
+                                            undefined
+                                        }
+                                    >
+                                        <strong>
+                                            <Icon aria-hidden size={14} />
+                                            <span>{seat.name}</span>
+                                        </strong>
+                                        <span>
+                                            {seat.folded
+                                                ? 'Bỏ ván'
+                                                : completed
+                                                  ? '#' +
+                                                    info.place +
+                                                    ' · ' +
+                                                    seat.rank
+                                                  : info.melds.length
+                                                    ? 'Đã hạ'
+                                                    : info.discards.length === 4
+                                                      ? 'Đã đánh chốt'
+                                                      : info.count +
+                                                        ' lá · ' +
+                                                        info.discards.length +
+                                                        '/4'}
+                                        </span>
+                                        {!completed &&
+                                            !seat.folded &&
+                                            info.discards.length === 0 && (
+                                                <span
+                                                    className="phom-backs"
+                                                    aria-hidden="true"
+                                                >
+                                                    {Array.from(
+                                                        { length: info.count },
+                                                        (_, n) => (
+                                                            <PlayingCard
+                                                                key={n}
+                                                                card={null}
+                                                            />
+                                                        ),
+                                                    )}
+                                                </span>
+                                            )}
+                                        {!completed && (
+                                            <MiniCards
+                                                cards={info.discards}
+                                                muted={taken}
+                                            />
+                                        )}
+                                        {!completed &&
+                                            info.taken.length > 0 && (
+                                                <span className="phom-row">
+                                                    Ăn{' '}
+                                                    <MiniCards
+                                                        cards={info.taken}
+                                                    />
+                                                </span>
+                                            )}
+                                        {info.melds.map((group) => (
+                                            <MiniCards
+                                                key={group[0]}
+                                                cards={group}
+                                            />
+                                        ))}
+                                        {info.sent.flat().length > 0 && (
+                                            <span>
+                                                Gửi{' '}
+                                                <MiniCards
+                                                    cards={info.sent.flat()}
+                                                />
+                                            </span>
+                                        )}
+                                        {completed && info.dead.length > 0 && (
+                                            <MiniCards cards={info.dead} />
+                                        )}
+                                    </section>
+                                );
+                            })}
+                        </div>
+                        <div className="phom-center">
+                            <div>
+                                <button
+                                    type="button"
+                                    className="phom-pile"
+                                    aria-label="Bốc bài từ nọc"
+                                    disabled={busy || !p.canDraw}
+                                    onClick={() => onPlay('draw')}
+                                >
+                                    <PlayingCard card={null} />
+                                </button>
+                                <span>Nọc · {p.stock}</span>
+                            </div>
+                            <div>
+                                <button
+                                    type="button"
+                                    className="phom-pile"
+                                    aria-label="Ăn lá vừa đánh"
+                                    disabled={busy || !p.canTake}
+                                    onClick={() => onPlay('take')}
+                                >
+                                    {p.top === null ? (
+                                        <Layers size={26} aria-hidden />
+                                    ) : (
+                                        <PlayingCard
+                                            key={p.top}
+                                            card={p.top}
+                                            aceLow
+                                        />
+                                    )}
+                                </button>
+                                <span>
+                                    {p.from === null
+                                        ? 'Bài đánh'
+                                        : p.details[p.from].discards.length ===
+                                            4
+                                          ? 'Lá chốt'
+                                          : 'Vừa đánh'}
+                                </span>
+                            </div>
+                        </div>
+                        <div
+                            className="phom-hint"
+                            role="status"
+                            data-active={active || undefined}
+                        >
+                            {instruction}
+                            {remaining !== undefined && !completed
+                                ? ' · ' + remaining + 's'
+                                : ''}
+                        </div>
+                        <div className="phom-hand" aria-label="Bài của bạn">
+                            {cards.map((card) => {
+                                const locked =
+                                    discard && !p.discardable.includes(card);
+                                const captured = mine.taken.includes(card);
+                                return (
+                                    <button
+                                        type="button"
+                                        key={card}
+                                        disabled={busy || !discard || locked}
+                                        aria-pressed={
+                                            discard && selected === card
+                                        }
+                                        onClick={() =>
+                                            select(
+                                                selected === card
+                                                    ? undefined
+                                                    : card,
+                                            )
+                                        }
+                                        data-meld={
+                                            sets.includes(card) || undefined
+                                        }
+                                        data-picked={
+                                            p.picked === card || undefined
+                                        }
+                                        data-locked={locked || undefined}
+                                        data-dead={
+                                            mine.dead.includes(card) ||
+                                            undefined
+                                        }
+                                    >
+                                        <PlayingCard card={card} aceLow />
+                                        {(captured || locked) && (
+                                            <small>
+                                                {captured ? 'Ăn' : 'Giữ'}
+                                            </small>
+                                        )}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                        <div className="phom-row">
+                            <strong>
+                                {completed
+                                    ? 'Hạng ' + mine.place + ' · ' + own?.rank
+                                    : 'Đã đánh ' + mine.discards.length + '/4'}
+                            </strong>
+                            {p.groups.length > 0 && !completed && (
+                                <button
+                                    type="button"
+                                    className="phom-sort"
+                                    aria-pressed={grouped}
+                                    onClick={() => setGrouped(!grouped)}
+                                >
+                                    {grouped ? 'Xếp theo số' : 'Xếp phỏm'}
+                                </button>
+                            )}
+                            <MiniCards cards={mine.discards} muted={taken} />
+                            {game.stake > 0 && (
+                                <span>Cọc {coinAmount(game.stake)}</span>
+                            )}
+                        </div>
+                        {mine.melds.length > 0 && (
+                            <div className="phom-row">
+                                Phỏm{' '}
+                                {mine.melds.map((group) => (
+                                    <MiniCards key={group[0]} cards={group} />
+                                ))}
+                                {mine.sent.length > 0 && (
+                                    <>
+                                        Gửi{' '}
+                                        <MiniCards cards={mine.sent.flat()} />
+                                    </>
+                                )}
+                            </div>
+                        )}
+                    </>
+                ) : (
+                    <div className="phom-preview">
+                        <div>
+                            {[19, 23, 27].map((card) => (
+                                <PlayingCard key={card} card={card} aceLow />
+                            ))}
+                        </div>
+                        <strong>Phỏm</strong>
+                        <span>2 – 4 người · 4 lượt đánh</span>
+                    </div>
+                )}
+            </section>
+            {game && p && !completed && (
+                <div className="phom-actions">
+                    <Button
+                        size="sm"
+                        variant={p.canDraw ? 'primary' : 'outline'}
+                        disabled={!p.canDraw || busy}
+                        icon={ArrowDownToLine}
+                        onClick={() => onPlay('draw')}
+                    >
+                        Bốc nọc
+                    </Button>
+                    <Button
+                        size="sm"
+                        variant={p.canTake ? 'secondary' : 'outline'}
+                        disabled={!p.canTake || busy}
+                        icon={Hand}
+                        onClick={() => onPlay('take')}
+                    >
+                        Ăn bài
+                    </Button>
+                    <Button
+                        size="sm"
+                        disabled={!canSend || busy}
+                        icon={ArrowUpFromLine}
+                        onClick={() => onPlay('discard', selected)}
+                    >
+                        Đánh
+                    </Button>
+                </div>
+            )}
+        </>
+    );
+}

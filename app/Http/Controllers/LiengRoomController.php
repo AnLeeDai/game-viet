@@ -20,6 +20,8 @@ use Inertia\Response;
 
 final class LiengRoomController extends Controller
 {
+    use CardGame;
+
     public function __construct(
         private readonly Vietcoin $wallet,
         private readonly Rooms $rooms,
@@ -30,17 +32,17 @@ final class LiengRoomController extends Controller
     {
         $user = $this->user($request);
         $invite = $request->query('ma');
-        $mine = LiengRoom::query()->whereJsonContains('members', [['id' => $user->id]])
+        $mine = LiengRoom::query()->where('game', $this->game())->whereJsonContains('members', [['id' => $user->id]])
             ->latest('updated_at')->limit(12)->get()->filter(fn (LiengRoom $room): bool => $room->status() !== 'closed');
-        $rooms = LiengRoom::query()->where('is_public', true)->where('waiting_until', '>', now())
+        $rooms = LiengRoom::query()->where('game', $this->game())->where('is_public', true)->where('waiting_until', '>', now())
             ->latest('id')->limit(30)->get()
-            ->filter(fn (LiengRoom $room): bool => $room->memberIndex($user->id) === null && $room->occupied() < Hand::MAX_SEATS);
+            ->filter(fn (LiengRoom $room): bool => $room->memberIndex($user->id) === null && $room->occupied() < $this->capacity());
 
-        return Inertia::render('lieng-rooms', [
+        return Inertia::render('lieng-rooms', [...$this->cardProps(),
             'rooms' => $rooms->map->summary()->values(),
             'mine' => $mine->map->summary()->values(),
             'invite' => is_string($invite) && preg_match('/^[A-Z0-9]{8}$/D', $invite) === 1 ? $invite : '',
-            'roomUnavailable' => $request->session()->get('lieng.roomUnavailable') === true,
+            'roomUnavailable' => $request->session()->get($this->game().'.roomUnavailable') === true,
             'csrfToken' => $request->session()->token(),
             'endpoints' => $this->endpoints(['create', 'join']),
         ]);
@@ -54,8 +56,9 @@ final class LiengRoomController extends Controller
             'stake' => Vietcoin::stakeRules(),
         ]);
         $stake = $data['stake'] ?? 0;
-        $this->wallet->checkBalance($user, $stake);
+        $this->wallet->checkBalance($user, $stake * $this->cardProps()['reserveMultiplier']);
         $room = LiengRoom::query()->create([
+            'game' => $this->game(),
             'code' => Str::upper(Str::random(8)), 'name' => $data['name'], 'is_public' => $data['public'],
             'stake' => $stake, 'balanced' => $data['balanced'] ?? true, 'members' => [$this->newMember($user)], 'waiting_until' => now()->addMinutes(LiengRoom::WAITING_MINUTES),
         ]);
@@ -83,9 +86,9 @@ final class LiengRoomController extends Controller
                 return response()->json($room->summary());
             }
             if ($room->wasKicked($user->id)) {
-                return response()->json(['kicked' => true, 'message' => 'Chủ phòng đã mời bạn rời bàn Liêng.'], 403);
+                return response()->json(['kicked' => true, 'message' => 'Chủ phòng đã mời bạn rời bàn.'], 403);
             }
-            if ($room->status() === 'playing' || $room->occupied() >= Hand::MAX_SEATS || $room->settings()['proposal'] !== null) {
+            if ($room->status() === 'playing' || $room->occupied() >= $this->capacity() || $room->settings()['proposal'] !== null) {
                 throw ValidationException::withMessages(['code' => 'Phòng đã đầy, đang chơi hoặc đang biểu quyết.']);
             }
             if (($data['preview'] ?? false) || ! isset($data['stake']) || $room->stake !== $data['stake']) {
@@ -106,16 +109,16 @@ final class LiengRoomController extends Controller
         return DB::transaction(function () use ($request, $code, $user): Response|RedirectResponse {
             $room = $this->find($code);
             if ($room === null || ! $this->rooms->tick($room)) {
-                return to_route('games.lieng.rooms.index')->with('lieng.roomUnavailable', true);
+                return to_route('games.'.$this->game().'.rooms.index')->with($this->game().'.roomUnavailable', true);
             }
             if ($room->memberIndex($user->id) === null) {
                 return $room->wasKicked($user->id)
-                    ? to_route('games.lieng.rooms.index')->with('lieng.roomUnavailable', true)
-                    : to_route('games.lieng.rooms.index', ['ma' => $code]);
+                    ? to_route('games.'.$this->game().'.rooms.index')->with($this->game().'.roomUnavailable', true)
+                    : to_route('games.'.$this->game().'.rooms.index', ['ma' => $code]);
             }
             $this->touch($room, $user);
 
-            return Inertia::render('lieng', $this->payload($request, $room, $user) + [
+            return Inertia::render('lieng', $this->payload($request, $room, $user) + [...$this->cardProps(),
                 'csrfToken' => $request->session()->token(),
                 'endpoints' => $this->endpoints(['sync', 'ready', 'deal', 'move', 'leave', 'propose', 'vote', 'request-stake', 'bots', 'kick', 'loan', 'loan-reply', 'loan-request'], $code),
             ]);
@@ -127,7 +130,7 @@ final class LiengRoomController extends Controller
         $revision = $request->input('revision');
         if (is_string($revision) && $revision !== '') {
             $user = $this->user($request);
-            $room = LiengRoom::query()->where('code', $code)->first();
+            $room = LiengRoom::query()->where('game', $this->game())->where('code', $code)->first();
             if ($room !== null && $revision === $this->syncRevision($room, $user->id)) {
                 return response()->json(null, 204, ['Cache-Control' => 'private, no-store']);
             }
@@ -205,7 +208,7 @@ final class LiengRoomController extends Controller
 
     public function move(Request $request, string $code): JsonResponse
     {
-        $data = $request->validate(LiengController::moveRules());
+        $data = $request->validate(LiengController::moveRules(phom: $this->phom()));
 
         return $this->operate($request, $code, function (LiengRoom $room, User $user) use ($data): ?int {
             $hand = $room->match();
@@ -214,7 +217,7 @@ final class LiengRoomController extends Controller
             }
             $seat = $hand->viewersSeat($user->id);
             abort_if($seat === null, 403);
-            $this->wallet->playLieng($hand, $seat, $data['action'], $data['amount'] ?? null);
+            $this->wallet->playLieng($hand, $seat, $data['action'], $data['card'] ?? $data['amount'] ?? null);
             $this->rooms->saveHand($room, $hand);
 
             return null;
@@ -278,8 +281,8 @@ final class LiengRoomController extends Controller
 
         return $this->operate($request, $code, function (LiengRoom $room, User $user, int $member) use ($data): null {
             abort_unless($member === 0, 403);
-            if ($data['count'] + count($room->members) > Hand::MAX_SEATS) {
-                throw ValidationException::withMessages(['count' => 'Bàn Liêng có tối đa sáu ghế.']);
+            if ($this->capacity() < $data['count'] + count($room->members)) {
+                throw ValidationException::withMessages(['count' => 'Bàn có tối đa '.$this->capacity().' ghế.']);
             }
             $settings = $room->settings();
             $settings['bots'] = $data['count'];
@@ -415,16 +418,16 @@ final class LiengRoomController extends Controller
 
         return DB::transaction(function () use ($request, $code, $user, $action): JsonResponse {
             $room = $this->find($code);
-            $leaving = $request->routeIs('games.lieng.rooms.leave');
+            $leaving = $request->routeIs('games.'.$this->game().'.rooms.leave');
             if ($room === null || ! $this->rooms->tick($room, autoDeal: ! $leaving)) {
                 return response()->json(['message' => 'Phòng này đã được dọn.'], 404);
             }
             $member = $room->memberIndex($user->id);
             if ($member === null && $room->wasKicked($user->id)) {
-                return response()->json(['kicked' => true, 'message' => 'Chủ phòng đã mời bạn rời bàn Liêng.'], 403);
+                return response()->json(['kicked' => true, 'message' => 'Chủ phòng đã mời bạn rời bàn.'], 403);
             }
             abort_if($member === null, 403);
-            if ($room->status() === 'closed' && ! $leaving && ! $request->routeIs('games.lieng.rooms.sync')) {
+            if ($room->status() === 'closed' && ! $leaving && ! $request->routeIs('games.'.$this->game().'.rooms.sync')) {
                 return response()->json($this->payload($request, $room, $user), 409);
             }
             $this->touch($room, $user);
@@ -439,7 +442,7 @@ final class LiengRoomController extends Controller
 
     private function find(string $code): ?LiengRoom
     {
-        return LiengRoom::query()->where('code', $code)->lockForUpdate()->first();
+        return LiengRoom::query()->where('game', $this->game())->where('code', $code)->lockForUpdate()->first();
     }
 
     private function user(Request $request): User
@@ -513,7 +516,7 @@ final class LiengRoomController extends Controller
             }
         }
 
-        $wallet = $this->wallet->liengProps($request, $room->hand['id'] ?? null);
+        $wallet = $this->wallet->liengProps($request, $room->hand['id'] ?? null, $this->game());
 
         return [
             'game' => $hand === null ? null : $this->wallet->liengView($hand, $hand->viewersSeat($user->id)),
@@ -525,7 +528,7 @@ final class LiengRoomController extends Controller
                 'waitingUntil' => $room->waiting_until?->getTimestamp(),
                 'serverTime' => now()->getTimestampMs(),
                 'bots' => $settings['bots'], 'running' => $settings['running'], 'paused' => $settings['paused'],
-                'botSeats' => GameBots::liengSeats($settings['bots']),
+                'botSeats' => GameBots::liengSeats($settings['bots'], $this->game()),
                 'dealAfter' => $settings['dealAfter'] > 0 ? $settings['dealAfter'] : null,
                 'nextAt' => $settings['running'] && ! $settings['paused'] && $proposal === null && $shortages === []
                     && $room->occupied() >= 2 && $nextAt !== null ? max($nextAt, $settings['dealAfter']) : null,
@@ -567,7 +570,7 @@ final class LiengRoomController extends Controller
     {
         $urls = [];
         foreach ($actions as $action) {
-            $urls[$action] = route('games.lieng.rooms.'.$action, $code === null ? [] : ['code' => $code], absolute: false);
+            $urls[$action] = route('games.'.$this->game().'.rooms.'.$action, $code === null ? [] : ['code' => $code], absolute: false);
         }
 
         return $urls;

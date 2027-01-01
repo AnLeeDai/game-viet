@@ -122,7 +122,7 @@ final class Loans
             $borrower->save();
         }
         $transfer = $this->wallet->transfer($lender, (string) Str::uuid(), VietcoinAccount::numberFor($borrower->id),
-            $loan->amount, "Cho vay Vietcoin · bàn Liêng {$room->code}", purpose: 'loan');
+            $loan->amount, 'Cho vay Vietcoin · bàn '.($room->game === 'phom' ? 'Phỏm' : 'Liêng')." {$room->code}", purpose: 'loan');
         $loan->update(['status' => 'active', 'disbursement_id' => $transfer['transfer']->id]);
         $this->pending($room)->where('borrower_id', $borrower->id)->update(['status' => 'cancelled']);
 
@@ -163,7 +163,7 @@ final class Loans
     private function pay(User $borrower, LiengLoan $loan, int $lenderId): void
     {
         $transfer = $this->wallet->transfer($borrower, (string) Str::uuid(), VietcoinAccount::numberFor($lenderId),
-            $loan->amount, "Trả khoản vay Vietcoin · bàn Liêng {$loan->room_code}", purpose: 'repayment');
+            $loan->amount, "Trả khoản vay Vietcoin · bàn bài {$loan->room_code}", purpose: 'repayment');
         $loan->update(['status' => 'repaid', 'repayment_id' => $transfer['transfer']->id]);
     }
 

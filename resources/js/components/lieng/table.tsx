@@ -25,12 +25,18 @@ const ranks = [
     'A',
 ];
 
-function PlayingCard({ card }: { card: number | null }) {
+export function PlayingCard({
+    card,
+    aceLow = false,
+}: {
+    card: number | null;
+    aceLow?: boolean;
+}) {
     if (card === null)
         return <span className="lieng-card" data-back aria-hidden="true" />;
 
     const suit = card % 4;
-    const rank = ranks[Math.floor(card / 4)];
+    const rank = ranks[(Math.floor(card / 4) + (aceLow ? 12 : 0)) % 13];
     return (
         <span
             className="lieng-card"

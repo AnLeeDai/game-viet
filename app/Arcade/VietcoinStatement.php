@@ -64,8 +64,8 @@ final class VietcoinStatement
             if ($wager?->bot_id !== null && $wager->second_user_id === $user->id) {
                 $botNote = GameBots::label($wager->game, $wager->bot_id)." ({$wager->bot_id})";
             } elseif ($entry->kind === 'hold' && $lieng?->bot_count > 0) {
-                $bots = array_map(fn (string $id): string => GameBots::ROSTERS['lieng'][$id] ?? $id, $lieng->bot_ids ?? []);
-                $botNote = "Giữ vốn cho {$lieng->bot_count} máy Liêng".($bots ? ' ('.implode(', ', $bots).')' : '').'. Phần chưa cược được hoàn khi ván kết thúc.';
+                $bots = array_map(fn (string $id): string => GameBots::ROSTERS[$lieng->game][$id] ?? $id, $lieng->bot_ids ?? []);
+                $botNote = "Giữ vốn cho {$lieng->bot_count} máy ".($lieng->game === 'phom' ? 'Phỏm' : 'Liêng').($bots ? ' ('.implode(', ', $bots).')' : '').'. Phần chưa cược được hoàn khi ván kết thúc.';
             }
             $legacyPayout = $entry->kind === 'win' && $entry->counterparty === null;
             $counterparty = $entry->counterparty ?? match ($entry->kind) {
@@ -90,7 +90,7 @@ final class VietcoinStatement
                     : self::party($transfer->recipient_name, $transfer->recipient_id, $transfer->recipient_account),
                 'opponent' => $opponent,
                 'winner' => $lieng?->winner_bot_id !== null
-                    ? self::party(GameBots::label('lieng', $lieng->winner_bot_id), $liengWinner, $accounts->get($liengWinner), $lieng->winner_bot_id)
+                    ? self::party(GameBots::label($lieng->game, $lieng->winner_bot_id), $liengWinner, $accounts->get($liengWinner), $lieng->winner_bot_id)
                     : match ($wager->winner_id ?? ($entry->kind === 'hold' ? null : $liengWinner)) {
                         $user->id => $owner,
                         $opponentId => $opponent,

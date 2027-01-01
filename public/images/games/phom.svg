@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 450" width="800" height="450">
+  <defs>
+    <radialGradient id="felt" cx=".48" cy=".44" r=".66"><stop stop-color="#329476"/><stop offset=".66" stop-color="#105447"/><stop offset="1" stop-color="#041e20"/></radialGradient>
+    <linearGradient id="paper" x2=".85" y2="1"><stop stop-color="#fffdf2"/><stop offset=".68" stop-color="#f7ebd2"/><stop offset="1" stop-color="#d3be93"/></linearGradient>
+    <linearGradient id="gold" x2="1" y2=".4"><stop stop-color="#6b3817"/><stop offset=".45" stop-color="#fac687"/><stop offset="1" stop-color="#75401e"/></linearGradient>
+    <pattern id="weave" patternUnits="userSpaceOnUse" width="5" height="5"><path d="M0 5 5 0M0 0 5 5" stroke="#051b1e" opacity=".19" stroke-width=".7"/></pattern>
+    <filter id="shadow" height="160%" width="170%" x="-30%" y="-25%"><feDropShadow dx="4" dy="12" stdDeviation="11" flood-color="#041413" flood-opacity=".66"/></filter>
+    <path id="heart" d="M0 17C-4 13-20 4-20-7A10.5 10.5 0 0 1 0-12 10.5 10.5 0 0 1 20-7C20 4 4 13 0 17" fill="#b62b28"/>
+    <g id="face"><rect width="186" height="268" rx="12" y="4" fill="#c19665"/><rect width="186" height="268" rx="12" fill="url(#paper)"/><rect width="170" height="252" x="8" y="8" rx="7" fill="none" stroke="#dbbe89"/><use xlink:href="#heart" transform="translate(30 63) scale(.62)"/><use xlink:href="#heart" transform="translate(156 205) scale(-.62)"/></g>
+    <g id="chip"><ellipse rx="47" ry="42" cy="7" fill="#631916"/><ellipse rx="47" ry="42" fill="#aa3422" stroke="#512219" stroke-width="2"/><ellipse rx="41" ry="36" fill="none" stroke="#f8eace" stroke-width="11" stroke-dasharray="14 16"/><ellipse rx="29" ry="25" fill="#832717" stroke="#e4b479" stroke-width="2"/><ellipse rx="22" ry="18" fill="none" stroke="#efa96c" stroke-dasharray="2 4"/></g>
+  </defs>
+  <rect width="800" height="450" fill="url(#felt)"/><rect width="800" height="450" fill="url(#weave)"/>
+  <g fill="none" stroke="url(#gold)"><ellipse cx="410" cy="47" rx="575" ry="435" stroke-width="25"/><ellipse cx="410" cy="47" rx="552" ry="413" stroke-width="3"/><ellipse cx="410" cy="47" rx="544" ry="405"/></g>
+  <g font-family="Georgia,serif" font-size="36" font-weight="bold" text-anchor="middle" fill="#ae2423">
+    <g transform="translate(149 151) rotate(-23)" filter="url(#shadow)"><use xlink:href="#face"/><text x="30" y="43">A</text><use xlink:href="#heart" transform="translate(93 134) scale(2.1)"/></g>
+    <g transform="translate(299 66) rotate(-4)" filter="url(#shadow)"><use xlink:href="#face"/><text x="30" y="43">2</text><use xlink:href="#heart" transform="translate(93 70) scale(1.35)"/><use xlink:href="#heart" transform="translate(93 198) scale(-1.35)"/></g>
+    <g transform="translate(468 73) rotate(17)" filter="url(#shadow)"><use xlink:href="#face"/><text x="30" y="43">3</text><text x="-156" y="-225" transform="rotate(180)">3</text><use xlink:href="#heart" transform="translate(93 64) scale(1.28)"/><use xlink:href="#heart" transform="translate(93 134) scale(1.28)"/><use xlink:href="#heart" transform="translate(93 204) scale(-1.28)"/></g>
+  </g>
+  <g filter="url(#shadow)"><use xlink:href="#chip" x="679" y="324"/><use xlink:href="#chip" x="679" y="314"/><use xlink:href="#chip" x="679" y="304"/><use xlink:href="#chip" x="679" y="294"/><use xlink:href="#chip" x="609" y="358"/></g>
+</svg>

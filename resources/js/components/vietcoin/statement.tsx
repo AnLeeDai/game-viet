@@ -37,6 +37,7 @@ const games = {
     pool: 'Bi-a 8 bóng',
     xiangqi: 'Cờ tướng',
     lieng: 'Liêng',
+    phom: 'Phỏm',
 };
 
 const dateFormat = new Intl.DateTimeFormat('vi-VN', {

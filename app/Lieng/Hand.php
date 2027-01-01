@@ -3,10 +3,13 @@
 namespace App\Lieng;
 
 use App\Arcade\BotPerformance;
+use App\Phom\Hand as PhomHand;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
+ * @phpstan-import-type State from PhomHand as PhomState
+ *
  * @phpstan-type Player array{id: ?int, name: string, bot: bool, botId?: string}
  * @phpstan-type Seat array{id: ?int, name: string, bot: bool, botId?: string, cards: array{int, int, int}, paid: int, folded: bool, acted: bool, action: ?string, allIn?: bool}
  * @phpstan-type State array{id: string, mode: string, stake: int, seats: list<Seat>, turn: int, dealer: int, price: int, version: int, winner: ?int, showdown: bool, deadline: ?int, cap?: int, walletBetting?: bool, balanced?: bool, nextAt?: int, botAt?: int, lastMove?: array{seat: int, action: string}}
@@ -22,6 +25,12 @@ final class Hand
     public const BETWEEN_SECONDS = 8;
 
     private const PRACTICE_STACK = 100;
+
+    /** @param State|PhomState $state */
+    public static function restore(array $state): self|PhomHand
+    {
+        return isset($state['game']) ? new PhomHand($state) : new self($state);
+    }
 
     /** @param State $state */
     public function __construct(private array $state)

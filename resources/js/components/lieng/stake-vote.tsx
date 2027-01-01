@@ -6,10 +6,12 @@ import { useSecondsUntil } from './use-turn-clock';
 
 export function LiengStakeVote({
     proposal,
+    reserveMultiplier = 1,
     serverTime,
     busy,
     onVote,
 }: {
+    reserveMultiplier?: number;
     proposal: NonNullable<LiengRoom['proposal']>;
     serverTime: number;
     busy: boolean;
@@ -22,6 +24,12 @@ export function LiengStakeVote({
                 <Text weight="bold">
                     Tăng cọc lên {coinAmount(proposal.stake)}
                 </Text>
+                {reserveMultiplier > 1 && (
+                    <Text size="sm">
+                        Mỗi ghế giữ trước{' '}
+                        {coinAmount(proposal.stake * reserveMultiplier)}.
+                    </Text>
+                )}
                 <Text size="sm">Áp dụng từ ván sau nếu quá nửa đồng ý.</Text>
                 <Text size="sm" tone="muted">
                     Đồng ý {proposal.yes} · Từ chối {proposal.no} · Chưa trả lời{' '}

@@ -93,34 +93,36 @@ Route::prefix('/game-online/co-tuong')->name('games.xiangqi.')->group(function (
         });
     });
 });
-Route::prefix('/game-online/lieng')->name('games.lieng.')->group(function () {
-    Route::get('/', [LiengController::class, 'show'])->name('play')->block(10, 5);
-    Route::post('/new', [LiengController::class, 'start'])->name('start')->block(10, 5);
-    Route::post('/act', [LiengController::class, 'act'])->name('act')->block(10, 5);
-    Route::post('/next', [LiengController::class, 'next'])->name('next')->block(10, 5);
-    Route::post('/leave', [LiengController::class, 'leave'])->name('leave')->block(10, 5);
-    Route::prefix('phong')->name('rooms.')->middleware('auth')->controller(LiengRoomController::class)->group(function () {
-        Route::get('/', 'index')->name('index');
-        Route::post('/', 'create')->name('create')->middleware('throttle:12,1,lieng-create');
-        Route::post('/vao', 'join')->name('join')->middleware('throttle:30,1,lieng-join');
-        Route::prefix('{code}')->where(['code' => '[A-Z0-9]{8}'])->group(function () {
-            Route::get('/', 'show')->name('show');
-            Route::post('/sync', 'sync')->name('sync');
-            Route::post('/ready', 'ready')->name('ready');
-            Route::post('/deal', 'deal')->name('deal');
-            Route::post('/move', 'move')->name('move');
-            Route::post('/leave', 'leave')->name('leave');
-            Route::post('/propose', 'propose')->name('propose');
-            Route::post('/vote', 'vote')->name('vote');
-            Route::post('/request-stake', 'requestStake')->name('request-stake');
-            Route::post('/bots', 'bots')->name('bots');
-            Route::post('/kick', 'kick')->name('kick');
-            Route::post('/loan', 'loan')->name('loan');
-            Route::post('/loan-reply', 'loanReply')->name('loan-reply');
-            Route::post('/loan-request', 'requestLoan')->name('loan-request');
+foreach (['lieng', 'phom'] as $game) {
+    Route::prefix('/game-online/'.$game)->name('games.'.$game.'.')->group(function () {
+        Route::get('/', [LiengController::class, 'show'])->name('play')->block(10, 5);
+        Route::post('/new', [LiengController::class, 'start'])->name('start')->block(10, 5);
+        Route::post('/act', [LiengController::class, 'act'])->name('act')->block(10, 5);
+        Route::post('/next', [LiengController::class, 'next'])->name('next')->block(10, 5);
+        Route::post('/leave', [LiengController::class, 'leave'])->name('leave')->block(10, 5);
+        Route::prefix('phong')->name('rooms.')->middleware('auth')->controller(LiengRoomController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'create')->name('create')->middleware('throttle:12,1,lieng-create');
+            Route::post('/vao', 'join')->name('join')->middleware('throttle:30,1,lieng-join');
+            Route::prefix('{code}')->where(['code' => '[A-Z0-9]{8}'])->group(function () {
+                Route::get('/', 'show')->name('show');
+                Route::post('/sync', 'sync')->name('sync');
+                Route::post('/ready', 'ready')->name('ready');
+                Route::post('/deal', 'deal')->name('deal');
+                Route::post('/move', 'move')->name('move');
+                Route::post('/leave', 'leave')->name('leave');
+                Route::post('/propose', 'propose')->name('propose');
+                Route::post('/vote', 'vote')->name('vote');
+                Route::post('/request-stake', 'requestStake')->name('request-stake');
+                Route::post('/bots', 'bots')->name('bots');
+                Route::post('/kick', 'kick')->name('kick');
+                Route::post('/loan', 'loan')->name('loan');
+                Route::post('/loan-reply', 'loanReply')->name('loan-reply');
+                Route::post('/loan-request', 'requestLoan')->name('loan-request');
+            });
         });
     });
-});
+}
 Route::prefix('vietcoin')->name('vietcoin.')->middleware('auth')->controller(VietcoinController::class)->group(function () {
     Route::get('/', 'index')->name('index');
     Route::post('/nhan-thuong', 'claim')->name('claim')->block(10, 5);

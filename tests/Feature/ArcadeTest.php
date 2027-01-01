@@ -10,7 +10,7 @@ test('the homepage and catalogue feature the arcade games', function () {
         ->where('games.1.href', route('games.pool.play'))
         ->where('games.2.href', route('games.xiangqi.play'))
         ->where('games.3.href', route('games.lieng.play'))
-        ->has('games', 4));
+        ->where('games.4.href', route('games.phom.play'))->has('games', 5));
 
     $this->get(route('games.index'))->assertInertia(fn (Assert $page) => $page
         ->component('welcome')
@@ -19,7 +19,7 @@ test('the homepage and catalogue feature the arcade games', function () {
         ->where('games.1.href', route('games.pool.play'))
         ->where('games.2.href', route('games.xiangqi.play'))
         ->where('games.3.href', route('games.lieng.play'))
-        ->has('games', 4));
+        ->where('games.4.href', route('games.phom.play'))->has('games', 5));
 });
 
 test('the catalogue opens a server initialized chess game', function () {

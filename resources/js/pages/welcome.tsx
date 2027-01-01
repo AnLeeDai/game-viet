@@ -26,6 +26,7 @@ const gameModules: Record<string, () => Promise<unknown>> = {
     'co-tuong': () => import('./xiangqi'),
     'bi-a': () => import('./pool'),
     lieng: () => import('./lieng'),
+    phom: () => import('./lieng'),
 };
 
 function PlayLink({ game }: { game: Game }) {

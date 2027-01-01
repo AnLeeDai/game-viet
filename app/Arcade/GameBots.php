@@ -13,6 +13,7 @@ final class GameBots
         'xiangqi' => ['xiangqi-1' => 'Pháo Đầu', 'xiangqi-2' => 'Bình Phong Mã', 'xiangqi-3' => 'Xe Tuần Hà'],
         'pool' => ['pool-1' => 'Cơ Thủ Băng Dài', 'pool-2' => 'Bi Số Tám', 'pool-3' => 'Tay Cơ Ép Phê'],
         'lieng' => ['lieng-1' => 'Sáp Át', 'lieng-2' => 'Liêng Rồng', 'lieng-3' => 'Chín Nút', 'lieng-4' => 'Ba Tây', 'lieng-5' => 'Tố Cuối'],
+        'phom' => ['phom-1' => 'Cạ Đôi', 'phom-2' => 'Hạ Chốt', 'phom-3' => 'Ù Tròn'],
     ];
 
     /** @return Bot */
@@ -26,13 +27,13 @@ final class GameBots
     }
 
     /** @return list<array{id: null, name: string, bot: true, botId: string}> */
-    public static function liengSeats(int $count): array
+    public static function liengSeats(int $count, string $game = 'lieng'): array
     {
-        if ($count < 0 || $count > count(self::ROSTERS['lieng'])) {
-            throw new InvalidArgumentException('Invalid number of Liêng bots.');
+        if ($count < 0 || $count > count(self::ROSTERS[$game])) {
+            throw new InvalidArgumentException('Invalid number of card bots.');
         }
         $seats = [];
-        foreach (array_slice(self::ROSTERS['lieng'], 0, $count) as $id => $name) {
+        foreach (array_slice(self::ROSTERS[$game], 0, $count) as $id => $name) {
             $seats[] = ['id' => null, 'name' => $name, 'bot' => true, 'botId' => $id];
         }
 

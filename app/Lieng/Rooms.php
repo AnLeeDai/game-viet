@@ -6,6 +6,7 @@ use App\Arcade\GameBots;
 use App\Arcade\Vietcoin;
 use App\Models\LiengRoom;
 use App\Models\User;
+use App\Phom\Hand as PhomHand;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -17,7 +18,7 @@ final class Rooms
 
     public function __construct(private readonly Vietcoin $wallet, private readonly Loans $loans) {}
 
-    public function saveHand(LiengRoom $room, Hand $hand): void
+    public function saveHand(LiengRoom $room, Hand|PhomHand $hand): void
     {
         $room->hand = $hand->store();
         if ($room->hand['winner'] !== null) {
@@ -30,7 +31,16 @@ final class Rooms
     {
         $hand = $room->match();
         if ($hand !== null && $hand->nextAt() === null) {
-            if ($hand->usesWallet() && $hand->hasHumanAllIn()) {
+            // A fully disconnected human-only table has no winner. Refund it.
+            $mustSettle = $hand instanceof PhomHand ? $hand->botReserve() > 0 : $hand->hasHumanAllIn();
+            if ($hand->usesWallet() && $mustSettle) {
+                if ($hand instanceof PhomHand) {
+                    foreach ($hand->store()['seats'] as $i => $seat) {
+                        if (! $seat['bot']) {
+                            $hand->leave($i);
+                        }
+                    }
+                }
                 $hand->finishDepartedTable();
                 $this->wallet->finishLieng($hand);
             } else {
@@ -70,8 +80,8 @@ final class Rooms
             'id' => $seat['id'], 'name' => $seat['name'], 'bot' => false,
         ], $room->members);
         $ids = array_column($players, 'id');
-        $players = [...$players, ...GameBots::liengSeats($settings['bots'])];
-        $hand = Hand::deal($players, 'online', $room->stake, random_int(0, count($players) - 1), walletBetting: true, balanced: $room->balanced);
+        $players = [...$players, ...GameBots::liengSeats($settings['bots'], $room->game ?? 'lieng')];
+        $hand = $room->game === 'phom' ? PhomHand::deal($players, 'online', $room->stake, random_int(0, count($players) - 1)) : Hand::deal($players, 'online', $room->stake, random_int(0, count($players) - 1), walletBetting: true, balanced: $room->balanced);
         if (! $this->wallet->holdLieng($hand, $ids, $room->id)) {
             return false;
         }
