@@ -55,7 +55,7 @@ final class AdminController extends Controller
             'maxTransfer' => Vietcoin::MAX_BALANCE,
             'transferBlocked' => Loans::hasDebt($admin->id),
             'csrfToken' => $request->session()->token(),
-            'stats' => ['totals' => VietcoinAccountant::totals($admin->id), 'total' => $total, 'blocked' => $blocked, ...$this->botFunding($admin->id)],
+            'stats' => ['totals' => VietcoinAccountant::totals($admin->id), 'total' => $total, 'blocked' => $blocked, ...$this->botFunding($admin)],
             'filters' => ['q' => $search, 'status' => $status],
             'players' => $page->getCollection()->map(fn (User $user): array => [
                 'userId' => $user->id, 'name' => $user->name, 'email' => $user->email,
@@ -69,11 +69,13 @@ final class AdminController extends Controller
         ]);
     }
 
-    /** @return array{reserved: int, legacyReserved: int, bots: list<array{id: string, name: string, game: string, reserved: int, performance: array<string,int|float|string|null>}>} */
-    private function botFunding(int $adminId): array
+    /** @return array<string,mixed> */
+    private function botFunding(User $admin): array
     {
-        $amounts = [];
-        $reserved = 0;
+        $adminId = $admin->id;
+        $funding = VietcoinAccountant::funding($admin);
+        $amounts = $funding['held'];
+        $reserved = array_sum($amounts);
         $duels = VietcoinWager::query()->where('second_user_id', $adminId)
             ->whereNotNull('expires_at')->where('status', 'held')
             ->groupBy('bot_id')->selectRaw('bot_id, sum(amount) as held')->get();
@@ -81,7 +83,7 @@ final class AdminController extends Controller
             $amount = (int) $duel->getAttribute('held');
             $reserved += $amount;
             if ($duel->bot_id !== null) {
-                $amounts[$duel->bot_id] = $amount;
+                $amounts[$duel->bot_id] = ($amounts[$duel->bot_id] ?? 0) + $amount;
             }
         }
         $hands = LiengWager::query()->where('user_id', $adminId)->where('status', 'held')
@@ -100,11 +102,77 @@ final class AdminController extends Controller
         $bots = [];
         foreach (GameBots::ROSTERS as $game => $roster) {
             foreach ($roster as $id => $name) {
-                $bots[] = ['id' => $id, 'name' => $name, 'game' => $game, 'reserved' => $amounts[$id] ?? 0, 'performance' => BotPerformance::summary($history->get($id))];
+                $performance = BotPerformance::summary($history->get($id));
+                $bps = VietcoinAccountant::rate($performance['level']);
+                $bots[] = ['id' => $id, 'name' => $name, 'game' => $game, 'reserved' => $amounts[$id] ?? 0,
+                    'cash' => $funding['liquid'][$id] ?? 0, 'net' => $funding['profit'][$id] ?? 0,
+                    'exposure' => $funding['exposure'][$id] ?? 0, 'bps' => $bps,
+                    'limit' => VietcoinAccountant::limit($funding['capital'], $bps), 'performance' => $performance];
             }
         }
 
-        return ['reserved' => $reserved, 'legacyReserved' => $reserved - array_sum(array_column($bots, 'reserved')), 'bots' => $bots];
+        return ['capital' => $funding['capital'], 'botCash' => array_sum($funding['liquid']), 'botNet' => array_sum($funding['profit']), 'reserved' => $reserved, 'legacyReserved' => $reserved - array_sum(array_column($bots, 'reserved')), 'bots' => $bots];
+    }
+
+    public function journal(Request $request): Response
+    {
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'book' => ['nullable', 'in:wallet,bot'],
+            'game' => ['nullable', 'in:'.implode(',', array_keys(GameBots::ROSTERS))],
+            'kind' => ['nullable', 'string', 'max:20'],
+        ]);
+        $wallet = DB::table('accounting_wallet_entries as e')->leftJoin('users as u', 'u.id', '=', 'e.user_id')
+            ->leftJoin('vietcoin_accounts as a', 'a.user_id', '=', 'u.id')
+            ->leftJoin('vietcoin_transfers as t', 't.id', '=', 'e.transfer_id')
+            ->leftJoin('lieng_loans as issued', 'issued.disbursement_id', '=', 'e.transfer_id')
+            ->leftJoin('lieng_loans as repaid', 'repaid.repayment_id', '=', 'e.transfer_id')
+            ->selectRaw(<<<'SQL'
+                e.id, 'wallet' AS book, e.created_at, e.game,
+                CASE WHEN issued.id IS NOT NULL THEN 'loan' WHEN repaid.id IS NOT NULL THEN 'repayment' ELSE e.kind END AS kind,e.event_key,
+                coalesce(u.name,'Tài khoản đã đóng') AS owner, e.user_id,a.number AS account,
+                e.delta,e.balance_after,0::bigint AS held_delta,0::bigint AS held_after,
+                e.counterparty->>'botId' AS bot_id,
+                CASE WHEN e.transfer_id IS NULL THEN coalesce(e.counterparty->>'name',
+                    CASE WHEN e.kind IN ('hold','stake_return','refund') THEN 'Quỹ cược'
+                         WHEN e.kind='win' THEN 'Quyết toán cũ' ELSE 'Game Việt' END)
+                    WHEN e.delta>0 THEN t.sender_name ELSE t.recipient_name END AS party,
+                CASE WHEN e.transfer_id IS NULL THEN coalesce(e.counterparty->>'botId',e.counterparty->>'userId')
+                    WHEN e.delta>0 THEN t.sender_id::text ELSE t.recipient_id::text END AS party_id,
+                CASE WHEN e.transfer_id IS NULL THEN e.counterparty->>'accountNumber'
+                    WHEN e.delta>0 THEN t.sender_account ELSE t.recipient_account END AS party_account,
+                t.note AS note, null::uuid AS fund_id,null::bigint AS credit_limit,null::integer AS limit_bps, null::bigint AS room_id,null::bigint AS player_id,coalesce(issued.id,repaid.id) AS loan_id
+            SQL);
+        $bot = DB::table('bot_entries as b')->join('bot_funds as f', 'f.id', '=', 'b.fund_id')
+            ->selectRaw(<<<'SQL'
+                b.id, 'bot', b.created_at,f.game,b.kind,b.event_key,
+                f.bot_id,null::bigint,null,b.delta,b.balance_after,b.held_delta,b.held_after,
+                f.bot_id,coalesce(b.counterparty->>'name', CASE WHEN b.kind LIKE 'bot_%' THEN 'Ví quản trị' ELSE 'Quỹ cược' END),
+                coalesce(b.counterparty->>'botId',b.counterparty->>'userId', CASE WHEN b.kind LIKE 'bot_%' THEN f.admin_id::text END),
+                b.counterparty->>'accountNumber',null,f.id,b.credit_limit,b.limit_bps,f.room_id,f.player_id,null::uuid
+            SQL);
+        $query = DB::query()->fromSub($wallet->unionAll($bot), 'journal');
+        foreach (['book', 'game', 'kind'] as $field) {
+            if (! empty($filters[$field])) {
+                $query->where($field, $filters[$field]);
+            }
+        }
+        $search = trim($filters['q'] ?? '');
+        if (preg_match('/^(VC|BOT)-([0-9]+)$/i', $search, $ref)) {
+            $query->where('book', strtoupper($ref[1]) === 'BOT' ? 'bot' : 'wallet')->whereRaw('id::text = ?', [ltrim($ref[2], '0')]);
+        } elseif ($search !== '') {
+            $needle = str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], preg_replace('/^(?:VC|BOT)-/i', '', $search) ?? $search);
+            $query->where(function ($q) use ($needle) {
+                $q->whereRaw("concat_ws(' ',owner,account,bot_id,party,party_account,event_key,fund_id,note,loan_id) ILIKE ?", ["%{$needle}%"])
+                    ->orWhereRaw('user_id::text=? OR party_id=? OR player_id::text=? OR id::text=?', [ltrim($needle, '#'), ltrim($needle, '#'), ltrim($needle, '#'), ltrim($needle, '0')]);
+            });
+        }
+        $page = $query->orderByDesc('created_at')->orderBy('book')->orderByDesc('id')->simplePaginate(20)->withQueryString();
+
+        return Inertia::render('admin-journal', [
+            'entries' => $page->items(), 'filters' => $filters,
+            'previous' => $page->previousPageUrl(), 'next' => $page->nextPageUrl(), 'page' => $page->currentPage(),
+        ]);
     }
 
     public function audit(VietcoinAccountant $accountant): RedirectResponse

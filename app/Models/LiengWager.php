@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Model;
  * @phpstan-import-type State from PhomHand as PhomState
  *
  * @property string $game
+ * @property bool $bot_funded
  * @property string $match_id
  * @property ?int $user_id
  * @property ?int $room_id
@@ -34,6 +35,6 @@ final class LiengWager extends Model
 
     protected function casts(): array
     {
-        return ['reserved' => 'integer', 'committed' => 'integer', 'payout' => 'integer', 'expires_at' => 'immutable_datetime', 'solo_hand' => 'array', 'bot_ids' => 'array'];
+        return ['bot_funded' => 'boolean', 'reserved' => 'integer', 'committed' => 'integer', 'payout' => 'integer', 'expires_at' => 'immutable_datetime', 'solo_hand' => 'array', 'bot_ids' => 'array'];
     }
 }

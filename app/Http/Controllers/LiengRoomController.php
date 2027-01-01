@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Arcade\GameBots;
 use App\Arcade\Vietcoin;
+use App\Arcade\VietcoinAccountant;
 use App\Lieng\Hand;
 use App\Lieng\Loans;
 use App\Lieng\Rooms;
@@ -285,6 +286,9 @@ final class LiengRoomController extends Controller
                 throw ValidationException::withMessages(['count' => 'Bàn có tối đa '.$this->capacity().' ghế.']);
             }
             $settings = $room->settings();
+            if ($data['count'] < $settings['bots'] && $room->hand !== null) {
+                VietcoinAccountant::collectBots($room->hand['id'], array_column(GameBots::liengSeats($data['count'], $this->game()), 'botId'));
+            }
             $settings['bots'] = $data['count'];
             $room->table_settings = $settings;
             $room->save();
@@ -308,6 +312,9 @@ final class LiengRoomController extends Controller
             $room->members = $members;
             $this->loans->cancelOffers($room, $user->id);
             $hand = $room->match();
+            if ($hand?->usesWallet()) {
+                VietcoinAccountant::collectBots($hand->store()['id']);
+            }
             if ($hand !== null && ($seat = $hand->viewersSeat($user->id)) !== null) {
                 $hand->leave($seat);
             }
@@ -338,6 +345,9 @@ final class LiengRoomController extends Controller
                 return 409;
             }
             $members = $room->members;
+            if ($room->hand !== null) {
+                VietcoinAccountant::collectBots($room->hand['id']);
+            }
             array_splice($members, $target, 1);
             $room->members = $members;
             $settings = $room->settings();

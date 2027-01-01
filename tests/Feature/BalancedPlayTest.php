@@ -61,7 +61,7 @@ test('balanced Liêng caps both seats including the ante even after a wallet cre
 });
 
 test('balanced solo is the default and forged bets never increase the held amount', function () {
-    User::factory()->create(['is_admin' => true]);
+    fundedSponsor();
     $user = User::factory()->create();
     $id = $this->actingAs($user)->postJson(route('games.lieng.start'), ['mode' => 'computer', 'stake' => 100])
         ->assertOk()->assertJsonPath('game.balanced', true)->assertJsonPath('game.actions.all-in', 200)->json('game.id');

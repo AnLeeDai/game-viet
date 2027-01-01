@@ -316,6 +316,7 @@ function ChessMatch({
         presence,
         csrfToken,
         room ? roomsIndex.url() : index.url(),
+        !room && vietcoin.wager ? game.id : undefined,
     );
     const activeRoom =
         room !== undefined &&

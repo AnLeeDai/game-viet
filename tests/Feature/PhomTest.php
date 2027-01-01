@@ -118,14 +118,14 @@ test('Phỏm ù costs five stakes per opponent and đền replaces all three cha
 })->with(['normal', 'chot', 'three']);
 
 test('a complete Phỏm game reserves fifteen stakes per seat and balances the shared bot wallet once', function () {
-    $admin = User::factory()->create(['is_admin' => true]);
+    $admin = fundedSponsor();
     $player = User::factory()->create();
     $this->actingAs($player)->get(route('games.phom.play'))->assertInertia(fn (Assert $page) => $page->where('phom', true)->where('reserveMultiplier', 15));
     $this->postJson(route('games.phom.start'), ['mode' => 'computer', 'stake' => 667])->assertUnprocessable();
     $game = $this->postJson(route('games.phom.start'), ['mode' => 'computer', 'stake' => 100])->assertOk()->assertJsonCount(4, 'game.seats')->json('game');
     expect(array_column(array_slice($game['seats'], 1), 'botId'))->toBe(array_keys(GameBots::ROSTERS['phom']));
     if ($game['winner'] === null) {
-        expect($player->refresh()->vietcoin_balance)->toBe(8500)->and($admin->refresh()->vietcoin_balance)->toBe(5500)
+        expect($player->refresh()->vietcoin_balance)->toBe(8500)->and($admin->refresh()->vietcoin_balance)->toBe(Vietcoin::ADMIN_OPENING_BALANCE - 4500)
             ->and($game['seats'][1]['cards'])->toBeNull()->and($game['phom']['stock'])->toBe(15);
         $this->postJson(route('games.phom.act'), ['id' => $game['id'], 'version' => 0, 'action' => 'raise', 'amount' => 100])->assertUnprocessable();
         $this->postJson(route('games.lieng.act'), ['id' => $game['id'], 'version' => 0, 'action' => 'check'])->assertConflict();
@@ -145,12 +145,13 @@ test('a complete Phỏm game reserves fifteen stakes per seat and balances the s
         $this->postJson(route('games.phom.act'), $body)->assertConflict();
     }
     expect($player->refresh()->vietcoin_balance)->toBe(10000 + $game['result']['net'])
-        ->and($admin->refresh()->vietcoin_balance)->toBe(10000 - $game['result']['net'])
+        ->and($admin->refresh()->vietcoin_balance)->toBe(Vietcoin::ADMIN_OPENING_BALANCE - 4500)
         ->and(LiengWager::where('status', 'held')->count())->toBe(0)
         ->and(VietcoinEntry::where('game', '!=', 'phom')->count())->toBe(0)
         ->and(app(VietcoinAccountant::class)->audit()['findings'])->toBe([]);
     $this->assertDatabaseCount('bot_performances', 3);
     $this->postJson(route('games.phom.leave'), ['id' => $game['id'], 'version' => $game['version']])->assertNoContent();
+    expect($admin->refresh()->vietcoin_balance)->toBe(Vietcoin::ADMIN_OPENING_BALANCE - $game['result']['net']);
     $this->travel(15)->seconds();
     $this->postJson(route('games.phom.next'), ['id' => $game['id'], 'version' => $game['version']])->assertConflict();
 });

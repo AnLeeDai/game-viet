@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * @property string $id
  * @property string $game
+ * @property bool $bot_funded
  * @property ?string $bot_id
  * @property int|null $room_id
  * @property int|null $first_user_id
@@ -25,11 +26,11 @@ class VietcoinWager extends Model
 
     protected $fillable = [
         'id', 'game', 'room_id', 'first_user_id', 'second_user_id',
-        'winner_id', 'amount', 'status', 'expires_at', 'bot_id',
+        'winner_id', 'amount', 'status', 'expires_at', 'bot_id', 'bot_funded',
     ];
 
     protected function casts(): array
     {
-        return ['expires_at' => 'immutable_datetime'];
+        return ['bot_funded' => 'boolean', 'expires_at' => 'immutable_datetime'];
     }
 }

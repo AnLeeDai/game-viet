@@ -31,6 +31,7 @@ import {
     VietcoinMatchNotice,
 } from '@/components/vietcoin';
 import type { VietcoinPlayProps } from '@/components/vietcoin';
+import { useSoloExit } from '@/hooks/use-room-presence';
 import { useRoomPolling } from '@/hooks/use-room-polling';
 import { index } from '@/routes/games';
 import { PhomTable, PhomRules, PhomPayments } from '@/components/phom/table';
@@ -149,6 +150,7 @@ export default function Lieng(props: Props) {
     const [dismissed, setDismissed] = useState(false);
     const [revealedResult, setRevealedResult] = useState<string>();
     const vietcoin = usePlayVietcoin(props);
+    useSoloExit(!room && game?.stake ? game.id : undefined, props.csrfToken);
     const graphics = useGameGraphics(gameType);
     const audio = useLiengSound();
     const remaining = useTurnClock(unavailable ? null : game, () =>

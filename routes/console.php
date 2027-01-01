@@ -27,6 +27,8 @@ if (! app()->runningUnitTests()) {
     Schedule::call(fn () => app(Rooms::class)->prune())
         ->everyTenSeconds()->name('lieng:prune')->onOneServer()->withoutOverlapping();
 
+    Schedule::call(fn () => VietcoinAccountant::collectExpired())->everyMinute()->name('vietcoin:collect-bots')->onOneServer()->withoutOverlapping();
+
     Schedule::call(fn () => app(Vietcoin::class)->reconcileLieng())
         ->everyMinute()->name('lieng:reconcile')->onOneServer()->withoutOverlapping();
 

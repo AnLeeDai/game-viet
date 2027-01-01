@@ -838,7 +838,7 @@ test('solo Liêng credits the full pot and unused hold, or offers the guest bonu
         $this->travel(Hand::BETWEEN_SECONDS)->seconds();
         $this->postJson(route('games.lieng.next'), $next)->assertConflict()->assertJsonPath('game', null);
         $this->postJson(route('games.lieng.leave'), $next)->assertNoContent();
-        expect(VietcoinEntry::count())->toBe($entries);
+        expect(VietcoinEntry::count())->toBe($entries + ($stake > 0 ? 5 : 0));
         if ($stake === 0) {
             expect(session('vietcoin.guestReward.id'))->toBe($id);
         }

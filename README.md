@@ -26,9 +26,24 @@ Bot kế toán chạy mỗi 5 phút qua Laravel Scheduler. Trong `/admin`, chọ
 
 Khi cài local, chạy `php artisan db:seed --class=AdminSeeder` sau migration. Trên Render, ứng dụng tự chạy lệnh này mỗi lần khởi động. Seed chỉ tạo một quản trị viên và cấp 10.000.000.000 Vietcoin đúng một lần. Khi nâng cấp, migration bổ sung phần còn thiếu để ví quản trị hiện có đạt 10 tỷ và ghi khoản cấp vào sao kê. Ví đã vượt mức này giữ nguyên số dư. Nếu email đã thuộc người chơi khác, seed dừng để tránh cấp nhầm quyền. Sau khi tạo thành công, quản trị viên có thể đổi mật khẩu trong phần Bảo mật. Các lần deploy sau giữ nguyên mật khẩu và số dư hiện tại.
 
-Đăng nhập bằng email hoặc tên quản trị và vào `/admin` để tra cứu, khóa, mở khóa hoặc chuyển Vietcoin cho người chơi. Quỹ máy dùng chung ví này. Cờ vua, cờ tướng và bi-a giữ một phần cược bằng mức người chơi đặt. Mỗi máy Liêng giữ tối đa ba lần mức cọc trước khi chia bài và hoàn phần chưa dùng sau ván. Người chơi có thể chơi thử khi quỹ máy chưa được thiết lập.
+Đăng nhập bằng email hoặc tên quản trị và vào `/admin` để tra cứu, khóa, mở khóa hoặc chuyển Vietcoin cho người chơi.
 
-Trong `/admin`, chọn **Xem 17 máy** để xem khoản giữ của từng máy theo game. Tên và mã máy do máy chủ quản lý trong `app/Arcade/GameBots.php`. Mã máy dùng để đối chiếu ván đấu và sao kê. Tất cả giao dịch dùng tài khoản Vietcoin của quản trị viên.
+### Vốn của máy
+
+Bot kế toán cấp vốn từ ví quản trị vào quỹ riêng của từng máy tại từng bàn. Khi chơi tiếp cùng bàn, máy dùng lại số còn trong quỹ. Kế toán chỉ cấp phần thiếu trước khi bắt đầu ván. Máy không được rút tiền giữa ván. Cờ vua, cờ tướng và bi-a giữ một lần mức cược, Liêng giữ ba lần cọc và Phỏm giữ 15 lần cọc cho mỗi máy.
+
+| Xếp loại                   | Hạn mức một máy trên tất cả các bàn |
+| -------------------------- | ----------------------------------: |
+| Cần cải thiện              |                                0,5% |
+| Đang đánh giá hoặc ổn định |                                  1% |
+| Giỏi                       |                                  2% |
+| Cao thủ                    |                                  4% |
+
+Vốn để tính hạn mức gồm số dư khả dụng của quản trị viên sau khoản dành trả nợ và phần vốn gốc có thể thu hồi ở các bàn. Lãi chưa thu không làm tăng hạn mức. Tại mỗi bàn, kế toán tính vào hạn mức số lớn hơn giữa vốn gốc còn lại và số đang giữ cược. Nếu vượt hạn mức, hệ thống dừng cấp trước khi trừ tiền người chơi. Vẫn có thể chơi thử với cọc 0.
+
+Khi người chơi thoát, đổi bàn hoặc chuyển sang chơi thử, kế toán thu vốn còn lại và ghi lãi riêng. Phòng online còn người chơi sẽ quyết toán ván đang chơi trước khi thu. Nếu mất tín hiệu thoát, quỹ giữa hai ván hết hạn sau 5 phút. Tác vụ `vietcoin:collect-bots` chạy mỗi phút. Ván còn giữ cược tuân theo thời gian hết hạn hiện có của ván đấu hoặc phòng. Các khoản đã giữ theo cơ chế cũ trước khi nâng cấp được quyết toán theo cơ chế cũ.
+
+Trong `/admin`, chọn **Xem 17 máy** để xem hạn mức, tiền đang cược, tiền khả dụng và lãi lỗ từng máy. Chọn tên máy hoặc vào **Sổ giao dịch** tại `/admin/giao-dich` để xem bút toán ví và quỹ máy. Tra theo mã ván, mã quỹ, mã giao dịch, tên, ID hoặc số tài khoản. Lọc riêng giải ngân và trả nợ, mở chi tiết để đối chiếu hai bên và số dư trước, sau. Khi tài khoản đóng từ bản này, sổ kế toán giữ bút toán kèm ID cũ để đối soát.
 
 ## Bàn Liêng
 
@@ -38,7 +53,7 @@ Bàn mới mặc định bật **Cân bằng**. Mỗi ghế được góp tối 
 
 Mở `/game-online/phom` để đấu với 3 máy hoặc vào `/game-online/phom/phong` để lập bàn từ 2 đến 4 ghế. Bàn online yêu cầu đăng nhập. Mỗi người đánh 4 lượt, không tái. Máy chủ kiểm tra từng lá ăn thuộc một phỏm riêng, tự hạ và gửi bài ở lượt cuối. Khi bằng điểm, người hạ trước xếp trên. Người chơi có 25 giây cho mỗi thao tác online và 90 giây để kết nối lại.
 
-Mỗi ghế giữ trước 15 cọc, kể cả máy. Với 3 máy, ví quản trị cần đủ 45 cọc. Cuối ván, hệ thống hoàn phần dư và ghi có riêng theo từng người trả. Bàn cọc 0 chỉ tính điểm.
+Mỗi ghế giữ trước 15 cọc, kể cả máy. Lần cấp đầu cho 3 máy cần tổng cộng 45 cọc, mỗi máy phải còn hạn mức ít nhất 15 cọc. Cuối ván, hệ thống hoàn phần dư và ghi có riêng theo từng người trả. Bàn cọc 0 chỉ tính điểm.
 
 - Hạng 2, 3, 4 trả người thắng lần lượt 1, 2, 3 cọc. Móm hoặc bỏ ván trả 4 cọc thay tiền hạng.
 - Khi ù, mỗi đối thủ trả 5 cọc thay các mức trên. Người bị ăn lá thứ tư trả thêm 1 cọc cho người ăn.

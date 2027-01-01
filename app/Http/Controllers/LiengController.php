@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Arcade\GameBots;
 use App\Arcade\Vietcoin;
+use App\Arcade\VietcoinAccountant;
 use App\Lieng\Hand;
 use App\Models\LiengWager;
 use App\Phom\Hand as PhomHand;
@@ -29,8 +30,8 @@ final class LiengController extends Controller
     public function show(Request $request): Response
     {
         $hand = $this->current($request);
-        if ($hand !== null && $hand->usesWallet() && $hand->nextAt() === null) {
-            DB::transaction(fn () => $this->closeSolo($hand, $request->user()?->id), 3);
+        if ($hand !== null && $hand->usesWallet() && $request->user() !== null) {
+            $this->wallet->exitSolo($request->user()->id, $hand->store()['id']);
         }
         $request->session()->forget([$this->game().'.hand', $this->game().'.owner']);
 
@@ -84,6 +85,9 @@ final class LiengController extends Controller
                 return $this->conflict($request, $hand);
             }
 
+            if ($hand->usesWallet()) {
+                VietcoinAccountant::collectBots($state['id']);
+            }
             // The session lock also covers /next. A delayed deal for this hand
             // must not reserve a fresh stake after the player has left.
             $request->session()->forget([$this->game().'.hand', $this->game().'.owner']);
@@ -105,7 +109,7 @@ final class LiengController extends Controller
             if ($previous !== null) {
                 $this->closeSolo($previous, $user?->id);
             }
-            if ($user !== null && ! $this->wallet->holdLieng($hand, [$user->id])) {
+            if ($user !== null && ! $this->wallet->holdLieng($hand, [$user->id], previous: $previous?->store()['id'])) {
                 throw ValidationException::withMessages(['stake' => 'Số dư hiện không đủ mức cọc. Hãy chọn mức cọc thấp hơn.']);
             }
             if ($hand->nextAt() !== null) {

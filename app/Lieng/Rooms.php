@@ -4,6 +4,7 @@ namespace App\Lieng;
 
 use App\Arcade\GameBots;
 use App\Arcade\Vietcoin;
+use App\Arcade\VietcoinAccountant;
 use App\Models\LiengRoom;
 use App\Models\User;
 use App\Phom\Hand as PhomHand;
@@ -47,6 +48,9 @@ final class Rooms
                 $this->wallet->settleLieng($hand->store()['id']);
             }
         }
+        if ($hand?->usesWallet()) {
+            VietcoinAccountant::collectBots($hand->store()['id']);
+        }
         $this->loans->cancelOffers($room);
         $room->delete();
     }
@@ -82,7 +86,7 @@ final class Rooms
         $ids = array_column($players, 'id');
         $players = [...$players, ...GameBots::liengSeats($settings['bots'], $room->game ?? 'lieng')];
         $hand = $room->game === 'phom' ? PhomHand::deal($players, 'online', $room->stake, random_int(0, count($players) - 1)) : Hand::deal($players, 'online', $room->stake, random_int(0, count($players) - 1), walletBetting: true, balanced: $room->balanced);
-        if (! $this->wallet->holdLieng($hand, $ids, $room->id)) {
+        if (! $this->wallet->holdLieng($hand, $ids, $room->id, $room->hand['id'] ?? null)) {
             return false;
         }
         $this->loans->cancelOffers($room);
@@ -167,6 +171,9 @@ final class Rooms
 
         $hand = $room->match();
         $left = array_diff(array_column($before, 'id'), array_column($room->members, 'id'));
+        if ($left && $hand?->usesWallet()) {
+            VietcoinAccountant::collectBots($hand->store()['id']);
+        }
         foreach ($left as $id) {
             $this->loans->cancelOffers($room, $id);
         }
@@ -201,7 +208,7 @@ final class Rooms
             && $now >= max($nextAt, $settings['dealAfter'])
             && array_filter($room->members, fn (array $member): bool => $member['seen'] <= $now - Hand::BETWEEN_SECONDS) === []) {
             try {
-                if ($this->deal($room)) {
+                if (DB::transaction(fn () => $this->deal($room))) {
                     return true;
                 }
             } catch (ValidationException $error) {

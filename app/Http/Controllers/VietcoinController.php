@@ -17,6 +17,21 @@ use Inertia\Response;
 
 final class VietcoinController extends Controller
 {
+    public function exitSolo(Request $request, Vietcoin $wallet): JsonResponse
+    {
+        $user = $request->user();
+        abort_if($user === null, 401);
+        $match = $request->validate(['id' => ['required', 'uuid']])['id'];
+        $wallet->exitSolo($user->id, $match);
+        foreach (['phom', 'lieng'] as $game) {
+            if ($request->session()->get($game.'.hand.id') === $match) {
+                $request->session()->forget([$game.'.hand', $game.'.owner']);
+            }
+        }
+
+        return response()->json(null, 204);
+    }
+
     public function index(Request $request, Vietcoin $wallet, VietcoinStatement $statement, Loans $loans): Response
     {
         $user = $request->user();

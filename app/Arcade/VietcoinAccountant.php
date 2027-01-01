@@ -20,7 +20,9 @@ use Throwable;
  * @phpstan-type Report array{checkedAt: string, wallets: int, entries: int, total: int, findings: list<array{reason: string, userId: int, reference: ?string, difference: ?int}>} */
 final class VietcoinAccountant
 {
-    private const CACHE_KEY = 'vietcoin:audit:v1';
+    use ManagesBotFunds;
+
+    private const CACHE_KEY = 'vietcoin:audit:v2';
 
     /** @param Collection<int,User> $wallets */
     public static function verify($wallets): void
@@ -38,11 +40,23 @@ final class VietcoinAccountant
     /** @param Party|null $counterparty */
     public static function post(User $wallet, string $key, string $kind, ?string $game, int $delta, ?string $transferId = null, bool $checkDebt = true, ?array $counterparty = null): void
     {
-        $balance = $wallet->vietcoin_balance + $delta;
+        $row = self::posting($wallet, $key, $kind, $game, $delta, $wallet->vietcoin_balance, $transferId, $counterparty);
+        self::recordPostings($wallet, [$row], $checkDebt);
+    }
+
+    /**
+     * @param  Party|null  $counterparty
+     * @return array<string,mixed>
+     */
+    private static function posting(User $wallet, string $key, string $kind, ?string $game, int $delta, int $before, ?string $transferId, ?array $counterparty, bool $treasury = false): array
+    {
+        $balance = $before + $delta;
         $valid = match ($kind) {
             'opening' => $wallet->is_admin && $wallet->vietcoin_balance === 0 && $delta === Vietcoin::ADMIN_OPENING_BALANCE && $key === 'opening:admin',
             'welcome' => ! $wallet->is_admin && $wallet->vietcoin_balance === 0 && $delta === Vietcoin::OPENING_BALANCE && $key === 'welcome:'.$wallet->id,
             'transfer' => $transferId !== null && $key === 'transfer:'.$transferId.($delta > 0 ? ':in' : ':out'),
+            'bot_grant','bot_return','bot_profit' => $treasury && $wallet->is_admin && isset($counterparty['botId'], GameBots::ROSTERS[$game][$counterparty['botId']])
+                && (($kind === 'bot_grant') === ($delta < 0)) && str_starts_with($key, $kind.':') && str_ends_with($key, ':'.$counterparty['botId']),
             'hold' => $delta < 0 && isset(GameBots::ROSTERS[$game]),
             'refund', 'stake_return', 'win' => $delta > 0 && isset(GameBots::ROSTERS[$game]),
             'guest_win' => ! $wallet->is_admin && $delta === Vietcoin::GUEST_REWARD,
@@ -53,16 +67,27 @@ final class VietcoinAccountant
             || DB::transactionLevel() === 0 || ($kind === 'transfer') !== ($transferId !== null)) {
             throw new LogicException('Invalid Vietcoin posting.');
         }
-        $inserted = VietcoinEntry::query()->insertOrIgnore([
+
+        return [
             'user_id' => $wallet->id, 'event_key' => $key, 'kind' => $kind, 'game' => $game, 'transfer_id' => $transferId,
             'delta' => $delta, 'balance_after' => $balance,
             'counterparty' => $counterparty === null ? null : json_encode($counterparty, JSON_THROW_ON_ERROR),
             'created_at' => now(), 'updated_at' => now(),
-        ]);
-        if ($inserted !== 1) {
+        ];
+    }
+
+    /** @param non-empty-list<array<string,mixed>> $rows */
+    private static function recordPostings(User $wallet, array $rows, bool $checkDebt = true): void
+    {
+        // Validate and journal each leg but only update the wallet once per batch.
+        if (VietcoinEntry::query()->insertOrIgnore($rows) !== count($rows)) {
             // A retry must be handled before posting any part of the transaction.
             throw new LogicException('Duplicate Vietcoin ledger entry.');
         }
+        $last = $rows[array_key_last($rows)];
+        $key = $last['event_key'];
+        $balance = (int) $last['balance_after'];
+        $delta = $balance - $wallet->vietcoin_balance;
         $wallet->vietcoin_balance = $balance;
         $collect = $delta > 0 && $checkDebt && Loans::hasDebt($wallet->id, lock: true);
         if ($collect) {

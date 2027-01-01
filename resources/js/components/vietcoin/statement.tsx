@@ -13,7 +13,17 @@ import { index } from '@/routes/vietcoin';
 import { formatAccount } from './statement-types';
 import type { Party, StatementEntry, StatementPage } from './statement-types';
 
-const eventNames: Record<string, string> = {
+export const eventNames: Record<string, string> = {
+    loan: 'Giải ngân khoản vay',
+    repayment: 'Trả nợ',
+    bot_grant: 'Cấp vốn cho máy',
+    bot_return: 'Thu hồi vốn',
+    bot_profit: 'Thu lãi từ máy',
+    lock: 'Giữ cược của máy',
+    unlock: 'Trả cược cho máy',
+    payment: 'Máy trả tiền cược',
+    receipt: 'Máy nhận tiền thắng',
+    transfer: 'Chuyển khoản',
     opening: 'Số dư khởi tạo',
     welcome: 'Quà khởi nghiệp',
     funding: 'Bổ sung quỹ admin',

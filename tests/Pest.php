@@ -1,5 +1,8 @@
 <?php
 
+use App\Arcade\Vietcoin;
+use App\Arcade\VietcoinAccountant;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -47,4 +50,12 @@ expect()->extend('toBeOne', function () {
 function something()
 {
     // ..
+}
+
+function fundedSponsor(): User
+{
+    $admin = User::factory()->create(['is_admin' => true, 'vietcoin_balance' => 0]);
+    VietcoinAccountant::post($admin, 'opening:admin', 'opening', null, Vietcoin::ADMIN_OPENING_BALANCE);
+
+    return $admin;
 }

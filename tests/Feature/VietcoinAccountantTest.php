@@ -58,7 +58,7 @@ test('transfers stop on a mismatched wallet and the accountant detects missing o
 });
 
 test('held wagers and payouts reconcile across all games and discrepancies reach only the admin', function () {
-    $admin = User::factory()->create(['is_admin' => true]);
+    $admin = fundedSponsor();
     $player = User::factory()->create();
     $this->actingAs($player);
     $audit = app(VietcoinAccountant::class);

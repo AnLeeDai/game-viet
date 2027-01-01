@@ -31,7 +31,7 @@ import { coinAmount } from '@/components/vietcoin';
 import { formatAccount } from '@/components/vietcoin/statement-types';
 import type { Party } from '@/components/vietcoin/statement-types';
 import { TransferDialog } from '@/components/vietcoin/transfer-dialog';
-import { access, audit as runAudit, index } from '@/routes/admin';
+import { access, audit as runAudit, index, journal } from '@/routes/admin';
 import { index as wallet } from '@/routes/vietcoin';
 
 type Account = Party & { userId: number; accountNumber: string };
@@ -55,6 +55,11 @@ type BotSeat = {
         focus: number;
     };
     reserved: number;
+    cash: number;
+    net: number;
+    exposure: number;
+    bps: number;
+    limit: number;
 };
 type Player = Account & {
     email: string;
@@ -63,6 +68,9 @@ type Player = Account & {
     blocked: boolean;
 };
 const auditLabels = {
+    bot: 'Số dư hoặc quyết toán máy không khớp',
+    treasury: 'Cấp vốn hoặc thu hồi không khớp',
+    bonus: 'Thưởng chơi thử không khớp',
     balance: 'Số dư ví khác sao kê',
     ledger: 'Bút toán bất thường',
     transfer: 'Chuyển khoản không khớp',
@@ -94,6 +102,9 @@ type Props = {
         blocked: number;
         reserved: number;
         legacyReserved: number;
+        capital: number;
+        botCash: number;
+        botNet: number;
         bots: BotSeat[];
     };
     filters: { q: string; status: string };
@@ -153,6 +164,9 @@ function Accountant({ audit }: Pick<Props, 'audit'>) {
                     ? `${audit.total} cảnh báo cần kiểm tra`
                     : 'Chưa phát hiện bất thường'}
             </Text>
+            <Button asChild size="sm" variant="outline" icon={ReceiptText}>
+                <Link href={journal.url()}>Sổ giao dịch</Link>
+            </Button>
             {audit.findings.map(({ reason, userId, reference, difference }) => (
                 <Text
                     key={`${reason}-${userId}-${reference}`}
@@ -190,7 +204,7 @@ function BotFunding({ stats }: Pick<Props, 'stats'>) {
         <Modal
             title="Quỹ và phong độ máy"
             size="lg"
-            description="Máy dùng chung quỹ admin. Thống kê tính trên các ván có cược đã quyết toán. Liêng và Phỏm tính lãi hoặc lỗ từng ghế từ khi bật thống kê. Xếp loại sau 10 ván."
+            description="Bot kế toán cấp vốn riêng cho từng máy theo kết quả từ 10 ván có cược. Hạn mức áp dụng trên tất cả các bàn. Vốn còn lại và lãi được thu khi rời bàn hoặc hết phiên."
             trigger={
                 <Button size="sm" variant="outline" icon={Bot}>
                     Xem {stats.bots.length} máy
@@ -201,6 +215,9 @@ function BotFunding({ stats }: Pick<Props, 'stats'>) {
             }}
         >
             <Stack gap="lg">
+                <Text weight="semibold">
+                    Vốn tính hạn mức · {coinAmount(stats.capital)}
+                </Text>
                 {Object.entries(gameNames).map(([game, title]) => {
                     const bots = stats.bots.filter((bot) => bot.game === game);
                     const total = bots.reduce(
@@ -221,7 +238,14 @@ function BotFunding({ stats }: Pick<Props, 'stats'>) {
                                         gap="xs"
                                     >
                                         <Text size="sm">
-                                            {bot.name} · {bot.id}
+                                            <Link
+                                                className="portal-text-link"
+                                                href={journal.url({
+                                                    query: { q: bot.id },
+                                                })}
+                                            >
+                                                {bot.name} · {bot.id}
+                                            </Link>
                                         </Text>
                                         <Text
                                             size="sm"
@@ -231,9 +255,21 @@ function BotFunding({ stats }: Pick<Props, 'stats'>) {
                                                     : 'muted'
                                             }
                                         >
-                                            {coinAmount(bot.reserved)}
+                                            Đang cược {coinAmount(bot.reserved)}
                                         </Text>
                                     </Stack>
+                                    <Text size="sm" tone="muted">
+                                        Đã dùng {coinAmount(bot.exposure)} /{' '}
+                                        {coinAmount(bot.limit)} (
+                                        {(bot.bps / 100).toLocaleString(
+                                            'vi-VN',
+                                        )}
+                                        %)
+                                    </Text>
+                                    <Text size="sm">
+                                        Khả dụng {coinAmount(bot.cash)} · Lãi/lỗ{' '}
+                                        {coinAmount(bot.net)}
+                                    </Text>
                                     <Text size="sm" tone="muted">
                                         {bot.performance.wins} thắng ·{' '}
                                         {bot.performance.draws} hòa ·{' '}
@@ -415,6 +451,12 @@ export default function Admin({
                             className="wrap-anywhere tabular-nums"
                         >
                             {coinAmount(stats.reserved)}
+                        </Text>
+                        <Text size="sm">
+                            Máy còn giữ · {coinAmount(stats.botCash)}
+                        </Text>
+                        <Text size="sm">
+                            Lãi/lỗ chưa thu · {coinAmount(stats.botNet)}
                         </Text>
                         <BotFunding stats={stats} />
                     </Card>
