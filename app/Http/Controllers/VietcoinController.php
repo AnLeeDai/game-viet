@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Arcade\GameBots;
 use App\Arcade\Vietcoin;
 use App\Arcade\VietcoinAccountant;
 use App\Arcade\VietcoinStatement;
@@ -17,6 +18,21 @@ use Inertia\Response;
 
 final class VietcoinController extends Controller
 {
+    public function heartbeat(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        abort_if($user === null, 401);
+        $id = $request->validate(['id' => ['required', 'uuid']])['id'];
+        foreach (array_keys(GameBots::ROSTERS) as $game) {
+            $key = in_array($game, ['lieng', 'phom'], true) ? 'hand' : 'match';
+            if ($request->session()->get("{$game}.{$key}.id") === $id) {
+                return response()->json(null, Vietcoin::renewSolo($user->id, $game, $id) ? 204 : 409);
+            }
+        }
+
+        return response()->json(null, 409);
+    }
+
     public function exitSolo(Request $request, Vietcoin $wallet): JsonResponse
     {
         $user = $request->user();

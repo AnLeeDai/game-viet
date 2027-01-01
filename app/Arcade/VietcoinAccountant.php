@@ -6,7 +6,6 @@ use App\Lieng\Loans;
 use App\Models\User;
 use App\Models\VietcoinEntry;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
@@ -21,8 +20,6 @@ use Throwable;
 final class VietcoinAccountant
 {
     use ManagesBotFunds;
-
-    private const CACHE_KEY = 'vietcoin:audit:v2';
 
     /** @param Collection<int,User> $wallets */
     public static function verify($wallets): void
@@ -117,24 +114,24 @@ final class VietcoinAccountant
     }
 
     /** @return Report */
-    public function latest(): array
-    {
-        return Cache::get(self::CACHE_KEY) ?? $this->audit();
-    }
-
-    /** @return Report */
-    public function audit(): array
+    public function report(): array
     {
         $row = DB::selectOne(File::get(database_path('queries/vietcoin-audit.sql')), [
             'legacy' => Vietcoin::LEGACY_OPENING_BALANCE,
             'maximum' => Vietcoin::MAX_BALANCE, 'welcome' => Vietcoin::OPENING_BALANCE,
         ]);
-        $report = [
+
+        return [
             'checkedAt' => now()->toIso8601String(), 'wallets' => (int) $row->wallets,
             'entries' => (int) $row->entries, 'total' => (int) $row->total,
             'findings' => json_decode($row->findings, true, flags: JSON_THROW_ON_ERROR),
         ];
-        Cache::put(self::CACHE_KEY, $report, now()->addMinutes(6));
+    }
+
+    /** @return Report */
+    public function audit(): array
+    {
+        $report = $this->report();
         if ($report['total'] > 0) {
             Log::warning('Vietcoin audit requires review', $report);
         }

@@ -2,6 +2,7 @@
 
 use App\Arcade\Vietcoin;
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AdminEventsController;
 use App\Http\Controllers\ArcadeController;
 use App\Http\Controllers\ChessController;
 use App\Http\Controllers\ChessRoomController;
@@ -125,6 +126,7 @@ foreach (['lieng', 'phom'] as $game) {
 }
 Route::prefix('vietcoin')->name('vietcoin.')->middleware('auth')->controller(VietcoinController::class)->group(function () {
     Route::get('/', 'index')->name('index');
+    Route::post('/giu-ban', 'heartbeat')->name('heartbeat')->block(10, 5);
     Route::post('/roi-ban', 'exitSolo')->name('exit-solo')->block(10, 5);
     Route::post('/nhan-thuong', 'claim')->name('claim')->block(10, 5);
     Route::post('/chuyen-khoan/kiem-tra', 'previewTransfer')->name('transfer.preview')->middleware('throttle:20,1,vietcoin-preview');
@@ -135,6 +137,7 @@ Route::get('/ui-libarary', UiLibraryController::class)->name('ui-libarary');
 
 Route::middleware(['auth', 'can:manage-users'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', [AdminController::class, 'index'])->name('index');
+    Route::get('/cap-nhat', AdminEventsController::class)->name('events');
     Route::get('/giao-dich', [AdminController::class, 'journal'])->name('journal');
     Route::post('/audit', [AdminController::class, 'audit'])->name('audit')->middleware('throttle:3,1,vietcoin-audit');
     Route::patch('/users/{user}/access', [AdminController::class, 'access'])->name('access');

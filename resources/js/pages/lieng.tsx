@@ -150,7 +150,11 @@ export default function Lieng(props: Props) {
     const [dismissed, setDismissed] = useState(false);
     const [revealedResult, setRevealedResult] = useState<string>();
     const vietcoin = usePlayVietcoin(props);
-    useSoloExit(!room && game?.stake ? game.id : undefined, props.csrfToken);
+    useSoloExit(
+        !room && game?.stake ? game.id : undefined,
+        props.csrfToken,
+        game?.winner === null,
+    );
     const graphics = useGameGraphics(gameType);
     const audio = useLiengSound();
     const remaining = useTurnClock(unavailable ? null : game, () =>

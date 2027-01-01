@@ -17,6 +17,7 @@ import {
     Stack,
     Text,
 } from '@/components';
+import { AdminLive } from '@/components/admin-live';
 import { ArcadeLayout } from '@/components/arcade-layout';
 import { coinAmount } from '@/components/vietcoin';
 import { eventNames } from '@/components/vietcoin/statement';
@@ -241,9 +242,12 @@ export default function AdminJournal({
         <ArcadeLayout title="Sổ giao dịch">
             <div className="vietcoin-page">
                 <header className="vietcoin-title-bar">
-                    <Text as="h1" size="display" weight="bold">
-                        Sổ giao dịch
-                    </Text>
+                    <div>
+                        <Text as="h1" size="display" weight="bold">
+                            Sổ giao dịch
+                        </Text>
+                        <AdminLive view="journal" />
+                    </div>
                     <Button
                         asChild
                         variant="outline"

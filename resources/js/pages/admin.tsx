@@ -25,6 +25,7 @@ import {
     Text,
     toast,
 } from '@/components';
+import { AdminLive } from '@/components/admin-live';
 import { ArcadeLayout } from '@/components/arcade-layout';
 import { UserAvatar } from '@/components/user-avatar';
 import { coinAmount } from '@/components/vietcoin';
@@ -102,6 +103,12 @@ type Props = {
         blocked: number;
         reserved: number;
         legacyReserved: number;
+        legacyHolds: {
+            id: string;
+            game: keyof typeof gameNames;
+            reserved: number;
+            expiresAt: string | null;
+        }[];
         capital: number;
         botCash: number;
         botNet: number;
@@ -156,8 +163,8 @@ function Accountant({ audit }: Pick<Props, 'audit'>) {
             <Text size="sm" tone="muted">
                 {new Date(audit.checkedAt).toLocaleString('vi-VN')} ·{' '}
                 {audit.wallets.toLocaleString('vi-VN')} ví ·{' '}
-                {audit.entries.toLocaleString('vi-VN')} bút toán · Tự kiểm tra
-                mỗi 5 phút
+                {audit.entries.toLocaleString('vi-VN')} bút toán · Đối soát khi
+                có thay đổi
             </Text>
             <Text weight="semibold" role="status">
                 {audit.total
@@ -210,9 +217,6 @@ function BotFunding({ stats }: Pick<Props, 'stats'>) {
                     Xem {stats.bots.length} máy
                 </Button>
             }
-            onOpenChange={(open) => {
-                if (open) router.reload({ only: ['stats', 'vietcoinBalance'] });
-            }}
         >
             <Stack gap="lg">
                 <Text weight="semibold">
@@ -290,13 +294,43 @@ function BotFunding({ stats }: Pick<Props, 'stats'>) {
                     );
                 })}
                 {stats.legacyReserved > 0 && (
-                    <Text size="sm" tone="muted">
-                        Ván cũ chưa có mã máy ·{' '}
-                        {coinAmount(stats.legacyReserved)}
-                    </Text>
+                    <Stack gap="sm">
+                        <Text weight="bold">
+                            Cọc từ ván cũ chờ quyết toán ·{' '}
+                            {coinAmount(stats.legacyReserved)}
+                        </Text>
+                        <Text tone="muted" size="sm">
+                            Khoản này được giữ trực tiếp từ ví quản trị trước
+                            khi tách quỹ máy. Chọn mã ván để xem sao kê.
+                        </Text>
+                        {stats.legacyHolds.map((hold) => (
+                            <Stack key={hold.id} gap="xs">
+                                <Text size="sm">
+                                    <Link
+                                        className="portal-text-link"
+                                        href={journal.url({
+                                            query: { q: hold.id },
+                                        })}
+                                    >
+                                        {gameNames[hold.game]} ·{' '}
+                                        {hold.id.slice(0, 8)}
+                                    </Link>{' '}
+                                    · {coinAmount(hold.reserved)}
+                                </Text>
+                                <Text size="sm" tone="muted">
+                                    {hold.expiresAt
+                                        ? 'Hạn phiên · ' +
+                                          new Date(
+                                              hold.expiresAt,
+                                          ).toLocaleString('vi-VN')
+                                        : 'Chờ phòng online quyết toán'}
+                                </Text>
+                            </Stack>
+                        ))}
+                    </Stack>
                 )}
                 <Stack direction="row" justify="between" gap="xs">
-                    <Text weight="bold">Tổng đang giữ</Text>
+                    <Text weight="bold">Tổng cược quỹ máy</Text>
                     <Text weight="bold">{coinAmount(stats.reserved)}</Text>
                 </Stack>
             </Stack>
@@ -404,9 +438,12 @@ export default function Admin({
         <ArcadeLayout title="Quản trị">
             <div className="vietcoin-page">
                 <header className="vietcoin-title-bar">
-                    <Text as="h1" size="display" weight="bold">
-                        Quản trị
-                    </Text>
+                    <div>
+                        <Text as="h1" size="display" weight="bold">
+                            Quản trị
+                        </Text>
+                        <AdminLive view="admin" />
+                    </div>
                     <Button
                         asChild
                         size="sm"
@@ -458,6 +495,12 @@ export default function Admin({
                         <Text size="sm">
                             Lãi/lỗ chưa thu · {coinAmount(stats.botNet)}
                         </Text>
+                        {stats.legacyReserved > 0 && (
+                            <Text size="sm" weight="semibold">
+                                Cọc ván cũ chờ quyết toán ·{' '}
+                                {coinAmount(stats.legacyReserved)}
+                            </Text>
+                        )}
                         <BotFunding stats={stats} />
                     </Card>
                     <Card gap="sm" className="h-full">

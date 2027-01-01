@@ -27,16 +27,19 @@ if (! app()->runningUnitTests()) {
     Schedule::call(fn () => app(Rooms::class)->prune())
         ->everyTenSeconds()->name('lieng:prune')->onOneServer()->withoutOverlapping();
 
-    Schedule::call(fn () => VietcoinAccountant::collectExpired())->everyMinute()->name('vietcoin:collect-bots')->onOneServer()->withoutOverlapping();
+    Schedule::call(fn () => VietcoinAccountant::collectExpired())->everyMinute()->name('vietcoin:collect-bots')->onOneServer()->withoutOverlapping(2);
+
+    Schedule::call(fn () => app(Vietcoin::class)->retireInactiveSolo())
+        ->everyMinute()->name('vietcoin:retire-solo')->onOneServer()->withoutOverlapping(2);
 
     Schedule::call(fn () => app(Vietcoin::class)->reconcileLieng())
-        ->everyMinute()->name('lieng:reconcile')->onOneServer()->withoutOverlapping();
+        ->everyTenSeconds()->name('lieng:reconcile')->onOneServer()->withoutOverlapping(2);
 
     Schedule::call(fn () => app(Loans::class)->collectPending())
         ->everyTenSeconds()->name('vietcoin:collect-loans')->onOneServer()->withoutOverlapping();
 
     Schedule::call(fn () => app(Vietcoin::class)->reconcile())
-        ->everyTenSeconds()->name('vietcoin:reconcile')->onOneServer()->withoutOverlapping();
+        ->everyTenSeconds()->name('vietcoin:reconcile')->onOneServer()->withoutOverlapping(2);
 }
 
 Schedule::call(fn () => app(VietcoinAccountant::class)->audit())

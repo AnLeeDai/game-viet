@@ -1,9 +1,56 @@
 import { router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 
-import { exitSolo } from '@/routes/vietcoin';
+import { index as gamesIndex } from '@/routes/games';
+import { exitSolo, heartbeat } from '@/routes/vietcoin';
 
-export function useSoloExit(matchId: string | undefined, csrfToken: string) {
+export function useSoloExit(
+    matchId: string | undefined,
+    csrfToken: string,
+    playing: boolean,
+) {
+    useEffect(() => {
+        if (!playing || !matchId) return;
+        let pending: AbortController | undefined;
+        const renew = async () => {
+            if (document.hidden || !navigator.onLine || pending) return;
+            const controller = new AbortController();
+            pending = controller;
+            const timeout = window.setTimeout(() => controller.abort(), 8000);
+            try {
+                const response = await fetch(heartbeat.url(), {
+                    method: 'POST',
+                    headers: {
+                        Accept: 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                    },
+                    body: JSON.stringify({ id: matchId }),
+                    signal: controller.signal,
+                });
+                if (controller.signal.aborted) return;
+                // Visiting the game URL here could close a newer hand in a different tab.
+                if (response.status === 409)
+                    router.visit(gamesIndex.url(), { replace: true });
+                else if ([401, 403, 419].includes(response.status))
+                    window.location.assign(gamesIndex.url());
+            } catch {
+                // The next pulse can still renew a live game during the grace period.
+            } finally {
+                window.clearTimeout(timeout);
+                pending = undefined;
+            }
+        };
+        const timer = window.setInterval(renew, 20000);
+        document.addEventListener('visibilitychange', renew);
+        window.addEventListener('online', renew);
+        return () => {
+            window.clearInterval(timer);
+            document.removeEventListener('visibilitychange', renew);
+            window.removeEventListener('online', renew);
+            pending?.abort();
+        };
+    }, [matchId, csrfToken, playing]);
     const sent = useRef<string | undefined>(undefined);
     useEffect(() => {
         if (!matchId) return;
@@ -46,8 +93,9 @@ export function useRoomPresence(
     csrfToken: string,
     lobby: string,
     soloId?: string,
+    playing = false,
 ) {
-    const endSolo = useSoloExit(soloId, csrfToken);
+    const endSolo = useSoloExit(soloId, csrfToken, playing);
     const leaving = useRef(false);
     const [exiting, setExiting] = useState(false);
     useEffect(() => {

@@ -41,9 +41,11 @@ Bot kế toán cấp vốn từ ví quản trị vào quỹ riêng của từng 
 
 Vốn để tính hạn mức gồm số dư khả dụng của quản trị viên sau khoản dành trả nợ và phần vốn gốc có thể thu hồi ở các bàn. Lãi chưa thu không làm tăng hạn mức. Tại mỗi bàn, kế toán tính vào hạn mức số lớn hơn giữa vốn gốc còn lại và số đang giữ cược. Nếu vượt hạn mức, hệ thống dừng cấp trước khi trừ tiền người chơi. Vẫn có thể chơi thử với cọc 0.
 
-Khi người chơi thoát, đổi bàn hoặc chuyển sang chơi thử, kế toán thu vốn còn lại và ghi lãi riêng. Phòng online còn người chơi sẽ quyết toán ván đang chơi trước khi thu. Nếu mất tín hiệu thoát, quỹ giữa hai ván hết hạn sau 5 phút. Tác vụ `vietcoin:collect-bots` chạy mỗi phút. Ván còn giữ cược tuân theo thời gian hết hạn hiện có của ván đấu hoặc phòng. Các khoản đã giữ theo cơ chế cũ trước khi nâng cấp được quyết toán theo cơ chế cũ.
+Khi người chơi thoát, đổi bàn hoặc chuyển sang chơi thử, kế toán thu vốn còn lại và ghi lãi riêng. Phòng online còn người chơi sẽ quyết toán ván đang chơi trước khi thu. Khi đấu máy, tab đang hiển thị gửi tín hiệu mỗi 20 giây. Máy chủ quyết toán khi mất tín hiệu 90 giây. Với ván cũ có hạn 24 giờ và đã mở ít nhất 5 phút, nếu không còn phiên nào chứa mã ván hoạt động trong 5 phút qua, máy chủ đặt hạn chờ cuối 90 giây. Quỹ giữa hai ván hết hạn sau 5 phút. Tác vụ `vietcoin:collect-bots` chạy mỗi phút. Ván còn giữ cược tuân theo thời gian hết hạn hiện có của ván đấu hoặc phòng. Khoản đã giữ trực tiếp từ ví quản trị trước khi nâng cấp xuất hiện riêng ở **Cọc ván cũ chờ quyết toán**. Hệ thống quyết toán theo trạng thái ván đã lưu, bao gồm cược tất tay.
 
 Trong `/admin`, chọn **Xem 17 máy** để xem hạn mức, tiền đang cược, tiền khả dụng và lãi lỗ từng máy. Chọn tên máy hoặc vào **Sổ giao dịch** tại `/admin/giao-dich` để xem bút toán ví và quỹ máy. Tra theo mã ván, mã quỹ, mã giao dịch, tên, ID hoặc số tài khoản. Lọc riêng giải ngân và trả nợ, mở chi tiết để đối chiếu hai bên và số dư trước, sau. Khi tài khoản đóng từ bản này, sổ kế toán giữ bút toán kèm ID cũ để đối soát.
+
+Trang quản trị và sổ giao dịch tự cập nhật khi PostgreSQL báo có thay đổi đã được ghi nhận. Kênh thông báo chỉ gửi tín hiệu tải lại. Máy chủ kiểm tra lại quyền khi trả dữ liệu. Mỗi máy chủ chỉ giữ một kết nối trực tiếp cho admin để dành tài nguyên cho các ván đang chơi. Tab khác hoặc máy chủ PHP một luồng tự kiểm tra mỗi 3 giây. Khi tab bị ẩn, trang dừng cập nhật và sẽ đồng bộ ngay khi mở lại.
 
 ## Bàn Liêng
 

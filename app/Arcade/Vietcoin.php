@@ -41,6 +41,8 @@ final class Vietcoin
 
     public const MAX_BALANCE = 9_007_199_254_740_991;
 
+    public const SOLO_PRESENCE_SECONDS = 90;
+
     public const MAX_STAKE = 4_294_967_295;
 
     /** @return list<string> */
@@ -51,8 +53,50 @@ final class Vietcoin
 
     public static function confirmSolo(Request $request, string $game, string $id): void
     {
+        if ($request->session()->get($game.'.paid') === $id && ! self::renewSolo((int) $request->user()?->id, $game, $id)) {
+            throw ValidationException::withMessages(['stake' => 'Phiên cược đã kết thúc. Hãy mở ván mới.']);
+        }
         if ($request->session()->get($game.'.preview') === $id) {
             throw ValidationException::withMessages(['stake' => 'Hãy xác nhận thiết lập và mức cược trước khi chơi.']);
+        }
+    }
+
+    public static function renewSolo(int $userId, string $game, string $id): bool
+    {
+        $cards = in_array($game, ['lieng', 'phom'], true);
+        $query = $cards
+            ? LiengWager::query()->where('match_id', $id)->where('user_id', $userId)->where('bot_count', 0)
+            : VietcoinWager::query()->whereKey($id)->where('first_user_id', $userId);
+
+        return $query->where('game', $game)->whereNull('room_id')->where('status', 'held')
+            ->where('expires_at', '>', now())->update(['expires_at' => now()->addSeconds(self::SOLO_PRESENCE_SECONDS)]) === 1;
+    }
+
+    // Pre-heartbeat solo games used a fixed 24-hour expiry. Only shorten
+    // abandoned leases when no recent session for the player still has that match.
+    public function retireInactiveSolo(): void
+    {
+        if (config('session.driver') !== 'database') {
+            return;
+        }
+        $cutoff = now()->subMinutes(5);
+        $grace = now()->addSeconds(self::SOLO_PRESENCE_SECONDS);
+        foreach (['vietcoin_wagers' => 'first_user_id', 'lieng_wagers' => 'user_id'] as $table => $owner) {
+            $match = $table === 'lieng_wagers' ? 'match_id' : 'id';
+            $changed = DB::table($table)->where('status', 'held')->whereNull('room_id')
+                ->where('expires_at', '>', $grace)->where('expires_at', '<=', $cutoff->copy()->addDay())
+                ->when($table === 'lieng_wagers', fn ($q) => $q->where('bot_count', 0))
+                ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('sessions')
+                    ->whereColumn('sessions.user_id', "{$table}.{$owner}")->where('last_activity', '>=', $cutoff->getTimestamp())
+                    // Laravel stores database session payloads in base64. With
+                    // encrypted sessions, conservatively preserve any active login.
+                    ->when(! config('session.encrypt'), fn ($session) => $session->whereRaw(
+                        "position(convert_to({$table}.{$match}::text, 'UTF8') in decode(sessions.payload, 'base64')) > 0"
+                    )))
+                ->update(['expires_at' => $grace]);
+            if ($changed > 0) {
+                DB::statement("NOTIFY gameviet_admin, 'refresh'");
+            }
         }
     }
 
@@ -91,6 +135,11 @@ final class Vietcoin
                 $this->hold($id, $game, $stake, $user->id, null, previous: $previous);
             }
         }, 3);
+        if ($stake > 0) {
+            $request->session()->put($game.'.paid', $id);
+        } else {
+            $request->session()->forget($game.'.paid');
+        }
     }
 
     /** @param array{id: string, mode: string, status: string, winner: ?string, playerColor: string} $snapshot */
@@ -185,7 +234,8 @@ final class Vietcoin
                 foreach ($wagers as $wager) {
                     DB::transaction(function () use ($wager) {
                         $held = $this->locked($wager->id);
-                        if ($held !== null) {
+                        // A presence renewal may have committed after the scan.
+                        if ($held !== null && ($held->expires_at === null ? $held->room_id === null : $held->expires_at->lte(now()))) {
                             $this->resolve($held, null, refund: $held->expires_at === null);
                             if ($held->bot_funded) {
                                 VietcoinAccountant::collectBots($held->id);
@@ -334,7 +384,7 @@ final class Vietcoin
             LiengWager::query()->create([
                 'game' => $game, 'bot_funded' => $adminId !== null,
                 'match_id' => $id, 'user_id' => $wallet->id, 'room_id' => $room,
-                'reserved' => $amount, 'expires_at' => $room === null ? now()->addDay() : null,
+                'reserved' => $amount, 'expires_at' => $room === null ? now()->addSeconds(self::SOLO_PRESENCE_SECONDS) : null,
                 'solo_hand' => $room === null ? $hand->store() : null,
             ]);
             VietcoinAccountant::post($wallet, "hold:{$id}:{$wallet->id}", 'hold', $game, -$amount);
@@ -574,12 +624,15 @@ final class Vietcoin
             DB::transaction(function () use ($id): void {
                 $wager = LiengWager::query()->where('match_id', $id)->where('status', 'held')
                     ->orderBy('bot_count')->lockForUpdate()->first();
-                if ($wager?->solo_hand !== null) {
+                if ($wager === null || ($wager->expires_at === null ? $wager->room_id !== null : $wager->expires_at->gt(now()))) {
+                    return;
+                }
+                if ($wager->solo_hand !== null) {
                     $this->closeSoloLieng(Hand::restore($wager->solo_hand));
                 } else {
                     $this->settleLieng($id);
                 }
-                if ($wager?->bot_funded) {
+                if ($wager->bot_funded) {
                     VietcoinAccountant::collectBots($id);
                 }
             }, 3);
@@ -704,7 +757,7 @@ final class Vietcoin
             'id' => $id, 'game' => $game, 'room_id' => $room, 'first_user_id' => $first,
             'second_user_id' => $second, 'amount' => $amount, 'status' => 'held',
             'bot_id' => $bot, 'bot_funded' => $solo,
-            'expires_at' => $solo ? now()->addDay() : null,
+            'expires_at' => $solo ? now()->addSeconds(self::SOLO_PRESENCE_SECONDS) : null,
         ]);
         foreach ([$first, $second] as $player) {
             if ($player !== null) {

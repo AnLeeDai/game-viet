@@ -16,6 +16,7 @@ use App\Models\VietcoinWager;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -25,7 +26,19 @@ final class AdminController extends Controller
 {
     public function index(Request $request): Response
     {
-        $admin = $request->user();
+        return DB::transaction(function () use ($request): Response {
+            // Use one snapshot for both sides of a grant, win or transfer.
+            if (DB::transactionLevel() === 1) {
+                DB::statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+            }
+
+            return $this->dashboard($request);
+        });
+    }
+
+    private function dashboard(Request $request): Response
+    {
+        $admin = $request->user()?->refresh();
         abort_if($admin === null, 401);
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
@@ -34,8 +47,7 @@ final class AdminController extends Controller
         $search = $filters['q'] ?? '';
         $status = $filters['status'] ?? '';
         $players = User::query()->where('is_admin', false);
-        $total = (clone $players)->count();
-        $blocked = (clone $players)->whereNotNull('blocked_at')->count();
+        $counts = DB::table('users')->where('is_admin', false)->selectRaw('count(*) AS total, count(blocked_at) AS blocked')->first();
         $page = $players->join('vietcoin_accounts', 'users.id', '=', 'vietcoin_accounts.user_id')
             ->select(['users.id', 'users.name', 'users.email', 'users.blocked_at', 'users.vietcoin_balance', 'vietcoin_accounts.number'])
             ->selectSub(LiengLoan::query()->selectRaw('coalesce(sum(amount), 0)')
@@ -50,12 +62,13 @@ final class AdminController extends Controller
             }))->orderByDesc('users.id')->paginate(15)->withQueryString();
 
         return Inertia::render('admin', [
-            'audit' => fn () => app(VietcoinAccountant::class)->latest(),
+            'audit' => app(VietcoinAccountant::class)->report(),
+            'vietcoinBalance' => app(Vietcoin::class)->available($admin),
             'account' => VietcoinStatement::party($admin->name, $admin->id, VietcoinAccount::numberFor($admin->id)),
             'maxTransfer' => Vietcoin::MAX_BALANCE,
             'transferBlocked' => Loans::hasDebt($admin->id),
             'csrfToken' => $request->session()->token(),
-            'stats' => ['totals' => VietcoinAccountant::totals($admin->id), 'total' => $total, 'blocked' => $blocked, ...$this->botFunding($admin)],
+            'stats' => ['totals' => VietcoinAccountant::totals($admin->id), 'total' => (int) $counts->total, 'blocked' => (int) $counts->blocked, ...$this->botFunding($admin)],
             'filters' => ['q' => $search, 'status' => $status],
             'players' => $page->getCollection()->map(fn (User $user): array => [
                 'userId' => $user->id, 'name' => $user->name, 'email' => $user->email,
@@ -76,28 +89,21 @@ final class AdminController extends Controller
         $funding = VietcoinAccountant::funding($admin);
         $amounts = $funding['held'];
         $reserved = array_sum($amounts);
-        $duels = VietcoinWager::query()->where('second_user_id', $adminId)
+        // Pre-migration bets sit directly in the original admin escrow.
+        // They are distinct from a live bot's cash, exposure and locked amount.
+        $legacy = VietcoinWager::query()->where('second_user_id', $adminId)->where('bot_funded', false)
             ->whereNotNull('expires_at')->where('status', 'held')
-            ->groupBy('bot_id')->selectRaw('bot_id, sum(amount) as held')->get();
-        foreach ($duels as $duel) {
-            $amount = (int) $duel->getAttribute('held');
-            $reserved += $amount;
-            if ($duel->bot_id !== null) {
-                $amounts[$duel->bot_id] = ($amounts[$duel->bot_id] ?? 0) + $amount;
-            }
-        }
-        $hands = LiengWager::query()->where('user_id', $adminId)->where('status', 'held')
-            ->where('bot_count', '>', 0)->select(['bot_ids', 'bot_count', 'reserved'])->cursor();
-        foreach ($hands as $hand) {
-            $reserved += $hand->reserved;
-            $ids = $hand->bot_ids ?? [];
-            if (count($ids) !== $hand->bot_count) {
-                continue;
-            }
-            foreach ($ids as $id) {
-                $amounts[$id] = ($amounts[$id] ?? 0) + intdiv($hand->reserved, $hand->bot_count);
-            }
-        }
+            ->selectRaw('id as match_id,game,amount as reserved,expires_at')
+            ->toBase()->unionAll(LiengWager::query()->from('lieng_wagers as w')
+            ->where('w.user_id', $adminId)->where('w.status', 'held')->where('w.bot_funded', false)
+            ->where('w.bot_count', '>', 0)
+            ->selectRaw("w.match_id,w.game,w.reserved,coalesce((select min(p.expires_at) from lieng_wagers p
+                    where p.match_id=w.match_id and p.bot_count=0 and p.status='held'),w.expires_at) as expires_at")->toBase())
+            ->orderBy('expires_at')->get();
+        $legacyHolds = $legacy->map(fn ($row) => [
+            'id' => $row->match_id, 'game' => $row->game, 'reserved' => (int) $row->reserved,
+            'expiresAt' => $row->expires_at === null ? null : Carbon::parse($row->expires_at)->toIso8601String(),
+        ]);
         $history = DB::table('bot_performances')->get()->keyBy('bot_id');
         $bots = [];
         foreach (GameBots::ROSTERS as $game => $roster) {
@@ -111,7 +117,7 @@ final class AdminController extends Controller
             }
         }
 
-        return ['capital' => $funding['capital'], 'botCash' => array_sum($funding['liquid']), 'botNet' => array_sum($funding['profit']), 'reserved' => $reserved, 'legacyReserved' => $reserved - array_sum(array_column($bots, 'reserved')), 'bots' => $bots];
+        return ['capital' => $funding['capital'], 'botCash' => array_sum($funding['liquid']), 'botNet' => array_sum($funding['profit']), 'reserved' => $reserved, 'legacyReserved' => (int) $legacy->sum('reserved'), 'legacyHolds' => $legacyHolds, 'bots' => $bots];
     }
 
     public function journal(Request $request): Response

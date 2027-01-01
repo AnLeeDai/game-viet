@@ -171,7 +171,7 @@ final class LiengController extends Controller
                 if ($hand->nextAt() !== null) {
                     $this->wallet->finishLieng($hand);
                 } else {
-                    $wager?->update(['solo_hand' => $hand->store()]);
+                    $wager?->update(['solo_hand' => $hand->store(), 'expires_at' => now()->addSeconds(Vietcoin::SOLO_PRESENCE_SECONDS)]);
                 }
 
                 return [$hand, $frames];
