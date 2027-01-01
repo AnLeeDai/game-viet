@@ -4,7 +4,6 @@ namespace App\Models;
 
 use App\Lieng\Hand;
 use App\Phom\Hand as PhomHand;
-use App\Phom\Settlement;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 
@@ -88,7 +87,7 @@ final class LiengRoom extends Model
 
     public function requiredBalance(): int
     {
-        return $this->stake * ($this->game === 'phom' ? Settlement::RESERVE : 1);
+        return $this->stake;
     }
 
     public function awaitingResume(): bool

@@ -54,6 +54,7 @@ final class VietcoinAccountant
             'transfer' => $transferId !== null && $key === 'transfer:'.$transferId.($delta > 0 ? ':in' : ':out'),
             'bot_grant','bot_return','bot_profit' => $treasury && $wallet->is_admin && isset($counterparty['botId'], GameBots::ROSTERS[$game][$counterparty['botId']])
                 && (($kind === 'bot_grant') === ($delta < 0)) && str_starts_with($key, $kind.':') && str_ends_with($key, ':'.$counterparty['botId']),
+            'phom_loss' => $game === 'phom' && $delta < 0 && $counterparty !== null && str_starts_with($key, 'phom:'),
             'hold' => $delta < 0 && isset(GameBots::ROSTERS[$game]),
             'refund', 'stake_return', 'win' => $delta > 0 && isset(GameBots::ROSTERS[$game]),
             'guest_win' => ! $wallet->is_admin && $delta === Vietcoin::GUEST_REWARD,

@@ -9,10 +9,10 @@ WITH defaults AS (
     WINDOW wallet AS (PARTITION BY user_id ORDER BY id)
 ), game_entries AS (
     SELECT user_id, game, split_part(event_key, ':', 2) AS match_id,
-           -sum(CASE WHEN kind = 'hold' THEN delta ELSE 0 END) AS held,
-           sum(CASE WHEN kind <> 'hold' THEN delta ELSE 0 END) AS returned
+           -sum(CASE WHEN kind IN ('hold','phom_loss') THEN delta ELSE 0 END) AS held,
+           sum(CASE WHEN kind NOT IN ('hold','phom_loss') THEN delta ELSE 0 END) AS returned
     FROM vietcoin_entries
-    WHERE kind IN ('hold', 'win', 'refund', 'stake_return')
+    WHERE kind IN ('hold', 'phom_loss', 'win', 'refund', 'stake_return')
     GROUP BY user_id, game, split_part(event_key, ':', 2)
 ), expected AS (
     SELECT p.user_id, w.game, w.id::text AS match_id, w.amount AS held,
@@ -23,8 +23,10 @@ WITH defaults AS (
     CROSS JOIN LATERAL (VALUES (w.first_user_id), (w.second_user_id)) p(user_id)
     WHERE p.user_id IS NOT NULL AND w.first_user_id IS NOT NULL AND (w.second_user_id IS NOT NULL OR w.bot_funded)
     UNION ALL
-    SELECT user_id, game, match_id::text, reserved,
-           CASE WHEN status = 'held' THEN 0 ELSE reserved - committed + payout END
+    SELECT user_id, game, match_id::text,
+           CASE WHEN game = 'phom' AND reserved = 0 THEN committed ELSE reserved END,
+           CASE WHEN game = 'phom' AND reserved = 0 THEN payout
+                WHEN status = 'held' THEN 0 ELSE reserved - committed + payout END
     FROM lieng_wagers WHERE user_id IS NOT NULL
 ), bot_book AS (
     SELECT b.*, f.admin_id, f.bot_id, f.game,
@@ -84,7 +86,13 @@ WITH defaults AS (
     SELECT 'wager', w.user_id, w.match_id,
            coalesce(g.returned, 0) - coalesce(g.held, 0) - (w.returned - w.held)
     FROM expected w LEFT JOIN game_entries g USING (user_id, game, match_id)
-    WHERE g.held IS DISTINCT FROM w.held OR g.returned IS DISTINCT FROM w.returned
+    WHERE coalesce(g.held, 0) <> w.held OR coalesce(g.returned, 0) <> w.returned
+
+    UNION ALL
+    SELECT 'wager', coalesce(min(user_id), 0), match_id::text, sum(committed - payout)
+    FROM lieng_wagers
+    WHERE game = 'phom' AND reserved = 0 AND NOT bot_funded
+    GROUP BY match_id HAVING sum(committed - payout) <> 0
 
     UNION ALL
     SELECT 'bot', b.admin_id, b.event_key, b.balance_after-b.prior_cash-b.delta
@@ -110,7 +118,8 @@ WITH defaults AS (
     SELECT 'bot', coalesce(w.player,0),coalesce(w.match_id,b.match_id)::text, coalesce(b.net,0)-coalesce(w.net,0)
     FROM bot_expected w FULL JOIN bot_matches b USING(match_id,game)
     WHERE w.match_id IS NULL OR b.match_id IS NULL OR b.locks=0
-        OR CASE WHEN w.active THEN b.pending<=0 ELSE b.pending<>0 OR coalesce(b.net,0)<>w.net END
+        OR CASE WHEN w.active AND w.game='phom' THEN b.pending<0 OR coalesce(b.net,0)<>w.net
+                WHEN w.active THEN b.pending<=0 ELSE b.pending<>0 OR coalesce(b.net,0)<>w.net END
 
     UNION ALL
     SELECT 'bonus', e.user_id, e.event_key,e.delta+coalesce(other.delta,0)

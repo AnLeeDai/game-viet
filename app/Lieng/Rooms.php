@@ -21,10 +21,12 @@ final class Rooms
 
     public function saveHand(LiengRoom $room, Hand|PhomHand $hand): void
     {
-        $room->hand = $hand->store();
-        if ($room->hand['winner'] !== null) {
+        if ($hand->nextAt() !== null) {
             $this->wallet->finishLieng($hand);
+        } else {
+            $this->wallet->syncPhom($hand);
         }
+        $room->hand = $hand->store();
         $room->save();
     }
 

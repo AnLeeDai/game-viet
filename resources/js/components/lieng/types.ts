@@ -41,6 +41,7 @@ export type LiengGame = {
             to: number;
             reason: string;
             amount: number;
+            due?: number;
         }[];
     };
     balanced: boolean;

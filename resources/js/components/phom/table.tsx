@@ -49,12 +49,13 @@ export function PhomRules() {
                     người hạ trước. Không có phỏm là móm.
                 </Text>
                 <Text size="sm" weight="bold">
-                    Mỗi ghế giữ trước 15 lần mức cọc. Tiền dư được hoàn sau ván.
+                    Cần đủ 1 cọc để vào ván. Không trừ tiền khi chia bài. Mỗi
+                    khoản trả tối đa bằng số dư khả dụng, không tự vay.
                 </Text>
                 <Text size="sm">
                     Hạng 2, 3, 4 trả người nhất lần lượt 1, 2, 3 cọc. Móm hoặc
                     bỏ ván trả 4 cọc thay tiền hạng. Khi có người ù, mỗi đối thủ
-                    trả 5 cọc thay tiền hạng. Người bị ăn lá thứ tư trả thêm 1
+                    trả 5 cọc thay tiền hạng. Người bị ăn lá thứ tư trả ngay 1
                     cọc cho người ăn.
                 </Text>
                 <Text size="sm">
@@ -75,11 +76,11 @@ export function PhomRules() {
 export function PhomPayments({ game }: { game: LiengGame }) {
     const p = game.phom;
     const mine = game.viewer;
-    if (!p || mine === null || game.winner === null) return null;
+    if (!p || mine === null || !p.payments.length) return null;
     const amount = (n: number) => (game.stake ? coinAmount(n) : n + ' điểm');
     return (
         <Stack gap="xs">
-            {p.payments.map(({ from, to, amount: value, reason }, i) => (
+            {p.payments.map(({ from, to, amount: value, reason, due }, i) => (
                 <Text
                     key={i}
                     size="sm"
@@ -88,12 +89,17 @@ export function PhomPayments({ game }: { game: LiengGame }) {
                     {from === mine ? 'Bạn' : game.seats[from].name} →{' '}
                     {to === mine ? 'Bạn' : game.seats[to].name} · {reason} ·{' '}
                     {amount(value)}
+                    {due !== undefined &&
+                        ' (mức tính ' +
+                            amount(due) +
+                            ', đã giới hạn theo số dư)'}
                 </Text>
             ))}
             {game.stake > 0 && (
                 <Text size="sm" tone="muted">
-                    Giữ trước {amount(game.seats[mine].paid)} · Hoàn dư{' '}
-                    {amount(game.seats[mine].returned)}
+                    Đã trả{' '}
+                    {amount(game.seats[mine].paid - game.seats[mine].returned)}{' '}
+                    · Đã nhận {amount(game.seats[mine].awarded)}
                 </Text>
             )}
         </Stack>

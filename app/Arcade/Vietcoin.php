@@ -342,7 +342,8 @@ final class Vietcoin
     {
         $state = $hand->store();
         $id = $state['id'];
-        $amount = $state['stake'] * ($hand instanceof PhomHand ? Settlement::RESERVE : 1);
+        $amount = $state['stake'];
+        $deposit = $hand instanceof PhomHand ? 0 : $amount;
         $game = $state['game'] ?? 'lieng';
         $botSeats = array_filter($state['seats'], fn (array $seat): bool => $seat['bot']);
         $bots = array_column($botSeats, 'botId');
@@ -387,10 +388,12 @@ final class Vietcoin
             LiengWager::query()->create([
                 'game' => $game, 'bot_funded' => $adminId !== null,
                 'match_id' => $id, 'user_id' => $wallet->id, 'room_id' => $room,
-                'reserved' => $amount, 'expires_at' => $room === null ? now()->addSeconds(self::SOLO_PRESENCE_SECONDS) : null,
+                'reserved' => $deposit, 'expires_at' => $room === null ? now()->addSeconds(self::SOLO_PRESENCE_SECONDS) : null,
                 'solo_hand' => $room === null ? $hand->store() : null,
             ]);
-            VietcoinAccountant::post($wallet, "hold:{$id}:{$wallet->id}", 'hold', $game, -$amount);
+            if ($deposit > 0) {
+                VietcoinAccountant::post($wallet, "hold:{$id}:{$wallet->id}", 'hold', $game, -$deposit);
+            }
         }
 
         return true;
@@ -456,10 +459,116 @@ final class Vietcoin
         return $hand->view($viewer, $viewer === $hand->store()['turn'] ? $this->liengBalances($hand) : []);
     }
 
+    public function syncPhom(Hand|PhomHand $hand): void
+    {
+        if (! $hand instanceof PhomHand || ! $hand->usesWallet() || $hand->nextAt() !== null) {
+            return;
+        }
+        $state = $hand->store();
+        if (isset($state['posted']) && count(Settlement::charges($state)) > count($state['posted'])) {
+            $this->settleLieng($state['id'], $hand);
+        }
+    }
+
+    /**
+     * The room or solo wager is locked by the caller. The durable hand carries
+     * the paid prefix, including zero/partial payments, across retries.
+     *
+     * @param  Collection<int,LiengWager>  $wagers
+     */
+    private function postPhom(?PhomHand $hand, Collection $wagers): void
+    {
+        $first = $wagers->firstOrFail();
+        $id = $first->match_id;
+        $state = $hand?->store();
+        $finished = $hand === null || $hand->nextAt() !== null;
+        $seats = $state['seats'] ?? [];
+        $ids = [];
+        foreach ($wagers as $wager) {
+            if ($wager->user_id !== null) {
+                $ids[] = $wager->user_id;
+            }
+        }
+        $adminId = $first->bot_funded ? (int) DB::table('bot_funds')->where('match_id', $id)->value('admin_id') : null;
+        $wallets = $this->wallets($adminId === null ? $ids : [...$ids, $adminId]);
+        $admin = $adminId === null ? null : $wallets->findOrFail($adminId);
+        $accounts = VietcoinAccount::query()->whereIn('user_id', $ids)->pluck('number', 'user_id');
+        $parties = $bots = [];
+        foreach ($seats as $i => $seat) {
+            $parties[$i] = VietcoinStatement::party($seat['name'].($seat['bot'] ? ' · Máy' : ''), $seat['id'], $accounts->get($seat['id']), $seat['botId'] ?? null);
+            if (isset($seat['botId'])) {
+                $bots[$seat['botId']] = ['out' => [], 'in' => []];
+            }
+        }
+
+        if ($hand !== null) {
+            if (! isset($state['posted']) || $state['id'] !== $id) {
+                throw new LogicException('Invalid Phỏm payment state.');
+            }
+            foreach (Settlement::charges($state) as $seq => $charge) {
+                if (isset($state['posted'][$seq])) {
+                    continue;
+                }
+                $from = $parties[$charge['from']];
+                $to = $parties[$charge['to']];
+                $payer = $from['userId'] === null ? null : $wallets->find($from['userId']);
+                $recipient = $to['userId'] === null ? null : $wallets->find($to['userId']);
+                $amount = $charge['amount'];
+                if (! isset($from['botId'])) {
+                    $amount = min($amount, $payer ? max(0, $this->available($payer, lockDebt: true)) : 0);
+                }
+                if (! isset($to['botId'])) {
+                    $amount = min($amount, $recipient ? self::MAX_BALANCE - $recipient->vietcoin_balance : 0);
+                }
+                if ($amount > 0 && (isset($from['botId']) || isset($to['botId']))) {
+                    $amount = VietcoinAccountant::payPhomBots($id, $seq, $from, $to, $amount, $admin ?? throw new LogicException('Missing Phỏm sponsor.'));
+                }
+                $key = "phom:{$id}:{$seq}:{$charge['reason']}";
+                if ($amount > 0 && $payer !== null) {
+                    VietcoinAccountant::post($payer, $key.':out', 'phom_loss', 'phom', -$amount, counterparty: $to);
+                }
+                if ($amount > 0 && $recipient !== null) {
+                    VietcoinAccountant::post($recipient, $key.':in', 'win', 'phom', $amount, counterparty: $from);
+                }
+                if ($amount < $charge['amount']) {
+                    $charge['due'] = $charge['amount'];
+                    $charge['amount'] = $amount;
+                }
+                $hand->recordPayment($charge);
+            }
+        }
+        $settlement = $hand?->settlement();
+        $winner = $seats[$state['winner'] ?? -1] ?? null;
+        foreach ($wagers as $wager) {
+            $seat = $wager->user_id === null ? null : $hand?->viewersSeat($wager->user_id);
+            $debit = $settlement['debits'][$seat] ?? $wager->committed;
+            $credit = $settlement['awards'][$seat] ?? $wager->payout;
+            $wager->update([
+                'committed' => $debit, 'payout' => $credit,
+                'winner_id' => $winner['id'] ?? null, 'winner_bot_id' => $winner['botId'] ?? null,
+                'status' => ! $finished ? 'held' : ($credit > 0 ? 'paid' : ($debit > 0 ? 'lost' : 'refunded')),
+                'solo_hand' => $finished || $wager->room_id !== null ? null : $hand->store(),
+            ]);
+        }
+        if (! $finished) {
+            return;
+        }
+        if ($first->bot_funded) {
+            VietcoinAccountant::settleBots($id, $bots, $hand === null);
+        }
+        $outcomes = [];
+        foreach ($seats as $i => $seat) {
+            if (isset($seat['botId'])) {
+                $outcomes[$seat['botId']] = $settlement['awards'][$i] - $settlement['debits'][$i];
+            }
+        }
+        BotPerformance::record($outcomes, count($seats));
+    }
+
     public function finishLieng(Hand|PhomHand $hand): void
     {
         $state = $hand->store();
-        if ($state['stake'] > 0) {
+        if ($state['stake'] > 0 && $hand->nextAt() !== null) {
             $this->settleLieng($state['id'], $hand);
         }
     }
@@ -477,6 +586,11 @@ final class Vietcoin
     {
         $wagers = LiengWager::query()->where('match_id', $id)->where('status', 'held')->orderBy('id')->lockForUpdate()->get();
         if ($wagers->isEmpty()) {
+            return;
+        }
+        if ($wagers->first()->game === 'phom' && $wagers->first()->reserved === 0) {
+            $this->postPhom($hand instanceof PhomHand ? $hand : null, $wagers);
+
             return;
         }
         $ids = [];
@@ -609,7 +723,7 @@ final class Vietcoin
         return [
             'walletBalance' => $this->balance($user),
             'guestReward' => $reward !== null && $reward['game'] === $game ? $reward['amount'] : null,
-            'wager' => $wager === null ? null : [
+            'wager' => $wager === null || ($wager->game === 'phom' && $wager->reserved === 0 && $wager->status === 'held') ? null : [
                 'stake' => $wager->status === 'held' ? $wager->reserved : $wager->committed,
                 'status' => $wager->status,
                 'payout' => $wager->status === 'refunded' ? $wager->reserved : $wager->payout,

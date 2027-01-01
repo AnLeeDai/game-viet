@@ -63,7 +63,7 @@ final class VietcoinStatement
                 $opponent = self::party(GameBots::label($wager->game, $wager->bot_id), null, null, $wager->bot_id);
             }
             $liengWinner = $lieng?->winner_id;
-            $botNote = null;
+            $botNote = str_starts_with($entry->event_key, 'phom:') ? (explode(':', $entry->event_key)[3] ?? null) : null;
             if (in_array($entry->kind, ['bot_grant', 'bot_return', 'bot_profit'], true)) {
                 $botNote = 'Bot kế toán · '.($entry->counterparty['botId'] ?? '').' · '.$matchId;
                 $opponent = null;
@@ -140,7 +140,7 @@ final class VietcoinStatement
 
     private function matchId(VietcoinEntry $entry): ?string
     {
-        if (! in_array($entry->kind, ['hold', 'win', 'refund', 'stake_return', 'guest_win', 'guest_reward', 'bot_grant', 'bot_return', 'bot_profit'], true)) {
+        if (! in_array($entry->kind, ['hold', 'phom_loss', 'win', 'refund', 'stake_return', 'guest_win', 'guest_reward', 'bot_grant', 'bot_return', 'bot_profit'], true)) {
             return null;
         }
         $matchId = explode(':', $entry->event_key)[1] ?? '';

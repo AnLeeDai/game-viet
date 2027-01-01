@@ -166,7 +166,7 @@ trait ManagesBotFunds
         $collect = $cancel;
         foreach ($funds as $fund) {
             $bot = $fund->bot_id;
-            if ($fund->held <= 0 || (! $cancel && ! isset($flows[$bot]))) {
+            if (($fund->held <= 0 && $fund->game !== 'phom') || (! $cancel && ! isset($flows[$bot]))) {
                 throw new LogicException('Invalid bot settlement.');
             }
             foreach ($flows[$bot]['out'] ?? [] as $leg) {
@@ -206,7 +206,8 @@ trait ManagesBotFunds
             if (! $funds) {
                 return;
             }
-            if (array_any($funds, fn ($f) => $f->held > 0)) {
+            if (array_any($funds, fn ($f) => $f->held > 0)
+                || ($funds[0]->game === 'phom' && DB::table('lieng_wagers')->where('match_id', $match)->where('status', 'held')->exists())) {
                 DB::table('bot_funds')->whereIn('id', array_column($funds, 'id'))->update(['collect_requested' => true]);
 
                 return;
@@ -233,6 +234,62 @@ trait ManagesBotFunds
         }, 3);
     }
 
+    /**
+     * Debit and credit the actual seats, using the table's capital before
+     * asking the accountant for a top-up. Reuse the sponsor's locked wallet.
+     *
+     * @param  Party  $from
+     * @param  Party  $to
+     */
+    public static function payPhomBots(string $match, int $sequence, array $from, array $to, int $amount, User $admin): int
+    {
+        $botIds = array_values(array_filter([$from['botId'] ?? null, $to['botId'] ?? null]));
+        $funds = DB::table('bot_funds')->where('game', 'phom')->where('match_id', $match)
+            ->where('admin_id', $admin->id)->whereIn('bot_id', $botIds)->whereNull('closed_at')
+            ->orderBy('bot_id')->lockForUpdate()->get()->keyBy('bot_id')->all();
+        if (! $admin->is_admin || count($funds) !== count($botIds) || ! $funds) {
+            throw new LogicException('Missing Phỏm seat.');
+        }
+        $entries = [];
+        $recipient = isset($to['botId']) ? $funds[$to['botId']] : null;
+        if ($recipient !== null) {
+            $amount = min($amount, Vietcoin::MAX_BALANCE - (int) $recipient->balance - (int) $recipient->held);
+        }
+        if (isset($from['botId'])) {
+            $fund = $funds[$from['botId']];
+            if ($amount > $fund->held) {
+                $funding = self::funding($admin, true);
+                $profile = DB::table('bot_performances')->where('bot_id', $fund->bot_id)->first();
+                $bps = self::rate(BotPerformance::summary($profile)['level']);
+                $principal = min($fund->granted, $fund->held + $fund->balance);
+                $other = $funding['exposure'][$fund->bot_id] - max((int) $fund->held, (int) $principal);
+                $limit = max((int) $fund->held, self::limit($funding['capital'], $bps) - $other);
+                $available = $admin->blocked_at === null ? max(0, $admin->vietcoin_balance - Loans::reservedForRepayment($admin, true)) : 0;
+                $amount = min($amount, $limit, (int) $fund->balance + (int) $fund->held + $available);
+                $lock = $amount - $fund->held;
+                $grant = max(0, $lock - $fund->balance);
+                if ($grant > 0) {
+                    $fund->granted += $grant;
+                    self::moveBot($fund, $entries, 'bot_grant', $grant, 0, limit: $limit, bps: $bps, sequence: $sequence);
+                }
+                if ($lock > 0) {
+                    self::moveBot($fund, $entries, 'lock', -$lock, $lock, limit: $limit, bps: $bps, sequence: $sequence);
+                }
+            }
+            if ($amount > 0) {
+                self::moveBot($fund, $entries, 'payment', 0, -$amount, $to, sequence: $sequence);
+            }
+        }
+        if ($amount > 0 && $recipient !== null) {
+            self::moveBot($recipient, $entries, 'receipt', $amount, 0, $from, sequence: $sequence);
+        }
+        if ($entries) {
+            self::writeFunds(array_values($funds), $entries, $admin);
+        }
+
+        return $amount;
+    }
+
     public static function collectExpired(): void
     {
         $ids = DB::table('bot_funds')->whereNull('closed_at')->where('held', 0)->where('expires_at', '<=', now())
@@ -246,7 +303,7 @@ trait ManagesBotFunds
      * @param  Journal  $entries
      * @param  Party|null  $party
      */
-    private static function moveBot(stdClass $fund, array &$entries, string $kind, int $delta, int $locked, ?array $party = null, ?int $limit = null, ?int $bps = null): void
+    private static function moveBot(stdClass $fund, array &$entries, string $kind, int $delta, int $locked, ?array $party = null, ?int $limit = null, ?int $bps = null, ?int $sequence = null): void
     {
         $fund->balance += $delta;
         $fund->held += $locked;
@@ -256,7 +313,7 @@ trait ManagesBotFunds
         $suffix = $party === null ? '' : ':'.($party['botId'] ?? $party['userId']);
         $entries[] = [
             'fund_id' => $fund->id, 'match_id' => $fund->match_id, 'kind' => $kind,
-            'event_key' => "{$kind}:{$fund->match_id}:{$fund->bot_id}".$suffix,
+            'event_key' => "{$kind}:{$fund->match_id}:".($sequence === null ? '' : $sequence.':').$fund->bot_id.$suffix,
             'delta' => $delta, 'held_delta' => $locked, 'balance_after' => $fund->balance, 'held_after' => $fund->held,
             'counterparty' => $party === null ? null : json_encode($party, JSON_THROW_ON_ERROR),
             'limit_bps' => $bps, 'credit_limit' => $limit, 'created_at' => now(),

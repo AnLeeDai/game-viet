@@ -218,10 +218,14 @@ export function VietcoinMatchNotice({
               ? `Đã hoàn ${coinAmount(wager.payout)}`
               : wager.payout > 0
                 ? `Đã nhận ${coinAmount(wager.payout)}`
-                : `Đã quyết toán cược ${coinAmount(wager.stake)}`;
+                : `Đã thua ${coinAmount(wager.stake)}`;
 
     return (
-        <div className="vietcoin-notice" role="status">
+        <div
+            className="vietcoin-notice"
+            role="status"
+            data-status={wager.status}
+        >
             <Text size="sm" weight="bold" className="portal-inline-icon">
                 <Coins size={16} aria-hidden="true" /> {message}
             </Text>

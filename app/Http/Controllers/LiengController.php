@@ -155,8 +155,7 @@ final class LiengController extends Controller
                 }
                 $hand = Hand::restore($wager->solo_hand ?? $state);
                 if ($action === 'computer' && $hand->computerTurn()) {
-                    // Only bots act in this batch. The human's locked balance is
-                    // unchanged until settlement. Stop at their next decision.
+                    // End a batch at a live payment so the client sees the new balance.
                     $balances = $this->wallet->liengBalances($hand, lock: true);
                     $limit = ($data['batch'] ?? false) ? ($this->phom() ? 6 : $this->capacity() - 1) : 1;
                     for ($turn = 0; $turn < $limit && $hand->computerTurn(); $turn++) {
@@ -164,6 +163,10 @@ final class LiengController extends Controller
                             $frames[] = $hand->view(0);
                         }
                         $hand->compute($balances);
+                        if ($hand instanceof PhomHand && ($hand->store()['action'] ?? null) === 'take'
+                            && array_last($hand->store()['captures'])['last']) {
+                            break;
+                        }
                     }
                 } else {
                     $this->wallet->playLieng($hand, 0, $action, $data['card'] ?? $data['amount'] ?? null);
@@ -171,6 +174,7 @@ final class LiengController extends Controller
                 if ($hand->nextAt() !== null) {
                     $this->wallet->finishLieng($hand);
                 } else {
+                    $this->wallet->syncPhom($hand);
                     $wager?->update(['solo_hand' => $hand->store(), 'expires_at' => now()->addSeconds(Vietcoin::SOLO_PRESENCE_SECONDS)]);
                 }
 

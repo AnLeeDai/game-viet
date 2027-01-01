@@ -109,9 +109,7 @@ export function LiengRoomControls({
                 </Text>
                 <Text size="sm" weight="semibold">
                     {room.phom
-                        ? 'Giữ trước ' +
-                          coinAmount(room.funding.required) +
-                          ' mỗi ghế'
+                        ? 'Không giữ cọc đầu ván · Ăn chốt thanh toán ngay'
                         : room.balanced
                           ? 'Cân bằng · Tối đa 3 lần cọc mỗi ghế'
                           : 'Theo ví · Mỗi ghế dùng số dư khả dụng'}
@@ -122,12 +120,14 @@ export function LiengRoomControls({
                             Đã nhận khoản vay. Bàn chờ bạn xác nhận chơi tiếp.
                         </Text>
                         <Text size="sm" tone="muted">
-                            Sau khi giữ cọc, bạn còn{' '}
+                            {room.phom
+                                ? 'Số dư khả dụng '
+                                : 'Sau khi giữ cọc, bạn còn '}
                             {coinAmount(
                                 Math.max(
                                     0,
                                     (vietcoinBalance ?? 0) -
-                                        room.funding.required,
+                                        (room.phom ? 0 : room.funding.required),
                                 ),
                             )}
                             .

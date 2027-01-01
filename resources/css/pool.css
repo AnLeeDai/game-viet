@@ -599,7 +599,7 @@
     :where(.portal:not([data-phone-table]))
         .pool-layout:not([data-waiting])
         .pool-main
-        > :is(.ui-card, .ui-stack, .ui-error, .vietcoin-notice),
+        > :is(.ui-card, .ui-stack, .ui-error, .vietcoin-notice, .pool-replay),
     :where(.portal:not([data-phone-table]))
         .pool-layout:not([data-waiting])
         .pool-sidebar {
@@ -640,7 +640,7 @@
         grid-area: 1 / 1 / -1 / 2;
         align-self: start;
     }
-    .pool-main .pool-shot-panel {
+    .pool-main :is(.pool-shot-panel, .pool-replay) {
         grid-area: 3 / 2;
     }
     .pool-main .pool-controls {
@@ -660,4 +660,9 @@
     .pool-main .pool-score-balls:not(:empty) {
         grid-area: 2/2/3/-1;
     }
+}
+
+.pool-replay {
+    margin-inline: auto;
+    width: min(100%, 24rem);
 }

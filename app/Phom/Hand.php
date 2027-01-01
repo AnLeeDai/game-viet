@@ -12,10 +12,11 @@ use Illuminate\Validation\ValidationException;
  * @phpstan-import-type Player from \App\Lieng\Hand
  * @phpstan-import-type Layout from Melds
  * @phpstan-import-type Totals from Settlement
+ * @phpstan-import-type Payment from Settlement
  *
  * @phpstan-type Seat array{id:?int,name:string,bot:bool,botId?:string,cards:list<int>,paid:int,folded:bool,taken:list<int>,discards:list<int>,layout?:Layout,place?:int,focus?:float}
  * @phpstan-type Capture array{from:int,to:int,last:bool,card:int}
- * @phpstan-type State array{game:'phom',id:string,mode:string,stake:int,dealer:int,turn:int,version:int,seats:list<Seat>,stock:list<int>,top:?int,from:?int,captures:list<Capture>,laid:list<int>,winner:?int,u:bool,liable:?int,deadline:?int,botAt?:int,nextAt?:int,action?:string,picked?:int}
+ * @phpstan-type State array{game:'phom',id:string,mode:string,stake:int,dealer:int,turn:int,version:int,seats:list<Seat>,stock:list<int>,top:?int,from:?int,captures:list<Capture>,laid:list<int>,winner:?int,u:bool,liable:?int,deadline:?int,botAt?:int,nextAt?:int,action?:string,picked?:int,posted?:list<Payment>}
  */
 final class Hand
 {
@@ -43,12 +44,12 @@ final class Hand
             }
             $cards = array_splice($stock, 0, $i === $dealer ? 10 : 9);
             sort($cards);
-            $seats[] = $player + ['cards' => $cards, 'paid' => Settlement::RESERVE * max(1, $stake), 'folded' => false, 'taken' => [], 'discards' => []];
+            $seats[] = $player + ['cards' => $cards, 'paid' => 0, 'folded' => false, 'taken' => [], 'discards' => []];
         }
         $hand = new self([
             'game' => 'phom', 'id' => (string) Str::uuid(), 'mode' => $mode, 'stake' => $stake, 'dealer' => $dealer,
             'turn' => $dealer, 'version' => 0, 'seats' => $seats, 'stock' => $stock, 'top' => null, 'from' => null, 'captures' => [],
-            'laid' => [], 'winner' => null, 'u' => false, 'liable' => null, 'deadline' => null,
+            'posted' => [], 'laid' => [], 'winner' => null, 'u' => false, 'liable' => null, 'deadline' => null,
         ]);
         $hand->schedule();
         for ($i = 0; $i < count($players); $i++) {
@@ -84,7 +85,7 @@ final class Hand
 
     public function botReserve(): int
     {
-        return count(array_filter($this->state['seats'], fn (array $seat): bool => $seat['bot'])) * Settlement::RESERVE * $this->state['stake'];
+        return count(array_filter($this->state['seats'], fn (array $seat): bool => $seat['bot'])) * $this->state['stake'];
     }
 
     public function nextAt(): ?int
@@ -334,6 +335,13 @@ final class Hand
         $this->schedule();
     }
 
+    /** @param  Payment  $payment */
+    public function recordPayment(array $payment): void
+    {
+        $this->state['posted'][] = $payment;
+        $this->state['seats'][$payment['from']]['paid'] += $payment['amount'];
+    }
+
     /** @return Totals */
     public function settlement(): array
     {
@@ -360,7 +368,7 @@ final class Hand
                 ! $layout || ! $layout['melds'] => 'Móm',
                 default => $layout['score'].' điểm'
             };
-            $seats[] = ['name' => $seat['name'], 'bot' => $seat['bot'], 'botId' => $seat['botId'] ?? null, 'paid' => $seat['paid'],
+            $seats[] = ['name' => $seat['name'], 'bot' => $seat['bot'], 'botId' => $seat['botId'] ?? null, 'paid' => $totals['debits'][$i] + $totals['refunds'][$i],
                 'awarded' => $totals['awards'][$i], 'returned' => $totals['refunds'][$i], 'allIn' => false, 'folded' => $seat['folded'],
                 'action' => null, 'cards' => $visible ? $seat['cards'] : null, 'rank' => $rank];
             $details[] = ['taken' => $seat['taken'], 'discards' => $seat['discards'], 'count' => count($seat['cards']),
@@ -372,7 +380,7 @@ final class Hand
         $draw = count($current['cards']) === 9;
         $mineSeat = $viewer === null ? null : $s['seats'][$viewer];
         $arrangement = $mineSeat === null ? null : Melds::best($mineSeat['cards'], $mineSeat['taken']);
-        $net = $viewer === null ? 0 : $totals['awards'][$viewer] + $totals['refunds'][$viewer] - $s['seats'][$viewer]['paid'];
+        $net = $viewer === null ? 0 : $totals['awards'][$viewer] - $totals['debits'][$viewer];
 
         return [
             'id' => $s['id'], 'mode' => $s['mode'], 'stake' => $s['stake'], 'balanced' => true,

@@ -17,11 +17,15 @@ import {
     SoloControls,
 } from '@/components/arcade/match-setup';
 import { ArcadeLayout } from '@/components/arcade-layout';
-import { ResignButton, RoomControls } from '@/components/chess/controls';
+import {
+    ReplayControls,
+    ResignButton,
+    RoomControls,
+} from '@/components/chess/controls';
 import { GraphicsControls } from '@/components/chess/graphics-controls';
 import { useGameGraphics } from '@/components/chess/graphics-preferences';
 import type { GraphicsPreferences } from '@/components/chess/graphics-preferences';
-import type { Color } from '@/components/chess/types';
+import type { Color, RematchAction } from '@/components/chess/types';
 import { FormError } from '@/components/form-error';
 import { GameResultDialog } from '@/components/game-result-dialog';
 import type { GameResult } from '@/components/game-result-dialog';
@@ -391,11 +395,43 @@ export default function Pool(props: PoolProps) {
               }
             : null;
 
+    function rematch(action: RematchAction, stake?: number) {
+        void match.request('rematch', {
+            action,
+            offer: room?.rematch?.id,
+            stake,
+        });
+    }
     const resign = () => void match.request('resign');
 
     const compact =
-        screen !== 'desktop' && (playing || Boolean(motion)) && !unavailable;
+        screen !== 'desktop' &&
+        (playing || Boolean(motion) || Boolean(game.winner)) &&
+        !unavailable;
     const [viewedResult, setViewedResult] = useState<string>();
+    const replay =
+        result && !setupOpen ? (
+            <ReplayControls
+                key={game.id}
+                room={room}
+                color={game.playerColor}
+                disabled={disabled || match.connectionLost}
+                onRematch={rematch}
+                onPlay={() => {
+                    if (vietcoin.wager?.stake) {
+                        match.clearMessage();
+                        setViewedResult(game.id);
+                        setSetupOpen(true);
+                    } else {
+                        void match.request('start', {
+                            mode: game.mode,
+                            color: game.playerColor,
+                            stake: 0,
+                        });
+                    }
+                }}
+            />
+        ) : null;
     const waiting = room?.status === 'waiting' || room?.status === 'ready';
     const invited =
         room?.rematch?.status === 'pending' &&
@@ -453,13 +489,7 @@ export default function Pool(props: PoolProps) {
                     disabled={disabled}
                     onResign={resign}
                     onClose={() => void match.request('close')}
-                    onRematch={(action, stake) =>
-                        void match.request('rematch', {
-                            action,
-                            offer: room.rematch?.id,
-                            stake,
-                        })
-                    }
+                    onRematch={rematch}
                     onReady={(ready) => void match.request('ready', { ready })}
                     onLeave={() => void match.leave()}
                 />
@@ -519,9 +549,7 @@ export default function Pool(props: PoolProps) {
                         ? 'Đấu lại'
                         : undefined
             }
-            openOnEntry={
-                waiting || !!notice || (invited && viewedResult === game.id)
-            }
+            openOnEntry={waiting || (!!notice && !result)}
         >
             {notices}
             {sidebar}
@@ -581,6 +609,9 @@ export default function Pool(props: PoolProps) {
                                 )}
                             </div>
                         </div>
+                        {viewedResult === game.id && replay && (
+                            <div className="pool-replay">{replay}</div>
+                        )}
                         <Station
                             key={game.id}
                             game={game}
@@ -608,7 +639,15 @@ export default function Pool(props: PoolProps) {
             )}
             <GameResultDialog
                 onDismiss={() => setViewedResult(game.id)}
-                result={result}
+                result={viewedResult === game.id ? null : result}
+                replay={
+                    replay && (
+                        <>
+                            <FormError message={message} />
+                            {replay}
+                        </>
+                    )
+                }
                 onExit={match.leave}
                 exiting={match.exiting}
                 wager={vietcoin.wager}
@@ -624,6 +663,7 @@ export default function Pool(props: PoolProps) {
                     busy={pending === 'start'}
                     error={message}
                     initialMode={game.mode === 'local' ? 'local' : 'computer'}
+                    initialStake={result ? vietcoin.wager?.stake : undefined}
                     initialColor={game.playerColor}
                     seat={{
                         label: 'Quyền phá bi',

@@ -640,6 +640,7 @@ export default function Lieng(props: Props) {
             )}
             {(boardStatus ||
                 room?.waitingUntil ||
+                !!game?.phom?.payments.length ||
                 vietcoin.wager ||
                 vietcoin.guestReward ||
                 error) && (
@@ -651,6 +652,9 @@ export default function Lieng(props: Props) {
                     )}
                     {!game && room?.waitingUntil && (
                         <WaitingCountdown until={room.waitingUntil} />
+                    )}
+                    {game?.phom && !game.result && game.stake > 0 && (
+                        <PhomPayments game={game} />
                     )}
                     {game?.phom && game.result && game.stake > 0 ? (
                         <>
@@ -723,7 +727,7 @@ export default function Lieng(props: Props) {
                                     !game?.stake
                                         ? undefined
                                         : phom
-                                          ? 'Rời bàn sẽ bị tính là bỏ ván. Hệ thống sẽ trừ tiền phạt và hoàn phần còn lại khi quyết toán.'
+                                          ? 'Rời bàn sẽ bị tính là bỏ ván. Tiền phạt được tính khi ván kết thúc. Các khoản đã thanh toán vẫn giữ nguyên.'
                                           : 'Phần đã góp sẽ nằm lại trong tổng cược. Bài đã tất tay vẫn được so khi ván kết thúc.'
                                 }
                                 tools={tools}
@@ -799,6 +803,7 @@ export default function Lieng(props: Props) {
                         busy={busy === 'start'}
                         name={name}
                         initialMode="computer"
+                        phom={phom}
                         allowLocal={false}
                         initialColor="w"
                         initialStake={game?.stake}
@@ -808,7 +813,13 @@ export default function Lieng(props: Props) {
                         reserveMultiplier={props.reserveMultiplier}
                         roomsHref={roomsIndex.url()}
                         replacing={Boolean(game && game.winner === null)}
-                        activeStake={game?.stake ? game.seats[0].paid : 0}
+                        activeStake={
+                            game?.stake
+                                ? phom
+                                    ? game.stake
+                                    : game.seats[0].paid
+                                : 0
+                        }
                         error={error}
                         onBack={!game ? leave : undefined}
                         onClose={() => setSetup(false)}

@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Lieng\Hand;
 use App\Phom\Hand as PhomHand;
-use App\Phom\Settlement;
 
 trait CardGame
 {
@@ -26,6 +25,6 @@ trait CardGame
     /** @return array{phom:bool,reserveMultiplier:int} */
     private function cardProps(): array
     {
-        return ['phom' => $this->phom(), 'reserveMultiplier' => $this->phom() ? Settlement::RESERVE : 1];
+        return ['phom' => $this->phom(), 'reserveMultiplier' => 1];
     }
 }

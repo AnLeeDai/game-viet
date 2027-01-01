@@ -874,7 +874,7 @@ test('card loans use the exact chosen amount, discard stale requests and keep th
     foreach ([$player, $lender] as $user) {
         $this->actingAs($user)->postJson(route($route.'ready', $code), ['ready' => true, 'stake' => 100])->assertOk();
     }
-    $required = $game === 'phom' ? 1500 : 100;
+    $required = 100;
     $player->forceFill(['vietcoin_balance' => 0])->save();
     $request = ['userId' => $lender->id, 'shortfall' => $required, 'amount' => 3000];
     $endpoint = route($route.'loan-request', $code);
@@ -899,7 +899,7 @@ test('card loans use the exact chosen amount, discard stale requests and keep th
     $this->postJson(route($route.'deal', $code))->assertUnprocessable();
     $this->actingAs($player)->postJson(route($route.'ready', $code), ['ready' => true, 'stake' => 100])->assertOk();
     $this->actingAs($lender)->postJson(route($route.'deal', $code))->assertOk();
-    expect($player->refresh()->vietcoin_balance)->toBe(3010 - $required);
+    expect($player->refresh()->vietcoin_balance)->toBe($game === 'phom' ? 3010 : 3010 - $required);
     $state = LiengRoom::where('code', $code)->sole()->hand;
     $this->travel(25)->seconds();
     $this->actingAs($player)->postJson($endpoint, $request)->assertConflict();

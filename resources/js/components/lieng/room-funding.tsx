@@ -309,12 +309,15 @@ function LenderBalance({
     if (remaining < 0)
         return (
             <Text size="sm" role="alert">
-                Ví không đủ để cho vay và giữ cọc.
+                Ví không đủ để cho vay và đáp ứng mức cọc.
             </Text>
         );
     return (
         <Text size="sm" weight="semibold" role="status">
-            Sau khi cho vay và giữ cọc, bạn còn {coinAmount(remaining)}.
+            {phom
+                ? 'Sau khi cho vay, phần vượt mức cọc là '
+                : 'Sau khi cho vay và giữ cọc, bạn còn '}
+            {coinAmount(remaining)}.
             {!phom && remaining === 0 && ' Bạn sẽ tất tay khi vào ván.'}
         </Text>
     );
@@ -466,7 +469,9 @@ function LoanDialog({
                                     <span>
                                         {left < 0
                                             ? 'Vẫn còn thiếu'
-                                            : 'Còn lại sau cọc'}
+                                            : phom
+                                              ? 'Vượt mức cọc'
+                                              : 'Còn lại sau cọc'}
                                     </span>
                                     <strong>
                                         {coinAmount(Math.abs(left))}

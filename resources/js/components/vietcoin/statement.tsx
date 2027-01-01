@@ -30,6 +30,7 @@ export const eventNames: Record<string, string> = {
     guest_reward: 'Trả thưởng chơi thử',
     hold: 'Đặt cược',
     win: 'Tiền thắng',
+    phom_loss: 'Thanh toán Phỏm',
     stake_return: 'Nhận lại tiền cược',
     refund: 'Hoàn cược',
     guest_win: 'Thưởng ván chơi thử',

@@ -352,6 +352,10 @@
     }
 }
 
+.vietcoin-notice[data-status='lost'] {
+    color: var(--palette-danger);
+}
+
 .vietcoin-notice {
     display: flex;
     align-items: center;

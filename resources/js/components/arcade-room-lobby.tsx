@@ -70,6 +70,7 @@ export function ArcadeRoomLobby({
     tools,
     onJoin,
     onInteract,
+    phom = false,
     reserveMultiplier = 1,
 }: LobbyProps & {
     gameName: string;
@@ -78,6 +79,7 @@ export function ArcadeRoomLobby({
     tools?: ReactNode;
     onJoin?: (status: RoomStatus) => void;
     onInteract?: () => void;
+    phom?: boolean;
     reserveMultiplier?: number;
 }) {
     const limit = useStakeLimit(reserveMultiplier);
@@ -411,6 +413,12 @@ export function ArcadeRoomLobby({
                                 )}
                             />
                             <Stack gap="xs" className="room-options">
+                                {phom && (
+                                    <Text size="sm" tone="muted">
+                                        Không giữ cọc đầu ván. Ăn chốt trả ngay
+                                        1 cọc, cuối ván tính hạng và phạt.
+                                    </Text>
+                                )}
                                 {gameName === 'Liêng' && (
                                     <Checkbox
                                         label="Chơi cân bằng · Mỗi ghế cược tối đa 3 lần mức cọc."
@@ -450,15 +458,17 @@ export function ArcadeRoomLobby({
                     confirmation
                         ? confirmation.stake === 0
                             ? 'Phòng này chơi với mức cược 0 Vietcoin.'
-                            : confirmation.balanced !== undefined
-                              ? 'Cọc ' +
+                            : phom
+                              ? 'Mức cọc ' +
                                 coinAmount(confirmation.stake) +
-                                (confirmation.balanced
-                                    ? ' · Cân bằng, mỗi bên góp tối đa ' +
-                                      coinAmount(confirmation.stake * 3)
-                                    : ' · Người chơi và máy cược theo số dư khả dụng.')
-                              : reserveMultiplier > 1
-                                ? `Mức cọc ${coinAmount(confirmation.stake)} được dùng cho các ván tiếp theo. Mỗi ván tạm giữ ${coinAmount(confirmation.stake * reserveMultiplier)} để thanh toán theo hạng và các khoản phạt.`
+                                '. Chia bài không trừ tiền. Ăn chốt trả ngay 1 cọc, cuối ván tính hạng và phạt theo số dư khả dụng.'
+                              : confirmation.balanced !== undefined
+                                ? 'Cọc ' +
+                                  coinAmount(confirmation.stake) +
+                                  (confirmation.balanced
+                                      ? ' · Cân bằng, mỗi bên góp tối đa ' +
+                                        coinAmount(confirmation.stake * 3)
+                                      : ' · Người chơi và máy cược theo số dư khả dụng.')
                                 : `Mỗi người đặt ${coinAmount(confirmation.stake)} khi cả hai xác nhận sẵn sàng. Người thắng nhận ${coinAmount(confirmation.stake * 2)}.`
                         : undefined
                 }

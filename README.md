@@ -30,7 +30,7 @@ Khi cài local, chạy `php artisan db:seed --class=AdminSeeder` sau migration. 
 
 ### Vốn của máy
 
-Bot kế toán cấp vốn từ ví quản trị vào quỹ riêng của từng máy tại từng bàn. Khi chơi tiếp cùng bàn, máy dùng lại số còn trong quỹ. Kế toán chỉ cấp phần thiếu trước khi bắt đầu ván. Máy không được rút tiền giữa ván. Cờ vua, cờ tướng và bi-a giữ một lần mức cược. Phỏm giữ 15 lần cọc cho mỗi máy. Liêng giữ theo chế độ của bàn.
+Bot kế toán cấp vốn từ ví quản trị vào quỹ riêng của từng máy tại từng bàn. Khi chơi tiếp cùng bàn, máy dùng lại số còn trong quỹ. Cờ vua, cờ tướng và bi-a giữ một lần mức cược. Liêng giữ theo chế độ của bàn. Với Phỏm, kế toán cấp 1 cọc cho mỗi máy lúc vào ván và bổ sung phần thiếu trong hạn mức khi phát sinh khoản phải trả.
 
 | Xếp loại                   | Hạn mức một máy trên tất cả các bàn |
 | -------------------------- | ----------------------------------: |
@@ -59,7 +59,7 @@ Khi thiếu cọc tại phòng Liêng hoặc Phỏm, vào **Menu → Vay tiền*
 
 Mở `/game-online/phom` để đấu với 3 máy hoặc vào `/game-online/phom/phong` để lập bàn từ 2 đến 4 ghế. Bàn online yêu cầu đăng nhập. Mỗi người đánh 4 lượt, không tái. Máy chủ kiểm tra từng lá ăn thuộc một phỏm riêng, tự hạ và gửi bài ở lượt cuối. Khi bằng điểm, người hạ trước xếp trên. Người chơi có 25 giây cho mỗi thao tác online và 90 giây để kết nối lại.
 
-Mỗi ghế giữ trước 15 cọc, kể cả máy. Lần cấp đầu cho 3 máy cần tổng cộng 45 cọc, mỗi máy phải còn hạn mức ít nhất 15 cọc. Cuối ván, hệ thống hoàn phần dư và ghi có riêng theo từng người trả. Bàn cọc 0 chỉ tính điểm.
+Người chơi cần đủ 1 cọc khi vào ván. Chia bài không trừ tiền. Ăn chốt chuyển ngay 1 cọc. Hạng và các khoản phạt khác tính khi ván kết thúc, trừ phần chốt đã thanh toán nếu đền ù. Mỗi khoản được ghi riêng cho hai bên, giới hạn theo số dư khả dụng và không tự tạo dư nợ. Kế toán cấp vốn ban đầu 1 cọc mỗi máy, bổ sung khi cần trong hạn mức. Bàn cọc 0 chỉ tính điểm.
 
 - Hạng 2, 3, 4 trả người thắng lần lượt 1, 2, 3 cọc. Móm hoặc bỏ ván trả 4 cọc thay tiền hạng.
 - Khi ù, mỗi đối thủ trả 5 cọc thay các mức trên. Người bị ăn lá thứ tư trả thêm 1 cọc cho người ăn.

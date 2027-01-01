@@ -18,6 +18,7 @@ import {
     MatchStatus,
     PlayerRail,
     PromotionPicker,
+    ReplayControls,
     ResignButton,
     RoomControls,
 } from '@/components/chess/controls';
@@ -494,6 +495,29 @@ function ChessMatch({
               }
             : null;
 
+    const replay =
+        result && !setupOpen ? (
+            <ReplayControls
+                key={game.id}
+                room={room}
+                color={game.playerColor}
+                disabled={exiting || connectionLost || sessionExpired}
+                onRematch={rematch}
+                onPlay={() => {
+                    if (vietcoin.wager?.stake) {
+                        setError(undefined);
+                        setViewedResult(game.id);
+                        setSetupOpen(true);
+                    } else {
+                        void request('start', {
+                            mode: game.mode,
+                            color: game.playerColor,
+                            stake: 0,
+                        });
+                    }
+                }}
+            />
+        ) : null;
     const waiting = room?.status === 'waiting' || room?.status === 'ready';
     const invited =
         room?.rematch?.status === 'pending' &&
@@ -526,9 +550,7 @@ function ChessMatch({
                             viewedResult,
                             invited,
                         ].join(':')}
-                        openOnEntry={
-                            waiting || (invited && viewedResult === game.id)
-                        }
+                        openOnEntry={waiting}
                         prompt={
                             waiting
                                 ? 'Phòng chờ'
@@ -670,6 +692,7 @@ function ChessMatch({
                                 roomStatus={room?.status}
                                 connectionLost={connectionLost}
                             />
+                            {viewedResult === game.id && replay}
                             {frame.lastMove && (
                                 <div className="chess-last-move">
                                     <span>Nước vừa đi</span>
@@ -708,6 +731,7 @@ function ChessMatch({
                     busy={pending === 'start'}
                     error={error}
                     initialMode={game.mode === 'local' ? 'local' : 'computer'}
+                    initialStake={result ? vietcoin.wager?.stake : undefined}
                     initialColor={game.playerColor}
                     seat={{ label: 'Màu quân', red: colors.w, black: colors.b }}
                     roomsHref={roomsIndex.url()}
@@ -723,7 +747,15 @@ function ChessMatch({
             )}
             <GameResultDialog
                 onDismiss={() => setViewedResult(game.id)}
-                result={result}
+                result={viewedResult === game.id ? null : result}
+                replay={
+                    replay && (
+                        <>
+                            <FormError message={error} />
+                            {replay}
+                        </>
+                    )
+                }
                 onExit={leaveRoom}
                 exiting={exiting}
                 wager={vietcoin.wager}

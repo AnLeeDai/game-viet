@@ -29,6 +29,7 @@ export function GameResultDialog({
     exitDisabled,
     exiting,
     children,
+    replay,
 }: {
     result: GameResult | null;
     wager: Wager | null;
@@ -39,6 +40,7 @@ export function GameResultDialog({
     exitDisabled?: boolean;
     exiting?: boolean;
     children?: ReactNode;
+    replay?: ReactNode;
 }) {
     const [dismissed, setDismissed] = useState<string>();
     const sounded = useRef<string | undefined>(undefined);
@@ -101,7 +103,12 @@ export function GameResultDialog({
                         Thoát
                     </Button>
                     <ModalClose asChild>
-                        <Button disabled={exiting}>Xem bàn</Button>
+                        <Button
+                            variant={replay ? 'outline' : 'primary'}
+                            disabled={exiting}
+                        >
+                            Xem bàn
+                        </Button>
                     </ModalClose>
                 </>
             }
@@ -109,6 +116,7 @@ export function GameResultDialog({
             <GameBalance />
             <VietcoinMatchNotice wager={wager} guestReward={guestReward} />
             {children}
+            {replay}
         </Modal>
     );
 }

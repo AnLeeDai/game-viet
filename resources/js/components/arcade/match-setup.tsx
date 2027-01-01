@@ -50,6 +50,7 @@ export function MatchSetup({
     initialBalanced,
     seat,
     allowLocal = true,
+    phom = false,
     reserveMultiplier = 1,
     roomsHref,
     replacing,
@@ -66,6 +67,7 @@ export function MatchSetup({
     initialColor: Color;
     initialStake?: number;
     initialBalanced?: boolean;
+    phom?: boolean;
     reserveMultiplier?: number;
     seat?: { label: string; red: string; black: string };
     allowLocal?: boolean;
@@ -221,7 +223,14 @@ export function MatchSetup({
                                   : 'Khách chơi với mức cược 0 Vietcoin.'}
                         </Text>
                     )}
+                    {canStake && phom && (
+                        <Text size="sm" tone="muted">
+                            Chia bài không trừ tiền. Ăn chốt trả ngay 1 cọc.
+                            Cuối ván tính hạng và phạt theo số dư khả dụng.
+                        </Text>
+                    )}
                     {canStake &&
+                        !phom &&
                         vietcoinBalance != null &&
                         wager > 0 &&
                         wager <= limit && (
@@ -245,8 +254,8 @@ export function MatchSetup({
                         )}
                     {replacing && (
                         <Text size="sm" tone="muted">
-                            {reserveMultiplier > 1 && activeStake > 0
-                                ? 'Bắt đầu ván mới sẽ tính ván hiện tại là bỏ ván. Hệ thống quyết toán tiền phạt và hoàn phần còn dư.'
+                            {phom && activeStake > 0
+                                ? 'Bắt đầu ván mới sẽ tính ván hiện tại là bỏ ván. Tiền phạt tính theo kết quả ván và số dư khả dụng.'
                                 : activeStake > 0
                                   ? `Bắt đầu ván mới sẽ kết thúc ván hiện tại và mất ${coinAmount(activeStake)} đang cược.`
                                   : 'Bắt đầu ván mới sẽ kết thúc ván hiện tại.'}
@@ -280,7 +289,7 @@ export function MatchSetup({
                                 <UsersRound size={16} aria-hidden />
                                 {name === 'Liêng'
                                     ? '2 – 6'
-                                    : name === 'Phỏm'
+                                    : phom
                                       ? '2 – 4'
                                       : '2'}{' '}
                                 người

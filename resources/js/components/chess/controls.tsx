@@ -458,6 +458,34 @@ function WaitingClock({ until }: { until: string }) {
     );
 }
 
+export function ReplayControls({
+    room,
+    color,
+    disabled,
+    onRematch,
+    onPlay,
+}: {
+    room?: Room;
+    color: Color;
+    disabled: boolean;
+    onRematch: (action: RematchAction, stake?: number) => void;
+    onPlay: () => void;
+}) {
+    return room ? (
+        <RematchControls
+            offer={room.rematch}
+            currentStake={room.stake}
+            color={color}
+            disabled={disabled}
+            onAction={onRematch}
+        />
+    ) : (
+        <Button icon={RotateCcw} fullWidth disabled={disabled} onClick={onPlay}>
+            Chơi lại
+        </Button>
+    );
+}
+
 function RematchControls({
     offer,
     color,
