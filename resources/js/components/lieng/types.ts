@@ -14,6 +14,7 @@ export type Seat = {
 };
 
 export type LiengGame = {
+    balanced: boolean;
     id: string;
     mode: 'computer' | 'online';
     stake: number;
@@ -40,6 +41,7 @@ export type LiengRoom = {
     revision: string | null;
     code: string;
     name: string;
+    balanced: boolean;
     stake: number;
     status: 'waiting' | 'ready' | 'playing' | 'finished' | 'closed';
     occupied: number;

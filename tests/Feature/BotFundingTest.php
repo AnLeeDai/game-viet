@@ -2,6 +2,7 @@
 
 use App\Arcade\GameBots;
 use App\Arcade\Vietcoin;
+use App\Arcade\VietcoinAccountant;
 use App\Chess\ChessMatch;
 use App\Lieng\Hand;
 use App\Models\LiengRoom;
@@ -28,6 +29,7 @@ test('each duel escrows both stakes and pays a bot win to the admin exactly once
     $this->postJson(route("games.$game.resign"), ['id' => $id, 'version' => 0])->assertOk()->assertJsonPath('wager.payout', 0)
         ->assertJsonPath('game.bot', $bot);
     $this->postJson(route("games.$game.resign"), ['id' => $id, 'version' => 0])->assertConflict();
+    $this->assertDatabaseHas('bot_performances', ['bot_id' => $bot['id'], 'wins' => 1, 'losses' => 0, 'draws' => 0]);
     expect($admin->refresh()->vietcoin_balance)->toBe(10500)
         ->and($player->refresh()->vietcoin_balance)->toBe(9500)
         ->and(VietcoinWager::findOrFail($id)->winner_id)->toBe($admin->id)
@@ -103,7 +105,7 @@ test('expired duels pay the bot once and unbacked legacy games are refunded', fu
     $player = User::factory()->create();
     $this->actingAs($player)->postJson(route('games.chess.start'), ['mode' => 'computer', 'stake' => 600, 'color' => 'w'])->assertOk();
     $legacy = VietcoinWager::create(['id' => (string) Str::uuid(), 'game' => 'pool', 'status' => 'held', 'first_user_id' => $player->id, 'amount' => 125, 'expires_at' => now()->addHour()]);
-    $player->decrement('vietcoin_balance', 125);
+    VietcoinAccountant::post($player->refresh(), 'hold:'.$legacy->id.':'.$player->id, 'hold', 'pool', -125);
     $this->travel(25)->hours();
     app(Vietcoin::class)->reconcile();
     app(Vietcoin::class)->reconcile();
@@ -185,6 +187,9 @@ test('a mixed online hand attributes each bot and refunds unused or unmatched ch
         ->and($admin->refresh()->vietcoin_balance)->toBe(9600)
         ->and((int) VietcoinEntry::sum('delta'))->toBe(0);
     $this->assertDatabaseHas('lieng_wagers', ['user_id' => $admin->id, 'committed' => 400, 'payout' => 0]);
+    foreach (['lieng-1', 'lieng-2'] as $botId) {
+        $this->assertDatabaseHas('bot_performances', ['bot_id' => $botId, 'wins' => 0, 'losses' => 1]);
+    }
     $botWins = VietcoinEntry::where('user_id', $first->id)->where('kind', 'win')->get()
         ->filter(fn (VietcoinEntry $row) => $row->counterparty['userId'] === $admin->id);
     expect($botWins->pluck('delta')->sort()->values()->all())->toBe([100, 300]);
@@ -209,7 +214,7 @@ test('a duplicate payout key rolls back the entire settlement including the stak
         ->assertOk()->json('game.id');
     VietcoinEntry::create([
         'user_id' => $admin->id, 'event_key' => "settle:{$id}:{$admin->id}", 'kind' => 'win',
-        'game' => 'chess', 'delta' => 500, 'balance_after' => 10500,
+        'game' => 'chess', 'delta' => 500, 'balance_after' => 9500,
     ]);
     $this->travel(25)->hours();
     expect(fn () => app(Vietcoin::class)->reconcile())->toThrow(LogicException::class, 'Duplicate Vietcoin ledger entry.')

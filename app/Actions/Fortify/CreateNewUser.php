@@ -4,10 +4,10 @@ namespace App\Actions\Fortify;
 
 use App\Actions\Teams\CreateTeam;
 use App\Arcade\Vietcoin;
+use App\Arcade\VietcoinAccountant;
 use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
 use App\Models\User;
-use App\Models\VietcoinEntry;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
@@ -45,12 +45,9 @@ class CreateNewUser implements CreatesNewUsers
                 'email' => $input['email'],
                 'password' => $input['password'],
             ]);
-            $user->vietcoin_balance = Vietcoin::OPENING_BALANCE;
+            $user->vietcoin_balance = 0;
             $user->save();
-            VietcoinEntry::query()->create([
-                'user_id' => $user->id, 'event_key' => 'welcome:'.$user->id, 'kind' => 'welcome',
-                'delta' => Vietcoin::OPENING_BALANCE, 'balance_after' => $user->vietcoin_balance,
-            ]);
+            VietcoinAccountant::post($user, 'welcome:'.$user->id, 'welcome', null, Vietcoin::OPENING_BALANCE, checkDebt: false);
 
             $this->createTeam->handle($user, $user->name."'s Team", isPersonal: true);
 

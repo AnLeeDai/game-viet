@@ -181,7 +181,7 @@ export function TransferDialog({
                 index.url(),
                 {},
                 {
-                    only: ['entries', 'statement', 'vietcoinBalance'],
+                    only: ['entries', 'statement', 'totals', 'vietcoinBalance'],
                     preserveState: true,
                     preserveScroll: true,
                     replace: true,

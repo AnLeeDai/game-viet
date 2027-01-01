@@ -35,6 +35,7 @@ type LobbyRoom = Pick<
     'code' | 'name' | 'public' | 'status' | 'stake' | 'href'
 > & {
     occupied?: number;
+    balanced?: boolean;
     capacity?: number;
 };
 
@@ -80,7 +81,7 @@ export function ArcadeRoomLobby({
 }) {
     const limit = useStakeLimit(reserveMultiplier);
     const creating = useForm({
-        defaultValues: { name: '', public: true, stake: '' },
+        defaultValues: { name: '', public: true, stake: '', balanced: true },
     });
     const joining = useForm({ defaultValues: { code: invite } });
     const [interactive, setInteractive] = useState(false);
@@ -94,7 +95,12 @@ export function ArcadeRoomLobby({
     async function submit(
         action: 'create' | 'join',
         data:
-            | { name: string; public: boolean; stake: number }
+            | {
+                  name: string;
+                  public: boolean;
+                  stake: number;
+                  balanced?: boolean;
+              }
             | { code: string; stake?: number; preview?: boolean },
     ) {
         if (inFlight.current) return;
@@ -169,6 +175,8 @@ export function ArcadeRoomLobby({
                             ? statusNames[room.status]
                             : `${room.occupied ?? 1}/${room.capacity ?? 2} người`}
                         {room.stake > 0 && ` · ${coinAmount(room.stake)}`}
+                        {room.balanced !== undefined &&
+                            (room.balanced ? ' · Cân bằng' : ' · Theo ví')}
                     </Text>
                 </div>
                 {own ? (
@@ -331,7 +339,10 @@ export function ArcadeRoomLobby({
                                 noValidate
                                 onSubmit={creating.handleSubmit((data) =>
                                     submit('create', {
-                                        ...data,
+                                        public: data.public,
+                                        ...(gameName === 'Liêng'
+                                            ? { balanced: data.balanced }
+                                            : {}),
                                         name: data.name.trim(),
                                         stake: Number(data.stake),
                                     }),
@@ -378,6 +389,12 @@ export function ArcadeRoomLobby({
                                             />
                                         )}
                                     />
+                                    {gameName === 'Liêng' && (
+                                        <Checkbox
+                                            label="Cân bằng · Mỗi người và máy góp tối đa 3 lần cọc. Bỏ chọn để chơi theo số dư ví."
+                                            {...creating.register('balanced')}
+                                        />
+                                    )}
                                     <Checkbox
                                         label="Hiển thị phòng công khai"
                                         {...creating.register('public')}
@@ -413,9 +430,16 @@ export function ArcadeRoomLobby({
                     confirmation
                         ? confirmation.stake === 0
                             ? 'Phòng này chơi với mức cược 0 Vietcoin.'
-                            : reserveMultiplier > 1
-                              ? `Mức cọc ${coinAmount(confirmation.stake)} được dùng cho các ván tiếp theo. Mỗi ván tạm giữ ${coinAmount(confirmation.stake * reserveMultiplier)} để theo, tố hoặc tất tay.`
-                              : `Mỗi người đặt ${coinAmount(confirmation.stake)} khi cả hai xác nhận sẵn sàng. Người thắng nhận ${coinAmount(confirmation.stake * 2)}.`
+                            : confirmation.balanced !== undefined
+                              ? 'Cọc ' +
+                                coinAmount(confirmation.stake) +
+                                (confirmation.balanced
+                                    ? ' · Cân bằng, mỗi bên góp tối đa ' +
+                                      coinAmount(confirmation.stake * 3)
+                                    : ' · Người chơi theo số dư ví, máy tối đa 3 lần cọc.')
+                              : reserveMultiplier > 1
+                                ? `Mức cọc ${coinAmount(confirmation.stake)} được dùng cho các ván tiếp theo. Mỗi ván tạm giữ ${coinAmount(confirmation.stake * reserveMultiplier)} để theo, tố hoặc tất tay.`
+                                : `Mỗi người đặt ${coinAmount(confirmation.stake)} khi cả hai xác nhận sẵn sàng. Người thắng nhận ${coinAmount(confirmation.stake * 2)}.`
                         : undefined
                 }
                 footer={

@@ -45,6 +45,14 @@ type BotSeat = {
     id: string;
     name: string;
     game: keyof typeof gameNames;
+    performance: {
+        wins: number;
+        draws: number;
+        losses: number;
+        level: string;
+        lossRate: number | null;
+        focus: number;
+    };
     reserved: number;
 };
 type Player = Account & {
@@ -80,6 +88,7 @@ type Props = {
     transferBlocked: boolean;
     players: Player[];
     stats: {
+        totals: { incoming: number; outgoing: number };
         total: number;
         blocked: number;
         reserved: number;
@@ -178,9 +187,9 @@ function Accountant({ audit }: Pick<Props, 'audit'>) {
 function BotFunding({ stats }: Pick<Props, 'stats'>) {
     return (
         <Modal
-            title="Quỹ máy theo game"
+            title="Quỹ và phong độ máy"
             size="lg"
-            description="Tất cả máy dùng chung ví quản trị. Số tiền bên cạnh mỗi máy là phần đang giữ cho các ván chưa kết thúc."
+            description="Máy dùng chung quỹ admin. Thống kê tính trên các ván có cược đã quyết toán. Liêng tính lãi hoặc lỗ từng ghế từ khi bật thống kê. Xếp loại sau 10 ván."
             trigger={
                 <Button size="sm" variant="outline" icon={Bot}>
                     Xem {stats.bots.length} máy
@@ -204,22 +213,39 @@ function BotFunding({ stats }: Pick<Props, 'stats'>) {
                                 <Text weight="bold">{coinAmount(total)}</Text>
                             </Stack>
                             {bots.map((bot) => (
-                                <Stack
-                                    key={bot.id}
-                                    direction="row"
-                                    justify="between"
-                                    gap="xs"
-                                >
-                                    <Text size="sm">
-                                        {bot.name} · {bot.id}
-                                    </Text>
-                                    <Text
-                                        size="sm"
-                                        tone={
-                                            bot.reserved ? 'highlight' : 'muted'
-                                        }
+                                <Stack key={bot.id} gap="xs">
+                                    <Stack
+                                        direction="row"
+                                        justify="between"
+                                        gap="xs"
                                     >
-                                        {coinAmount(bot.reserved)}
+                                        <Text size="sm">
+                                            {bot.name} · {bot.id}
+                                        </Text>
+                                        <Text
+                                            size="sm"
+                                            tone={
+                                                bot.reserved
+                                                    ? 'highlight'
+                                                    : 'muted'
+                                            }
+                                        >
+                                            {coinAmount(bot.reserved)}
+                                        </Text>
+                                    </Stack>
+                                    <Text size="sm" tone="muted">
+                                        {bot.performance.wins} thắng ·{' '}
+                                        {bot.performance.draws} hòa ·{' '}
+                                        {bot.performance.losses} thua
+                                    </Text>
+                                    <Text size="sm" weight="semibold">
+                                        Tỷ lệ thua{' '}
+                                        {bot.performance.lossRate === null
+                                            ? '—'
+                                            : bot.performance.lossRate.toLocaleString(
+                                                  'vi-VN',
+                                              ) + '%'}{' '}
+                                        · {bot.performance.level}
                                     </Text>
                                 </Stack>
                             ))}
@@ -365,6 +391,12 @@ export default function Admin({
                             className="wrap-anywhere tabular-nums"
                         >
                             {coinAmount(vietcoinBalance ?? 0)}
+                        </Text>
+                        <Text size="sm" className="wrap-anywhere tabular-nums">
+                            Tổng tiền vào · {coinAmount(stats.totals.incoming)}
+                        </Text>
+                        <Text size="sm" className="wrap-anywhere tabular-nums">
+                            Tổng tiền ra · {coinAmount(stats.totals.outgoing)}
                         </Text>
                         <Text tone="muted" size="sm">
                             {account.name} ·{' '}

@@ -17,13 +17,17 @@ test('an existing admin is funded once and the upgrade never resets subsequent s
         'user_id' => $admin->id, 'event_key' => 'opening:admin', 'kind' => 'opening',
         'delta' => 1_000_000_000, 'balance_after' => 1_000_000_000,
     ]);
-    $player = User::factory()->create();
     $migration = require database_path('migrations/2026_12_31_000009_increase_vietcoin_opening_balances.php');
+    DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+    DB::statement('SET CONSTRAINTS ALL DEFERRED');
     $migration->down();
     $migration->up();
+    $player = User::factory()->create();
     expect($admin->refresh()->vietcoin_balance)->toBe(10_000_000_000)
         ->and($player->refresh()->vietcoin_balance)->toBe(10_000);
     app(Vietcoin::class)->transfer($admin, (string) Str::uuid(), VietcoinAccount::numberFor($player->id), 2500, null);
+    DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+    DB::statement('SET CONSTRAINTS ALL DEFERRED');
     $migration->down();
     $migration->up();
     expect($admin->refresh()->vietcoin_balance)->toBe(9_999_997_500)

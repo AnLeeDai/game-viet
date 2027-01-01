@@ -18,8 +18,8 @@ export function PasswordFields({
         register,
         formState: { errors },
     } = useFormContext<PasswordValues>();
-    const minLength = Number(rules?.match(/minlength:\s*(\d+)/)?.[1] ?? 12);
-    const hint = `Ít nhất ${minLength} ký tự, gồm cả chữ và số.`;
+    const minLength = Number(rules?.match(/minlength:\s*(\d+)/)?.[1] ?? 6);
+    const hint = `Ít nhất ${minLength} ký tự.`;
 
     return (
         <>
@@ -29,20 +29,14 @@ export function PasswordFields({
                 description={hint}
                 type="password"
                 autoComplete="new-password"
-                passwordrules={rules?.replace(
-                    'required: lower;',
-                    'required: lower, upper;',
-                )}
+                passwordrules={rules}
                 aria-required="true"
                 error={errors.password?.message}
                 {...register('password', {
                     required: 'Nhập mật khẩu.',
                     deps: 'password_confirmation',
                     validate: (value) =>
-                        (Array.from(value).length >= minLength &&
-                            /\p{L}/u.test(value) &&
-                            /\p{N}/u.test(value)) ||
-                        hint,
+                        Array.from(value).length >= minLength || hint,
                 })}
             />
             <Input

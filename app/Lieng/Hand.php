@@ -2,13 +2,14 @@
 
 namespace App\Lieng;
 
+use App\Arcade\BotPerformance;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
  * @phpstan-type Player array{id: ?int, name: string, bot: bool, botId?: string}
  * @phpstan-type Seat array{id: ?int, name: string, bot: bool, botId?: string, cards: array{int, int, int}, paid: int, folded: bool, acted: bool, action: ?string, allIn?: bool}
- * @phpstan-type State array{id: string, mode: string, stake: int, seats: list<Seat>, turn: int, dealer: int, price: int, version: int, winner: ?int, showdown: bool, deadline: ?int, cap?: int, walletBetting?: bool, nextAt?: int, botAt?: int, lastMove?: array{seat: int, action: string}}
+ * @phpstan-type State array{id: string, mode: string, stake: int, seats: list<Seat>, turn: int, dealer: int, price: int, version: int, winner: ?int, showdown: bool, deadline: ?int, cap?: int, walletBetting?: bool, balanced?: bool, nextAt?: int, botAt?: int, lastMove?: array{seat: int, action: string}}
  */
 final class Hand
 {
@@ -37,7 +38,7 @@ final class Hand
     }
 
     /** @param list<Player> $players */
-    public static function deal(array $players, string $mode, int $stake, int $dealer, bool $walletBetting = false): self
+    public static function deal(array $players, string $mode, int $stake, int $dealer, bool $walletBetting = false, bool $balanced = false): self
     {
         $deck = Cards::deck();
         $ante = max(1, $stake);
@@ -53,7 +54,7 @@ final class Hand
             'id' => (string) Str::uuid(), 'mode' => $mode, 'stake' => $stake, 'seats' => $seats,
             'turn' => $dealer, 'dealer' => $dealer, 'price' => $ante, 'version' => 0, 'winner' => null,
             'showdown' => false, 'deadline' => null, 'cap' => $stake > 0 ? self::BOT_STAKE_MULTIPLIER * $stake : self::PRACTICE_STACK,
-            'walletBetting' => $walletBetting && $stake > 0,
+            'walletBetting' => $walletBetting && $stake > 0, 'balanced' => $balanced,
         ]);
         $hand->startClock();
 
@@ -89,7 +90,7 @@ final class Hand
             return true;
         }
 
-        return (! $this->usesWallet() || $seat['bot']) && $seat['paid'] >= $this->cap();
+        return (! $this->usesWallet() || ($this->state['balanced'] ?? false) || $seat['bot']) && $seat['paid'] >= $this->cap();
     }
 
     /** @return State */
@@ -152,7 +153,13 @@ final class Hand
             return 0;
         }
 
-        return $this->usesWallet() && ! $seat['bot'] ? ($balances[$seat['id']] ?? 0) : $this->cap() - $seat['paid'];
+        $left = max(0, $this->cap() - $seat['paid']);
+        if (! $this->usesWallet() || $seat['bot']) {
+            return $left;
+        }
+        $available = max(0, $balances[$seat['id']] ?? 0);
+
+        return ($this->state['balanced'] ?? false) ? min($available, $left) : $available;
     }
 
     /** @param array<int, int> $balances */
@@ -333,7 +340,9 @@ final class Hand
     /** @param array<int, int> $balances */
     public function compute(array $balances = [], bool $allowRaises = true): void
     {
-        $move = $this->computer($balances, $allowRaises)->choose();
+        $decision = $this->computer($balances, $allowRaises);
+        $botId = $this->state['seats'][$this->state['turn']]['botId'] ?? null;
+        $move = $decision->choose(focus: $botId === null ? 0.0 : BotPerformance::focus($botId));
         $this->play($this->state['turn'], $move['action'], $move['amount'] ?? null, $balances);
     }
 
@@ -495,7 +504,7 @@ final class Hand
         }
 
         return [
-            'id' => $state['id'], 'mode' => $state['mode'], 'stake' => $state['stake'], 'result' => $result,
+            'id' => $state['id'], 'mode' => $state['mode'], 'stake' => $state['stake'], 'balanced' => $state['balanced'] ?? false, 'result' => $result,
             'seats' => $seats, 'turn' => $state['turn'], 'dealer' => $state['dealer'], 'viewer' => $viewer,
             'version' => $state['version'], 'winner' => $state['winner'], 'showdown' => $state['showdown'],
             'deadline' => $state['deadline'], 'turnSeconds' => self::TURN_SECONDS,

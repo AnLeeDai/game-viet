@@ -3,6 +3,7 @@
 namespace App\Concerns;
 
 use App\Models\User;
+use App\Rules\PlayerName;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Unique;
@@ -17,7 +18,7 @@ trait ProfileValidationRules
     protected function profileRules(?int $userId = null): array
     {
         return [
-            'name' => $this->nameRules(),
+            'name' => $this->nameRules($userId),
             'email' => $this->emailRules($userId),
         ];
     }
@@ -27,9 +28,14 @@ trait ProfileValidationRules
      *
      * @return array<int, Unique|ValidationRule|array<mixed>|string>
      */
-    protected function nameRules(): array
+    protected function nameRules(?int $userId = null): array
     {
-        return ['required', 'string', 'max:255'];
+        $rules = ['required', 'string', 'max:255'];
+        if ($userId === null || ! auth()->user()?->is_admin) {
+            $rules[] = new PlayerName;
+        }
+
+        return $rules;
     }
 
     /**

@@ -12,7 +12,7 @@ import type { LucideIcon } from 'lucide-react';
 import type { PropsWithChildren } from 'react';
 import { FormProvider } from 'react-hook-form';
 import { useValidatedForm } from '@/hooks/use-validated-form';
-import { displayNameRules, emailRules } from '@/lib/validation';
+import { playerNameRules, emailRules } from '@/lib/validation';
 import { login, register } from '@/routes';
 import { store as signIn } from '@/routes/login';
 import { request as requestPassword } from '@/routes/password';
@@ -160,7 +160,7 @@ export function CredentialsForm({
                             autoComplete="name"
                             aria-required="true"
                             error={errors.name?.message}
-                            {...field('name', displayNameRules)}
+                            {...field('name', playerNameRules)}
                         />
                     )}
                     <Input

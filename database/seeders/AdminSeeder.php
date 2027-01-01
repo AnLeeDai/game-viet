@@ -4,8 +4,8 @@ namespace Database\Seeders;
 
 use App\Actions\Teams\CreateTeam;
 use App\Arcade\Vietcoin;
+use App\Arcade\VietcoinAccountant;
 use App\Models\User;
-use App\Models\VietcoinEntry;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -31,8 +31,8 @@ final class AdminSeeder extends Seeder
 
                 return;
             }
-            if (! preg_match('/^[a-z0-9_.-]{3,64}$/iD', $name) || ! filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 12) {
-                throw new RuntimeException('Invalid ADMIN_USERNAME, ADMIN_EMAIL or ADMIN_PASSWORD (minimum 12 characters).');
+            if (! preg_match('/^[a-z0-9_.-]{3,64}$/iD', $name) || ! filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($password) < 6) {
+                throw new RuntimeException('Invalid ADMIN_USERNAME, ADMIN_EMAIL or ADMIN_PASSWORD (minimum 6 characters).');
             }
             if (User::query()->whereRaw('lower(email) = ?', [$email])->exists()) {
                 throw new RuntimeException('Admin email already belongs to a regular user. No privileges were changed.');
@@ -40,13 +40,10 @@ final class AdminSeeder extends Seeder
             $admin = User::forceCreate([
                 'name' => $name, 'email' => $email, 'password' => Hash::make($password),
                 'email_verified_at' => now(), 'is_admin' => true,
-                'vietcoin_balance' => Vietcoin::ADMIN_OPENING_BALANCE,
+                'vietcoin_balance' => 0,
             ]);
             $teams->handle($admin, $name."'s Team", isPersonal: true);
-            VietcoinEntry::query()->create([
-                'user_id' => $admin->id, 'event_key' => 'opening:admin', 'kind' => 'opening',
-                'delta' => Vietcoin::ADMIN_OPENING_BALANCE, 'balance_after' => Vietcoin::ADMIN_OPENING_BALANCE,
-            ]);
+            VietcoinAccountant::post($admin, 'opening:admin', 'opening', null, Vietcoin::ADMIN_OPENING_BALANCE, checkDebt: false);
         }, 3);
     }
 }

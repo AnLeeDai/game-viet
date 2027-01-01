@@ -20,7 +20,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use LogicException;
-use Throwable;
 
 /**
  * @phpstan-type GuestReward array{id: string, game: 'chess'|'pool'|'xiangqi'|'lieng', amount: int}
@@ -202,10 +201,10 @@ final class Vietcoin
                 throw ValidationException::withMessages(['reward' => 'Quỹ thưởng đang thiếu Vietcoin. Hãy nhận lại sau.']);
             }
             $bot = $reward['game'] === 'lieng' ? null : GameBots::opponent($reward['game'], $id);
-            $this->record($wallet, 'guest:'.$id, 'guest_win', $reward['game'], self::GUEST_REWARD,
+            VietcoinAccountant::post($wallet, 'guest:'.$id, 'guest_win', $reward['game'], self::GUEST_REWARD,
                 counterparty: VietcoinStatement::party($bot === null ? 'Máy Liêng' : $bot['name'].' · Máy',
                     $adminId, VietcoinAccount::numberFor($adminId), $bot['id'] ?? null));
-            $this->record($admin, 'guest:'.$id.':out', 'guest_reward', $reward['game'], -self::GUEST_REWARD,
+            VietcoinAccountant::post($admin, 'guest:'.$id.':out', 'guest_reward', $reward['game'], -self::GUEST_REWARD,
                 counterparty: VietcoinStatement::party($wallet->name, $wallet->id, VietcoinAccount::numberFor($wallet->id)));
 
             return true;
@@ -303,7 +302,7 @@ final class Vietcoin
                 'reserved' => $held, 'expires_at' => $room === null ? now()->addDay() : null,
                 'solo_hand' => $room === null && ! $bots ? $hand->store() : null,
             ]);
-            $this->record($wallet, "hold:{$id}:{$wallet->id}", 'hold', 'lieng', -$held);
+            VietcoinAccountant::post($wallet, "hold:{$id}:{$wallet->id}", 'hold', 'lieng', -$held);
         }
 
         return true;
@@ -333,7 +332,7 @@ final class Vietcoin
         $paid = $hand->store()['seats'][$seat]['paid'];
         $delta = $paid - $player['paid'];
         if ($delta > 0) {
-            $this->record($wallet, "hold:{$id}:{$wallet->id}:{$state['version']}", 'hold', 'lieng', -$delta);
+            VietcoinAccountant::post($wallet, "hold:{$id}:{$wallet->id}:{$state['version']}", 'hold', 'lieng', -$delta);
             $wager->update(['reserved' => $wager->reserved + $delta]);
         }
     }
@@ -441,10 +440,10 @@ final class Vietcoin
             $total += $payout - $committed;
             if ($wallet !== null) {
                 if ($refund > 0) {
-                    $this->record($wallet, "unused:{$id}:{$wallet->id}", 'refund', 'lieng', $refund);
+                    VietcoinAccountant::post($wallet, "unused:{$id}:{$wallet->id}", 'refund', 'lieng', $refund);
                 }
                 if ($ownStake > 0) {
-                    $this->record($wallet, "return:{$id}:{$wallet->id}", 'stake_return', 'lieng', $ownStake);
+                    VietcoinAccountant::post($wallet, "return:{$id}:{$wallet->id}", 'stake_return', 'lieng', $ownStake);
                 }
                 foreach ($sources as $source => $amount) {
                     $payer = $seats[$source];
@@ -452,7 +451,7 @@ final class Vietcoin
                         $payer['bot'] ? $payer['name'].' · Máy' : $payer['name'],
                         $owners[$source], $accounts->get($owners[$source]), $payer['botId'] ?? null,
                     );
-                    $this->record($wallet, "settle:{$id}:{$wallet->id}:{$source}", 'win', 'lieng', $amount, counterparty: $party);
+                    VietcoinAccountant::post($wallet, "settle:{$id}:{$wallet->id}:{$source}", 'win', 'lieng', $amount, counterparty: $party);
                 }
             }
             $wager->update([
@@ -465,6 +464,14 @@ final class Vietcoin
         if ($total !== 0) {
             throw new LogicException('Liêng awards must equal funded stakes.');
         }
+        $outcomes = [];
+        foreach ($seats as $index => $seat) {
+            if ($seat['bot'] && isset($seat['botId'])) {
+                $outcomes[$seat['botId']] = ($settlement['awards'][$index] ?? 0)
+                    + ($settlement['refunds'][$index] ?? 0) - $seat['paid'];
+            }
+        }
+        BotPerformance::record($outcomes, count($seats));
     }
 
     /** @return array{wager: WagerView|null, walletBalance: int|null, guestReward: int|null} */
@@ -552,7 +559,6 @@ final class Vietcoin
                 $this->invalidRecipient($sender->id, $recipientId);
             }
             $this->validateTransferBalances($sender->vietcoin_balance, $recipient->vietcoin_balance, $amount);
-            VietcoinAccountant::verifyTransfer($sender, $recipient);
 
             $transfer = VietcoinTransfer::query()->create([
                 'id' => (string) Str::uuid(), 'request_id' => $requestId,
@@ -560,8 +566,8 @@ final class Vietcoin
                 'recipient_id' => $recipient->id, 'recipient_name' => $recipient->name, 'recipient_account' => $account,
                 'amount' => $amount, 'note' => $note,
             ]);
-            $this->record($sender, "transfer:{$transfer->id}:out", 'transfer', null, -$amount, $transfer->id);
-            $this->record($recipient, "transfer:{$transfer->id}:in", 'transfer', null, $amount, $transfer->id, $purpose !== 'loan');
+            VietcoinAccountant::post($sender, "transfer:{$transfer->id}:out", 'transfer', null, -$amount, $transfer->id);
+            VietcoinAccountant::post($recipient, "transfer:{$transfer->id}:in", 'transfer', null, $amount, $transfer->id, $purpose !== 'loan');
 
             return ['transfer' => $transfer, 'balance' => $sender->vietcoin_balance];
         }, 3);
@@ -638,7 +644,7 @@ final class Vietcoin
             'expires_at' => $room === null ? now()->addDay() : null,
         ]);
         foreach ($wallets as $wallet) {
-            $this->record($wallet, "hold:{$id}:{$wallet->id}", 'hold', $game, -$amount);
+            VietcoinAccountant::post($wallet, "hold:{$id}:{$wallet->id}", 'hold', $game, -$amount);
         }
     }
 
@@ -665,7 +671,7 @@ final class Vietcoin
             $wallets = $this->wallets(array_values(array_filter([$wager->first_user_id, $wager->second_user_id])));
             if ($returned) {
                 foreach ($wallets as $wallet) {
-                    $this->record($wallet, "settle:{$wager->id}:{$wallet->id}", 'refund', $wager->game, $wager->amount);
+                    VietcoinAccountant::post($wallet, "settle:{$wager->id}:{$wallet->id}", 'refund', $wager->game, $wager->amount);
                 }
             } elseif (($wallet = $wallets->find($winner)) !== null) {
                 $opponentId = $winner === $wager->first_user_id ? $wager->second_user_id : $wager->first_user_id;
@@ -675,11 +681,14 @@ final class Vietcoin
                     $againstBot ? GameBots::label($wager->game, $wager->bot_id) : ($opponent->name ?? 'Tài khoản đã đóng'),
                     $opponentId, VietcoinAccount::query()->where('user_id', $opponentId)->value('number'), $againstBot ? $wager->bot_id : null,
                 );
-                $this->record($wallet, "return:{$wager->id}:{$wallet->id}", 'stake_return', $wager->game, $wager->amount);
-                $this->record($wallet, "settle:{$wager->id}:{$wallet->id}", 'win', $wager->game, $wager->amount, counterparty: $party);
+                VietcoinAccountant::post($wallet, "return:{$wager->id}:{$wallet->id}", 'stake_return', $wager->game, $wager->amount);
+                VietcoinAccountant::post($wallet, "settle:{$wager->id}:{$wallet->id}", 'win', $wager->game, $wager->amount, counterparty: $party);
             }
         }
 
+        if ($solo && $wager->bot_id !== null && $wager->second_user_id !== null) {
+            BotPerformance::record([$wager->bot_id => $returned ? 0 : ($winner === $wager->second_user_id ? 1 : -1)], 2);
+        }
         $wager->update([
             'winner_id' => $paid ? $winner : null,
             'status' => $returned ? 'refunded' : ($paid && (! $solo || $winner === $wager->first_user_id) ? 'paid' : 'lost'),
@@ -692,42 +701,9 @@ final class Vietcoin
      */
     private function wallets(array $ids): Collection
     {
-        return User::query()->whereKey($ids)->orderBy('id')->lockForUpdate()->get();
-    }
+        $wallets = User::query()->whereKey($ids)->orderBy('id')->lockForUpdate()->get();
+        VietcoinAccountant::verify($wallets);
 
-    /** @param Party|null $counterparty */
-    private function record(User $wallet, string $key, string $kind, ?string $game, int $delta, ?string $transferId = null, bool $checkDebt = true, ?array $counterparty = null): void
-    {
-        $balance = $wallet->vietcoin_balance + $delta;
-        if ($balance < 0) {
-            throw new LogicException('Vietcoin ledger cannot post a negative balance.');
-        }
-        $inserted = VietcoinEntry::query()->insertOrIgnore([
-            'user_id' => $wallet->id, 'event_key' => $key, 'kind' => $kind, 'game' => $game, 'transfer_id' => $transferId,
-            'delta' => $delta, 'balance_after' => $balance,
-            'counterparty' => $counterparty === null ? null : json_encode($counterparty, JSON_THROW_ON_ERROR),
-            'created_at' => now(), 'updated_at' => now(),
-        ]);
-        if ($inserted !== 1) {
-            // A retry must be handled before posting any part of the transaction.
-            throw new LogicException('Duplicate Vietcoin ledger entry.');
-        }
-        $wallet->vietcoin_balance = $balance;
-        $collect = $delta > 0 && $checkDebt && Loans::hasDebt($wallet->id, lock: true);
-        if ($collect) {
-            $wallet->vietcoin_debt_credit_id = VietcoinEntry::query()->where('event_key', $key)->value('id');
-        }
-        $wallet->save();
-        if ($collect) {
-            DB::afterCommit(function () use ($wallet): void {
-                try {
-                    app(Loans::class)->collect($wallet->id);
-                } catch (Throwable $error) {
-                    // The credit and pending collection are already committed.
-                    report($error);
-                }
-            });
-        }
-
+        return $wallets;
     }
 }

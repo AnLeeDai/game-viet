@@ -1,5 +1,12 @@
 import { router, usePage } from '@inertiajs/react';
-import { ArrowDown, Copy, Gift, Wallet } from 'lucide-react';
+import {
+    ArrowDown,
+    ArrowDownLeft,
+    ArrowUpRight,
+    Copy,
+    Gift,
+    Wallet,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Button, Card, GameLogo, Stack, Text, toast } from '@/components';
 import { ArcadeLayout } from '@/components/arcade-layout';
@@ -21,6 +28,7 @@ export default function VietcoinWallet({
     csrfToken,
     maxTransfer,
     openingBalance,
+    totals,
     guestReward,
     claimStatus,
     entries,
@@ -32,6 +40,7 @@ export default function VietcoinWallet({
     csrfToken: string;
     maxTransfer: number;
     openingBalance: number;
+    totals: { incoming: number; outgoing: number };
     guestReward: number | null;
     claimStatus: string | null;
     entries: StatementEntry[];
@@ -129,6 +138,41 @@ export default function VietcoinWallet({
                                 className="vietcoin-wallet-balance"
                             >
                                 {coinAmount(vietcoinBalance ?? 0)}
+                            </Text>
+                        </Stack>
+                        <Stack gap="xs">
+                            <Stack direction="row" justify="between">
+                                <Text size="sm" className="portal-inline-icon">
+                                    <ArrowDownLeft
+                                        size={16}
+                                        aria-hidden="true"
+                                    />{' '}
+                                    Tổng tiền vào
+                                </Text>
+                                <Text
+                                    weight="bold"
+                                    className="wrap-anywhere tabular-nums"
+                                >
+                                    {coinAmount(totals.incoming)}
+                                </Text>
+                            </Stack>
+                            <Stack direction="row" justify="between">
+                                <Text size="sm" className="portal-inline-icon">
+                                    <ArrowUpRight
+                                        size={16}
+                                        aria-hidden="true"
+                                    />{' '}
+                                    Tổng tiền ra
+                                </Text>
+                                <Text
+                                    weight="bold"
+                                    className="wrap-anywhere tabular-nums"
+                                >
+                                    {coinAmount(totals.outgoing)}
+                                </Text>
+                            </Stack>
+                            <Text size="sm" tone="muted">
+                                Toàn bộ sao kê, gồm cả tiền giữ và hoàn cược.
                             </Text>
                         </Stack>
                         <TransferDialog

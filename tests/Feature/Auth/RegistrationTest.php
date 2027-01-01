@@ -17,13 +17,13 @@ test('registration screen can be rendered', function () {
     $response->assertOk()->assertInertia(fn (Assert $page) => $page->where('welcomeAmount', 10_000_000));
 });
 
-test('new passwords require twelve characters including a letter and a number', function (string $password) {
+test('new passwords require at least six characters', function (string $password) {
     $this->post(route('register.store'), [
         'name' => 'Test', 'email' => 'test@example.test', 'password' => $password, 'password_confirmation' => $password,
     ])->assertSessionHasErrors('password');
     $this->assertDatabaseCount('users', 0);
     $this->assertDatabaseCount('vietcoin_entries', 0);
-})->with(['abc12345678', 'abcdefghijkl', '123456789012']);
+})->with(['abc12', '12345', 'áâđ🎮!']);
 
 test('registration screen includes team invitation context', function () {
     $owner = User::factory()->create();

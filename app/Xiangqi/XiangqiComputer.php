@@ -3,6 +3,8 @@
 namespace App\Xiangqi;
 
 use App\Arcade\BoardEngine;
+use App\Arcade\BotPerformance;
+use App\Arcade\GameBots;
 use Illuminate\Support\Facades\Config;
 use RuntimeException;
 use Symfony\Component\Process\Exception\RuntimeException as ProcessException;
@@ -31,7 +33,9 @@ final class XiangqiComputer
     {
         $position = $match->position();
         $moves = $position->legalMoves();
-        $lines = $match->ply() < 8 ? BoardEngine::OPENING_LINES : 1;
+        // On a losing run spend the same time searching one principal variation more deeply.
+        $lines = $match->ply() < 8 && BotPerformance::focus(GameBots::opponent('xiangqi', $match->id)['id']) < 0.25
+            ? BoardEngine::OPENING_LINES : 1;
         if (BoardEngine::enabled()) {
             $output = BoardEngine::search('xiangqi', $match->uciPosition(), $lines);
 

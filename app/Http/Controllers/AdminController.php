@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Arcade\BotPerformance;
 use App\Arcade\GameBots;
 use App\Arcade\Vietcoin;
 use App\Arcade\VietcoinAccountant;
@@ -54,7 +55,7 @@ final class AdminController extends Controller
             'maxTransfer' => Vietcoin::MAX_BALANCE,
             'transferBlocked' => Loans::hasDebt($admin->id),
             'csrfToken' => $request->session()->token(),
-            'stats' => ['total' => $total, 'blocked' => $blocked, ...$this->botFunding($admin->id)],
+            'stats' => ['totals' => VietcoinAccountant::totals($admin->id), 'total' => $total, 'blocked' => $blocked, ...$this->botFunding($admin->id)],
             'filters' => ['q' => $search, 'status' => $status],
             'players' => $page->getCollection()->map(fn (User $user): array => [
                 'userId' => $user->id, 'name' => $user->name, 'email' => $user->email,
@@ -68,7 +69,7 @@ final class AdminController extends Controller
         ]);
     }
 
-    /** @return array{reserved: int, legacyReserved: int, bots: list<array{id: string, name: string, game: string, reserved: int}>} */
+    /** @return array{reserved: int, legacyReserved: int, bots: list<array{id: string, name: string, game: string, reserved: int, performance: array<string,int|float|string|null>}>} */
     private function botFunding(int $adminId): array
     {
         $amounts = [];
@@ -95,10 +96,11 @@ final class AdminController extends Controller
                 $amounts[$id] = ($amounts[$id] ?? 0) + intdiv($hand->reserved, $hand->bot_count);
             }
         }
+        $history = DB::table('bot_performances')->get()->keyBy('bot_id');
         $bots = [];
         foreach (GameBots::ROSTERS as $game => $roster) {
             foreach ($roster as $id => $name) {
-                $bots[] = ['id' => $id, 'name' => $name, 'game' => $game, 'reserved' => $amounts[$id] ?? 0];
+                $bots[] = ['id' => $id, 'name' => $name, 'game' => $game, 'reserved' => $amounts[$id] ?? 0, 'performance' => BotPerformance::summary($history->get($id))];
             }
         }
 

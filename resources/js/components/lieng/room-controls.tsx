@@ -103,6 +103,11 @@ export function LiengRoomControls({
                         ? `Cọc ván tiếp theo ${coinAmount(room.stake)}`
                         : 'Cọc ván tiếp theo 0 Vietcoin'}
                 </Text>
+                <Text size="sm" weight="semibold">
+                    {room.balanced
+                        ? 'Cân bằng · Tối đa 3 lần cọc mỗi ghế'
+                        : 'Theo ví · Máy tối đa 3 lần cọc'}
+                </Text>
                 {room.notice && (
                     <Text size="sm" role="status">
                         {room.notice}

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Arcade\Vietcoin;
+use App\Arcade\VietcoinAccountant;
 use App\Arcade\VietcoinStatement;
 use App\Lieng\Loans;
 use App\Models\VietcoinAccount;
@@ -33,6 +34,7 @@ final class VietcoinController extends Controller
             ...$statement->page($user, $account, $direction),
             'csrfToken' => $request->session()->token(),
             'maxTransfer' => Vietcoin::MAX_BALANCE,
+            'totals' => VietcoinAccountant::totals($user->id),
             'openingBalance' => VietcoinEntry::query()->where('user_id', $user->id)
                 ->whereIn('kind', ['opening', 'welcome'])->oldest('id')->value('delta') ?? Vietcoin::LEGACY_OPENING_BALANCE,
             'guestReward' => $user->is_admin ? null : ($wallet->guestReward($request)['amount'] ?? null),

@@ -116,11 +116,13 @@ function Rules() {
                 </Text>
                 <Text size="sm">
                     Người còn bài cuối cùng hoặc có bộ mạnh nhất thắng phần cược
-                    mà mình đủ điều kiện tranh. Tất tay dùng hết số dư khả dụng.
-                    Người không đủ tiền theo vẫn được so bài cho phần cược mình
-                    đã góp. Phần góp cao hơn được chia thành quỹ phụ cho những
-                    người có góp vào phần đó. Phần cược không có ai theo sẽ được
-                    hoàn.
+                    mà mình đủ điều kiện tranh. Bàn cân bằng giới hạn mỗi ghế ở
+                    3 lần cọc, gồm cả tiền cọc. Ở bàn theo ví, người chơi được
+                    dùng toàn bộ số dư khả dụng. Máy luôn bị giới hạn ở 3 lần
+                    cọc. Người không đủ tiền theo vẫn được so bài cho phần cược
+                    mình đã góp. Phần góp cao hơn được chia thành quỹ phụ cho
+                    những người có góp vào phần đó. Phần cược không có ai theo
+                    sẽ được hoàn.
                 </Text>
             </Stack>
         </Modal>
@@ -627,6 +629,7 @@ export default function Lieng(props: Props) {
                         allowLocal={false}
                         initialColor="w"
                         initialStake={game?.stake}
+                        initialBalanced={game?.balanced ?? true}
                         roomsHref={roomsIndex.url()}
                         replacing={Boolean(game && game.winner === null)}
                         activeStake={game?.stake ? game.seats[0].paid : 0}

@@ -105,7 +105,7 @@ test('statement pages expose older records and wager references without showing 
     for ($index = 1; $index <= 21; $index++) {
         VietcoinEntry::query()->create([
             'user_id' => $user->id, 'event_key' => 'guest:'.Str::uuid(),
-            'kind' => 'guest_win', 'game' => 'xiangqi', 'delta' => 1, 'balance_after' => 10000 + $index,
+            'kind' => 'guest_win', 'game' => 'xiangqi', 'delta' => 1, 'balance_after' => 9979 + $index,
         ]);
     }
     $match = $this->postJson(route('games.chess.start'), ['mode' => 'computer', 'color' => 'w', 'stake' => 800])

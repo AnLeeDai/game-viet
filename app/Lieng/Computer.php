@@ -28,7 +28,7 @@ final readonly class Computer
     ) {}
 
     /** @return array{action: string, amount?: int} */
-    public function choose(?Randomizer $random = null): array
+    public function choose(?Randomizer $random = null, float $focus = 0.0): array
     {
         // Independent of the real shuffle and every other seat's simulations.
         $random ??= new Randomizer(new Xoshiro256StarStar);
@@ -40,7 +40,7 @@ final readonly class Computer
         $variation = $random->getInt(-20, 20) / 1000;
 
         // Vary value bets, never pay a losing price just for variety.
-        if ($call > 0 && $edge < 0) {
+        if ($call > 0 && $edge < 0.05 * $focus * min(1, 4 * $cost)) {
             return ['action' => 'fold'];
         }
 
@@ -50,9 +50,9 @@ final readonly class Computer
             $bluff = $field <= 3 && $call === 0 && $equity > 0.12
                 && $this->legal['all-in'] > $this->potAfterCall * 0.5
                 && ! array_intersect(['all-in', 'raise', 'call'], array_column($this->opponents, 'action'))
-                && $random->getInt(1, 100) <= 7;
+                && $random->getInt(1, 100) <= round(7 * (1 - $focus));
             if ($value || $bluff) {
-                $fraction = $bluff ? 0.38 : min(0.9, 0.2 + 0.7 * $equity);
+                $fraction = $bluff ? 0.38 : min(0.9, 0.2 + 0.7 * $equity - 0.1 * $focus * (1 - $equity));
                 $raise = $call + (int) round($this->potAfterCall * $fraction * $random->getInt(75, 110) / 100);
                 $maximum = $this->legal['all-in'];
                 // At six seats the initial pot already exceeds a bot's stack.

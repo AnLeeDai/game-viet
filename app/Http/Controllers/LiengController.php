@@ -43,7 +43,7 @@ final class LiengController extends Controller
     {
         $data = $request->validate([
             'mode' => ['required', Rule::in(['computer'])],
-            'stake' => Vietcoin::stakeRules(),
+            'stake' => Vietcoin::stakeRules(), 'balanced' => ['sometimes', 'boolean:strict'],
         ]);
         $stake = $data['stake'] ?? 0;
         $user = $request->user();
@@ -52,7 +52,7 @@ final class LiengController extends Controller
         }
         $previous = $this->current($request);
 
-        return $this->deal($request, $stake, $previous);
+        return $this->deal($request, $stake, $previous, $data['balanced'] ?? true);
     }
 
     public function next(Request $request): JsonResponse
@@ -65,7 +65,7 @@ final class LiengController extends Controller
             return $this->conflict($request, $previous);
         }
 
-        return $this->deal($request, $previous->store()['stake'], $previous);
+        return $this->deal($request, $previous->store()['stake'], $previous, $previous->store()['balanced'] ?? false);
     }
 
     public function leave(Request $request): JsonResponse
@@ -86,7 +86,7 @@ final class LiengController extends Controller
         return response()->json(null, 204);
     }
 
-    private function deal(Request $request, int $stake, ?Hand $previous): JsonResponse
+    private function deal(Request $request, int $stake, ?Hand $previous, bool $balanced): JsonResponse
     {
         $user = $request->user();
         $dealer = $previous === null ? 0 : ($previous->store()['dealer'] + 1) % Hand::MAX_SEATS;
@@ -94,8 +94,8 @@ final class LiengController extends Controller
             ['id' => $user?->id, 'name' => $user->name ?? 'Bạn', 'bot' => false],
             ...GameBots::liengSeats(Hand::MAX_SEATS - 1),
         ];
-        $deal = function () use ($previous, $players, $stake, $dealer, $user): Hand {
-            $hand = Hand::deal($players, 'computer', $stake, $dealer, walletBetting: true);
+        $deal = function () use ($previous, $players, $stake, $dealer, $user, $balanced): Hand {
+            $hand = Hand::deal($players, 'computer', $stake, $dealer, walletBetting: true, balanced: $balanced);
             if ($previous !== null) {
                 $this->closeSolo($previous, $user?->id);
             }

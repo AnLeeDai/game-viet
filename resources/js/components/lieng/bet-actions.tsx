@@ -139,7 +139,7 @@ export function LiengBetActions({
                         <Stack gap="sm">
                             <Text size="sm">
                                 {allIn > 0
-                                    ? `Góp hết ${amountLabel(allIn)} còn khả dụng. Bạn chỉ tranh phần cược tương ứng với số tiền đã góp. Phần vượt mức có người theo sẽ được hoàn.`
+                                    ? `Góp thêm ${amountLabel(allIn)} để tất tay. Bạn chỉ tranh phần cược tương ứng với số tiền đã góp. Phần vượt mức có người theo sẽ được hoàn.`
                                     : 'Bạn đã hết số dư khả dụng và sẽ so bài bằng phần đã góp.'}
                             </Text>
                             <FormError message={error} />

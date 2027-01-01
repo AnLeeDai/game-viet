@@ -213,7 +213,7 @@ test('online all-in debits the whole balance and settles each layer by its actua
     $users[0]->forceFill(['vietcoin_balance' => 500])->save();
     $users[1]->forceFill(['vietcoin_balance' => 1750])->save();
     $users[2]->forceFill(['vietcoin_balance' => 7000])->save();
-    $code = $this->actingAs($users[0])->postJson(route($route.'create'), ['name' => 'Bàn pot phụ', 'public' => true, 'stake' => 100])
+    $code = $this->actingAs($users[0])->postJson(route($route.'create'), ['name' => 'Bàn pot phụ', 'balanced' => false, 'public' => true, 'stake' => 100])
         ->assertCreated()->json('code');
     foreach ($users->slice(1) as $user) {
         $this->actingAs($user)->postJson(route($route.'join'), ['code' => $code, 'stake' => 100])->assertOk();
@@ -230,7 +230,7 @@ test('online all-in debits the whole balance and settles each layer by its actua
     $state['turn'] = 2;
     $room->update(['hand' => $state]);
     $this->actingAs($users[2])->postJson(route($route.'sync', $code))->assertOk()->assertJsonPath('game.actions.all-in', 6900);
-    $users[2]->forceFill(['vietcoin_balance' => 8900])->save();
+    app(Vietcoin::class)->transfer(User::factory()->create(), (string) Str::uuid(), VietcoinAccount::numberFor($users[2]->id), 2000, null);
     $revision = ['id' => $state['id'], 'version' => 0];
     $this->postJson(route($route.'move', $code), $revision + ['action' => 'all-in'])
         ->assertUnprocessable()->assertJsonValidationErrors('amount');
@@ -268,7 +268,7 @@ test('online all-in debits the whole balance and settles each layer by its actua
             ->where('entries.0.kind', 'win')->where('entries.0.from.userId', $users[2]->id)->where('entries.0.delta', 1250)
             ->where('entries.1.kind', 'stake_return')->where('entries.1.delta', 1250));
     $this->actingAs($users[2])->get(route('vietcoin.index', ['direction' => 'in']))
-        ->assertInertia(fn (Assert $page) => $page->has('entries', 1)
+        ->assertInertia(fn (Assert $page) => $page->has('entries', 2)->where('entries.1.kind', 'transfer')->where('entries.1.delta', 2000)
             ->where('entries.0.kind', 'refund')->where('entries.0.delta', 7250));
 });
 
@@ -342,7 +342,7 @@ test('online auto-deal pauses before taking any chips when a player cannot fund 
     $this->freezeTime();
     $route = 'games.lieng.rooms.';
     $users = User::factory()->count(2)->create();
-    $code = $this->actingAs($users[0])->postJson(route($route.'create'), ['name' => 'Bàn tất tay', 'public' => true, 'stake' => 3000])
+    $code = $this->actingAs($users[0])->postJson(route($route.'create'), ['name' => 'Bàn tất tay', 'balanced' => false, 'public' => true, 'stake' => 3000])
         ->assertCreated()->json('code');
     $this->actingAs($users[1])->postJson(route($route.'join'), ['code' => $code, 'stake' => 3000])->assertOk();
     foreach ($users as $user) {
@@ -567,7 +567,7 @@ test('a competing loan is cancelled and an all-in can only use funds left after 
     $this->assertDatabaseCount('vietcoin_transfers', 1);
     $this->assertDatabaseHas('lieng_loans', ['id' => $hostOffer, 'status' => 'cancelled']);
 
-    $id = $this->postJson(route('games.lieng.start'), ['mode' => 'computer', 'stake' => 10])
+    $id = $this->postJson(route('games.lieng.start'), ['mode' => 'computer', 'stake' => 10, 'balanced' => false])
         ->assertOk()->assertJsonPath('game.actions.all-in', 90)->json('game.id');
     $this->postJson(route('vietcoin.lieng-loans.repay', $peerRequest))->assertUnprocessable();
     $wallet = app(Vietcoin::class);
@@ -654,7 +654,7 @@ test('two debts reserve the oldest affordable payment and retry a full lender wa
 test('a paid solo move survives stale session writes and expiry settles an all-in exactly once', function () {
     $this->freezeTime();
     $user = User::factory()->create();
-    $id = $this->actingAs($user)->postJson(route('games.lieng.start'), ['mode' => 'computer', 'stake' => 100])
+    $id = $this->actingAs($user)->postJson(route('games.lieng.start'), ['mode' => 'computer', 'stake' => 100, 'balanced' => false])
         ->assertOk()->assertJsonPath('walletBalance', 9900)->json('game.id');
     $stale = session('lieng.hand');
     $wager = LiengWager::query()->where('match_id', $id)->where('user_id', $user->id)->sole();
@@ -694,7 +694,7 @@ test('pruning a disconnected table honors the all-in and returns only its unmatc
     $this->freezeTime();
     $route = 'games.lieng.rooms.';
     $users = User::factory()->count(2)->create();
-    $code = $this->actingAs($users[0])->postJson(route($route.'create'), ['name' => 'Mất mạng', 'public' => false, 'stake' => 100])
+    $code = $this->actingAs($users[0])->postJson(route($route.'create'), ['name' => 'Mất mạng', 'balanced' => false, 'public' => false, 'stake' => 100])
         ->assertCreated()->json('code');
     $this->actingAs($users[1])->postJson(route($route.'join'), ['code' => $code, 'stake' => 100])->assertOk();
     foreach ($users as $user) {

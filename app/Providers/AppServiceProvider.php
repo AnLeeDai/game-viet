@@ -45,6 +45,6 @@ class AppServiceProvider extends ServiceProvider
             app()->isProduction(),
         );
 
-        Password::defaults(fn (): Password => Password::min(12)->letters()->numbers());
+        Password::defaults(fn (): Password => Password::min(6));
     }
 }

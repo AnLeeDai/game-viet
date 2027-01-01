@@ -3,6 +3,8 @@
 namespace App\Chess;
 
 use App\Arcade\BoardEngine;
+use App\Arcade\BotPerformance;
+use App\Arcade\GameBots;
 use Illuminate\Support\Facades\Config;
 use Symfony\Component\Process\Exception\RuntimeException;
 use Symfony\Component\Process\InputStream;
@@ -14,7 +16,9 @@ final class Stockfish
     {
         $native = Config::string('chess.engine_binary');
         $opening = $match->inStandardOpening();
-        $lines = $opening ? BoardEngine::OPENING_LINES : 1;
+        // On a losing run spend the same time searching one principal variation more deeply.
+        $lines = $opening && BotPerformance::focus(GameBots::opponent('chess', $match->id)['id']) < 0.25
+            ? BoardEngine::OPENING_LINES : 1;
         if ($native === '' && BoardEngine::enabled()) {
             $output = BoardEngine::search('chess', $match->uciPosition(), $lines);
 

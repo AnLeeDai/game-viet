@@ -9,10 +9,10 @@ final class GameBots
 {
     // These IDs identify seats, never users or wallets. Keep them stable for statements.
     public const ROSTERS = [
-        'chess' => ['chess-1' => 'Bạch Mã', 'chess-2' => 'Hắc Hậu', 'chess-3' => 'Thành Đồng'],
-        'xiangqi' => ['xiangqi-1' => 'Phi Pháo', 'xiangqi-2' => 'Hổ Tướng', 'xiangqi-3' => 'Xích Thố'],
-        'pool' => ['pool-1' => 'Minh Cơ', 'pool-2' => 'Hải Băng', 'pool-3' => 'Tuấn Bi'],
-        'lieng' => ['lieng-1' => 'An', 'lieng-2' => 'Bình', 'lieng-3' => 'Chi', 'lieng-4' => 'Duy', 'lieng-5' => 'Linh'],
+        'chess' => ['chess-1' => 'Mã Khai Cuộc', 'chess-2' => 'Hậu Đen', 'chess-3' => 'Vua Nhập Thành'],
+        'xiangqi' => ['xiangqi-1' => 'Pháo Đầu', 'xiangqi-2' => 'Bình Phong Mã', 'xiangqi-3' => 'Xe Tuần Hà'],
+        'pool' => ['pool-1' => 'Cơ Thủ Băng Dài', 'pool-2' => 'Bi Số Tám', 'pool-3' => 'Tay Cơ Ép Phê'],
+        'lieng' => ['lieng-1' => 'Sáp Át', 'lieng-2' => 'Liêng Rồng', 'lieng-3' => 'Chín Nút', 'lieng-4' => 'Ba Tây', 'lieng-5' => 'Tố Cuối'],
     ];
 
     /** @return Bot */

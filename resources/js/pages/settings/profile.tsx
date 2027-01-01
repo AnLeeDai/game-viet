@@ -5,7 +5,11 @@ import { AccountPanel, AccountStatus } from '@/components/account-panel';
 import { FormError } from '@/components/form-error';
 import { UserAvatar } from '@/components/user-avatar';
 import { useValidatedForm } from '@/hooks/use-validated-form';
-import { displayNameRules, emailRules } from '@/lib/validation';
+import {
+    displayNameRules,
+    playerNameRules,
+    emailRules,
+} from '@/lib/validation';
 import { update } from '@/routes/profile';
 import { edit as security } from '@/routes/security';
 
@@ -62,7 +66,10 @@ export default function Profile({ verification, status }: ProfileProps) {
                     defaultValue={user.name}
                     aria-required="true"
                     error={errors.name?.message}
-                    {...register('name', displayNameRules)}
+                    {...register(
+                        'name',
+                        user?.is_admin ? displayNameRules : playerNameRules,
+                    )}
                 />
                 <Input
                     label="Email"

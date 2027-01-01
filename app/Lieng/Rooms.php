@@ -71,7 +71,7 @@ final class Rooms
         ], $room->members);
         $ids = array_column($players, 'id');
         $players = [...$players, ...GameBots::liengSeats($settings['bots'])];
-        $hand = Hand::deal($players, 'online', $room->stake, random_int(0, count($players) - 1), walletBetting: true);
+        $hand = Hand::deal($players, 'online', $room->stake, random_int(0, count($players) - 1), walletBetting: true, balanced: $room->balanced);
         if (! $this->wallet->holdLieng($hand, $ids, $room->id)) {
             return false;
         }

@@ -2,6 +2,9 @@
 
 namespace App\Pool;
 
+use App\Arcade\BotPerformance;
+use App\Arcade\GameBots;
+
 /**
  * @phpstan-import-type Ball from PoolPhysics
  * @phpstan-import-type Frame from PoolPhysics
@@ -19,14 +22,16 @@ final class PoolComputer
     /** @return array{angle: float, power: float, x: float, y: float} */
     public static function choose(PoolMatch $match): array
     {
-        return self::planShot($match->table());
+        $focus = BotPerformance::focus(GameBots::opponent('pool', $match->id)['id']);
+
+        return self::planShot($match->table(), $focus);
     }
 
     /**
      * @param  Table  $state
      * @return array{angle: float, power: float, x: float, y: float}
      */
-    private static function planShot(array $state): array
+    private static function planShot(array $state, float $focus): array
     {
         $balls = $state['balls'];
         $targets = $state['targets'];
@@ -60,7 +65,7 @@ final class PoolComputer
 
             $position = $state['ballInHand'] ? [...$balls, [0, $plan['x'], $plan['y']]] : $balls;
             $result = PoolPhysics::strike($position, $plan['angle'], $plan['power'], record: false);
-            $score = self::evaluate($state, $result);
+            $score = self::evaluate($state, $result, $focus);
             $bestScore = max($bestScore, $score);
             $options[] = [
                 'plan' => $plan,
@@ -72,7 +77,7 @@ final class PoolComputer
         $best = $options[0];
 
         $equivalent = [$best['plan'], $best['plan']];
-        $tolerance = $state['breaking'] ? 2.0 : 0.25;
+        $tolerance = (1 - $focus) * ($state['breaking'] ? 2.0 : 0.25);
         if ($best['score'] >= 0) {
             foreach (array_slice($options, 1, 6) as $option) {
                 if ($tolerance >= $best['score'] - $option['score']) {
@@ -300,7 +305,7 @@ final class PoolComputer
      * @param  Table  $state
      * @param  Result  $result
      */
-    private static function evaluate(array $state, array $result): float
+    private static function evaluate(array $state, array $result, float $focus): float
     {
         $targets = $state['targets'];
         $breaking = $state['breaking'];
@@ -325,7 +330,7 @@ final class PoolComputer
 
         $quality = self::nextOpportunity($result['balls'], $group);
         $count = $breaking ? count($objects) : count($own);
-        $score = 22 + ($keepsTurn ? 45 + 20 * $count + 24 * $quality : -23 * $quality);
+        $score = 22 + ($keepsTurn ? 45 + 20 * $count + (24 + 10 * $focus) * $quality : -(23 + 18 * $focus) * $quality);
         $score -= 5 * (count($objects) - $count);
         if (! $breaking && $group !== null) {
             $onEight = ! array_any($result['balls'], static fn (array $ball): bool => $ball[0] !== 0 && $ball[0] !== 8 && ($ball[0] < 8) === ($group === 'solid'));

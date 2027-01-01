@@ -12,7 +12,7 @@
 
 Mặc định `EMAIL_VERIFICATION_REQUIRED=false`. Tài khoản mới và tài khoản chưa xác thực có thể đăng nhập và chơi ngay. Hệ thống giữ nguyên trạng thái xác thực của từng email. Để yêu cầu xác thực trở lại, cấu hình gửi thư, đặt `EMAIL_VERIFICATION_REQUIRED=true` và triển khai lại. Ở local, chạy `php artisan optimize:clear` nếu đang dùng cache cấu hình hoặc route.
 
-Mật khẩu khi đăng ký, đổi hoặc đặt lại cần ít nhất 12 ký tự, có chữ và số. Tài khoản cũ vẫn đăng nhập bằng mật khẩu hiện tại.
+Mật khẩu khi đăng ký, đổi hoặc đặt lại cần ít nhất 6 ký tự. Tài khoản cũ vẫn đăng nhập bằng mật khẩu hiện tại.
 
 ## Quà khởi nghiệp và đối soát
 
@@ -22,13 +22,21 @@ Bot kế toán chạy mỗi 5 phút qua Laravel Scheduler. Trong `/admin`, chọ
 
 ## Khởi tạo quản trị viên
 
-Điền `ADMIN_USERNAME`, `ADMIN_EMAIL` và `ADMIN_PASSWORD` trong `.env` local hoặc Environment của web service trên Render. Tên đăng nhập gồm 3–64 ký tự chữ Latin, số, dấu chấm, gạch ngang hoặc gạch dưới. Mật khẩu cần ít nhất 12 ký tự. Giữ kín các giá trị thật và không đặt tiền tố `VITE_`.
+Điền `ADMIN_USERNAME`, `ADMIN_EMAIL` và `ADMIN_PASSWORD` trong `.env` local hoặc Environment của web service trên Render. Tên đăng nhập gồm 3–64 ký tự chữ Latin, số, dấu chấm, gạch ngang hoặc gạch dưới. Mật khẩu cần ít nhất 6 ký tự. Giữ kín các giá trị thật và không đặt tiền tố `VITE_`.
 
 Khi cài local, chạy `php artisan db:seed --class=AdminSeeder` sau migration. Trên Render, ứng dụng tự chạy lệnh này mỗi lần khởi động. Seed chỉ tạo một quản trị viên và cấp 10.000.000.000 Vietcoin đúng một lần. Khi nâng cấp, migration bổ sung phần còn thiếu để ví quản trị hiện có đạt 10 tỷ và ghi khoản cấp vào sao kê. Ví đã vượt mức này giữ nguyên số dư. Nếu email đã thuộc người chơi khác, seed dừng để tránh cấp nhầm quyền. Sau khi tạo thành công, quản trị viên có thể đổi mật khẩu trong phần Bảo mật. Các lần deploy sau giữ nguyên mật khẩu và số dư hiện tại.
 
 Đăng nhập bằng email hoặc tên quản trị và vào `/admin` để tra cứu, khóa, mở khóa hoặc chuyển Vietcoin cho người chơi. Quỹ máy dùng chung ví này. Cờ vua, cờ tướng và bi-a giữ một phần cược bằng mức người chơi đặt. Mỗi máy Liêng giữ tối đa ba lần mức cọc trước khi chia bài và hoàn phần chưa dùng sau ván. Người chơi có thể chơi thử khi quỹ máy chưa được thiết lập.
 
 Trong `/admin`, chọn **Xem 14 máy** để xem khoản giữ của từng máy theo game. Tên và mã máy do máy chủ quản lý trong `app/Arcade/GameBots.php`. Mã máy dùng để đối chiếu ván đấu và sao kê. Tất cả giao dịch dùng tài khoản Vietcoin của quản trị viên.
+
+## Bàn Liêng và phong độ máy
+
+Bàn mới mặc định bật **Cân bằng**. Mỗi ghế được góp tối đa 3 lần cọc trong cả ván, kể cả phần cọc ban đầu. Người chơi có thể tắt tùy chọn khi tạo bàn. Khi đó, người thật chơi theo số dư khả dụng và máy vẫn có trần 3 lần cọc. Bàn đang chơi giữ cấu hình cũ.
+
+Ví và trang quản trị cộng tiền vào, tiền ra từ toàn bộ sao kê, bao gồm tiền giữ và hoàn cược. Các khoản cấp, giữ, quyết toán, vay, trả và chuyển tiền đi qua `VietcoinAccountant`. PostgreSQL đối chiếu số dư và các bút toán trước khi chốt giao dịch.
+
+Trong mục **Xem 14 máy**, thành tích chỉ tính trên ván có cược đã quyết toán. Máy cờ và bi-a dùng kết quả thắng, hòa, thua. Máy Liêng tính theo lãi hoặc lỗ của từng ghế kể từ khi bật thống kê. Sau 10 ván, hệ thống xếp loại dựa trên thành tích so với mức kỳ vọng theo số ghế. Đây là chỉ số nội bộ. Khi phong độ giảm, máy cờ ưu tiên tìm sâu một phương án, máy bi-a tăng trọng số phòng thủ và máy Liêng giảm tần suất tố thử. Máy chỉ nhận hệ số điều chỉnh của chính mình.
 
 ## Triển khai từ GitHub lên Render Free
 
