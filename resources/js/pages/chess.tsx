@@ -1,9 +1,10 @@
+import { GameMenu } from '@/components/arcade/game-menu';
 import { Link } from '@inertiajs/react';
 import { ArrowLeftRight, LogIn, UsersRound } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Button, Modal, Stack, Text } from '@/components';
 import {
-    MatchHeader,
+    MatchTools,
     MatchSetup,
     SoloControls,
 } from '@/components/arcade/match-setup';
@@ -96,6 +97,7 @@ function ChessMatch({
     const [dismissedTimeout, setDismissedTimeout] = useState(false);
     const [connectionLost, setConnectionLost] = useState(false);
     const [sessionExpired, setSessionExpired] = useState(false);
+    const [viewedResult, setViewedResult] = useState<string>();
     const [setupOpen, setSetupOpen] = useState(vietcoin.awaitingStart);
     const activeStake =
         vietcoin.wager?.status === 'held' ? vietcoin.wager.stake : 0;
@@ -492,96 +494,62 @@ function ChessMatch({
               }
             : null;
 
+    const waiting = room?.status === 'waiting' || room?.status === 'ready';
+    const invited =
+        room?.rematch?.status === 'pending' &&
+        room.rematch.by !== game.playerColor;
     return (
         <ArcadeLayout title={gameName} activePage="games" boardPage>
             <section
                 className="chess-page"
                 data-pieces={graphics.pieces}
                 data-variant={variant}
-                aria-labelledby="arcade-match-title"
+                aria-label={gameName}
             >
-                <MatchHeader
-                    name={gameName}
-                    backHref={room ? roomsIndex.url() : index.url()}
-                    backLabel={room ? 'Về sảnh' : 'Game Online'}
-                    roomsHref={roomsIndex.url()}
-                    online={Boolean(room)}
-                >
-                    {xiangqi && <XiangqiRules />}
-                    <GraphicsControls game={variant} graphics={graphics} />
-                    <AudioControls sound={audio} gameName={gameName} />
-                </MatchHeader>
-
-                <div
-                    className="chess-arena"
-                    data-waiting={
-                        room?.status === 'waiting' ||
-                        room?.status === 'ready' ||
-                        undefined
-                    }
-                >
-                    <div className="chess-table">
-                        <PlayerRail
-                            variant={variant}
-                            game={game}
-                            color={topColor}
-                            turn={frame.turn}
-                            roomStatus={room?.status}
+                {!setupOpen && (
+                    <GameMenu
+                        name={gameName}
+                        mode={room ? 'online' : game.mode}
+                        stake={room?.stake ?? activeStake}
+                        key={[
+                            game.id,
+                            room?.status,
+                            !!result,
+                            viewedResult,
+                            invited,
+                        ].join(':')}
+                        openOnEntry={
+                            waiting || (invited && viewedResult === game.id)
+                        }
+                        prompt={
+                            waiting
+                                ? 'Phòng chờ'
+                                : invited
+                                  ? 'Đấu lại'
+                                  : undefined
+                        }
+                        tools={
+                            <MatchTools
+                                backHref={index.url()}
+                                roomsHref={roomsIndex.url()}
+                                online={Boolean(room)}
+                            >
+                                {xiangqi && <XiangqiRules />}
+                                <GraphicsControls
+                                    game={variant}
+                                    graphics={graphics}
+                                />
+                                <AudioControls
+                                    sound={audio}
+                                    gameName={gameName}
+                                />
+                            </MatchTools>
+                        }
+                    >
+                        <VietcoinMatchNotice
+                            wager={vietcoin.wager}
+                            guestReward={vietcoin.guestReward}
                         />
-                        <Board
-                            frame={frame}
-                            orientation={orientation}
-                            selected={selected}
-                            selectable={selectable}
-                            targets={targets}
-                            animate={motion !== null}
-                            graphics={graphics}
-                            onSelect={select}
-                            onDropMove={movePiece}
-                        />
-                        <PlayerRail
-                            variant={variant}
-                            game={game}
-                            color={orientation}
-                            turn={frame.turn}
-                            roomStatus={room?.status}
-                        />
-                    </div>
-                    <div className="chess-sidebar">
-                        <div className="chess-match-status">
-                            <MatchStatus
-                                variant={variant}
-                                game={game}
-                                awaitingStart={vietcoin.awaitingStart}
-                                pending={
-                                    pending === 'move' || pending === 'start'
-                                }
-                                roomStatus={room?.status}
-                                connectionLost={connectionLost}
-                            />
-                            <VietcoinMatchNotice
-                                wager={vietcoin.wager}
-                                guestReward={vietcoin.guestReward}
-                            />
-                            <FormError message={error} />
-                            {sessionExpired && room && (
-                                <Stack gap="xs" role="status">
-                                    <Text size="sm" tone="muted">
-                                        Phiên đăng nhập đã hết hạn.
-                                    </Text>
-                                    <Button
-                                        asChild
-                                        size="sm"
-                                        variant="outline"
-                                        icon={LogIn}
-                                    >
-                                        <Link href={room.href}>
-                                            Đăng nhập lại
-                                        </Link>
-                                    </Button>
-                                </Stack>
-                            )}
-                        </div>
                         <div className="chess-match-actions">
                             {room ? (
                                 <RoomControls
@@ -643,6 +611,75 @@ function ChessMatch({
                                 </SoloControls>
                             )}
                         </div>
+                    </GameMenu>
+                )}
+
+                <div
+                    className="chess-arena"
+                    data-waiting={
+                        room?.status === 'waiting' ||
+                        room?.status === 'ready' ||
+                        undefined
+                    }
+                >
+                    <div className="chess-table">
+                        <PlayerRail
+                            variant={variant}
+                            game={game}
+                            color={topColor}
+                            turn={frame.turn}
+                            roomStatus={room?.status}
+                        />
+                        <Board
+                            frame={frame}
+                            orientation={orientation}
+                            selected={selected}
+                            selectable={selectable}
+                            targets={targets}
+                            animate={motion !== null}
+                            graphics={graphics}
+                            onSelect={select}
+                            onDropMove={movePiece}
+                        />
+                        <PlayerRail
+                            variant={variant}
+                            game={game}
+                            color={orientation}
+                            turn={frame.turn}
+                            roomStatus={room?.status}
+                        />
+                    </div>
+                    <div className="chess-sidebar">
+                        <div className="chess-match-status">
+                            <MatchStatus
+                                variant={variant}
+                                game={game}
+                                awaitingStart={vietcoin.awaitingStart}
+                                pending={
+                                    pending === 'move' || pending === 'start'
+                                }
+                                roomStatus={room?.status}
+                                connectionLost={connectionLost}
+                            />
+                            <FormError message={error} />
+                            {sessionExpired && room && (
+                                <Stack gap="xs" role="status">
+                                    <Text size="sm" tone="muted">
+                                        Phiên đăng nhập đã hết hạn.
+                                    </Text>
+                                    <Button
+                                        asChild
+                                        size="sm"
+                                        variant="outline"
+                                        icon={LogIn}
+                                    >
+                                        <Link href={room.href}>
+                                            Đăng nhập lại
+                                        </Link>
+                                    </Button>
+                                </Stack>
+                            )}
+                        </div>
                     </div>
                 </div>
             </section>
@@ -666,6 +703,7 @@ function ChessMatch({
                 />
             )}
             <GameResultDialog
+                onDismiss={() => setViewedResult(game.id)}
                 result={result}
                 onExit={leaveRoom}
                 exiting={exiting}

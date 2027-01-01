@@ -81,7 +81,7 @@ export function ArcadeRoomLobby({
 }) {
     const limit = useStakeLimit(reserveMultiplier);
     const creating = useForm({
-        defaultValues: { name: '', public: true, stake: '', balanced: true },
+        defaultValues: { name: '', public: true, stake: '', balanced: false },
     });
     const joining = useForm({ defaultValues: { code: invite } });
     const [interactive, setInteractive] = useState(false);
@@ -436,7 +436,7 @@ export function ArcadeRoomLobby({
                                 (confirmation.balanced
                                     ? ' · Cân bằng, mỗi bên góp tối đa ' +
                                       coinAmount(confirmation.stake * 3)
-                                    : ' · Người chơi theo số dư ví, máy tối đa 3 lần cọc.')
+                                    : ' · Người chơi và máy cược theo số dư khả dụng.')
                               : reserveMultiplier > 1
                                 ? `Mức cọc ${coinAmount(confirmation.stake)} được dùng cho các ván tiếp theo. Mỗi ván tạm giữ ${coinAmount(confirmation.stake * reserveMultiplier)} để thanh toán theo hạng và các khoản phạt.`
                                 : `Mỗi người đặt ${coinAmount(confirmation.stake)} khi cả hai xác nhận sẵn sàng. Người thắng nhận ${coinAmount(confirmation.stake * 2)}.`

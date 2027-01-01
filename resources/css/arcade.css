@@ -510,17 +510,6 @@
     min-block-size: 2.75rem;
 }
 
-.arcade-match-header {
-    display: grid;
-    gap: 0.45rem;
-    margin-block-end: clamp(0.65rem, 2vw, 1.4rem);
-}
-
-.arcade-match-header h1 {
-    min-width: 0;
-    line-height: 1.1;
-}
-
 .arcade-mode-picker {
     display: grid;
     grid-auto-flow: column;
@@ -535,26 +524,4 @@
 
 .arcade-mode-picker .ui-button[aria-pressed='true'] {
     border-color: var(--palette-accent);
-}
-
-@media (max-width: 48rem), (max-width: 68rem) and (max-height: 33rem) {
-    .arcade-match-header {
-        gap: 0.3rem;
-        margin-block-end: 0.55rem;
-        padding-inline: 0.25rem;
-    }
-
-    .arcade-match-header h1 {
-        font-size: clamp(1.3rem, 4vw, 1.625rem);
-    }
-
-    .arcade-match-tools,
-    .arcade-match-tools .ui-stack {
-        gap: 0.25rem;
-    }
-
-    .arcade-match-tools .ui-button {
-        min-block-size: 2.75rem;
-        min-inline-size: 2.5rem;
-    }
 }

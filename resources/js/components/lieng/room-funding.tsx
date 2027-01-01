@@ -1,12 +1,22 @@
 import { Coins, UserMinus } from 'lucide-react';
-import { useState } from 'react';
-import { Button, Card, Modal, Select, Stack, Text } from '@/components';
+import { useId, useState } from 'react';
+import { Controller, useForm, useWatch } from 'react-hook-form';
+import {
+    Button,
+    Card,
+    Modal,
+    MoneyInput,
+    Select,
+    Stack,
+    Text,
+} from '@/components';
 import { FormError } from '@/components/form-error';
 import { coinAmount } from '@/components/vietcoin';
 import type { LiengRoom } from './types';
 
 export function LiengRoomFunding({
     funding,
+    phom,
     balance,
     busy,
     error,
@@ -16,6 +26,7 @@ export function LiengRoomFunding({
     onRequest,
 }: {
     funding: LiengRoom['funding'];
+    phom: boolean;
     balance: number;
     busy: boolean;
     error?: string;
@@ -34,12 +45,13 @@ export function LiengRoomFunding({
             player.id === choice?.userId && player.amount === choice.amount,
     );
     const { offer } = funding;
-    const [asking, setAsking] = useState(false);
-    const [lender, setLender] = useState('');
-    const availableLender = funding.lenders.some(
-        (player) => String(player.id) === lender,
+    const affected = funding.affected.filter(
+        (player) =>
+            !funding.requests.some(
+                (request) => request.borrowerId === player.id,
+            ),
     );
-
+    const [asking, setAsking] = useState(false);
     return (
         <div className="lieng-funding">
             {funding.missing > 0 && (
@@ -57,13 +69,19 @@ export function LiengRoomFunding({
                                 disabled={busy}
                                 onClick={() => setAsking(true)}
                             >
-                                Chọn người để vay
+                                {funding.requestedFrom
+                                    ? 'Đổi yêu cầu vay'
+                                    : 'Vay Vietcoin'}
                             </Button>
                         )}
                         {funding.requestedFrom && (
                             <Text size="sm" tone="muted">
                                 Đang chờ {funding.requestedFrom} trả lời yêu cầu
-                                vay.
+                                vay{' '}
+                                {coinAmount(
+                                    funding.requestedAmount ?? funding.missing,
+                                )}
+                                .
                             </Text>
                         )}
                         {offer && (
@@ -98,46 +116,15 @@ export function LiengRoomFunding({
                 </Card>
             )}
             {asking && funding.missing > 0 && (
-                <Modal
-                    title="Chọn người cho vay"
-                    description={`Bạn muốn vay ${coinAmount(funding.missing)} để đủ cọc. Ví tự trả khi có tiền vào và đủ số dư trả khoản vay.`}
-                    open
-                    size="sm"
-                    onOpenChange={(open) => {
-                        if (!open && !busy) setAsking(false);
-                    }}
-                    footer={
-                        <Button
-                            disabled={!availableLender}
-                            loading={busy}
-                            onClick={async () => {
-                                if (
-                                    await onRequest(
-                                        Number(lender),
-                                        funding.missing,
-                                    )
-                                )
-                                    setAsking(false);
-                            }}
-                        >
-                            Gửi yêu cầu vay
-                        </Button>
-                    }
-                >
-                    <Stack gap="sm">
-                        <Select
-                            label="Người chơi trong phòng"
-                            placeholder="Chọn người chơi"
-                            value={availableLender ? lender : ''}
-                            options={funding.lenders.map((player) => ({
-                                value: String(player.id),
-                                label: player.name,
-                            }))}
-                            onValueChange={setLender}
-                        />
-                        <FormError message={error} />
-                    </Stack>
-                </Modal>
+                <LoanDialog
+                    missing={funding.missing}
+                    phom={phom}
+                    lenders={funding.lenders}
+                    busy={busy}
+                    error={error}
+                    onSubmit={onRequest}
+                    onClose={() => setAsking(false)}
+                />
             )}
             {funding.requests.length > 0 && (
                 <Card padding="md" title="Yêu cầu vay Vietcoin">
@@ -169,6 +156,10 @@ export function LiengRoomFunding({
                                         footer={
                                             <Button
                                                 loading={busy}
+                                                disabled={
+                                                    balance - funding.required <
+                                                    request.amount
+                                                }
                                                 onClick={() =>
                                                     onReply(request.id, true)
                                                 }
@@ -177,6 +168,14 @@ export function LiengRoomFunding({
                                             </Button>
                                         }
                                     >
+                                        <LenderBalance
+                                            remaining={
+                                                balance -
+                                                funding.required -
+                                                request.amount
+                                            }
+                                            phom={phom}
+                                        />
                                         <FormError message={error} />
                                     </Modal>
                                     <Button
@@ -195,10 +194,10 @@ export function LiengRoomFunding({
                     </Stack>
                 </Card>
             )}
-            {funding.affected.length > 0 && (
+            {affected.length > 0 && (
                 <Card padding="md" title="Người chơi chưa đủ Vietcoin">
                     <Stack gap="sm">
-                        {funding.affected.map((player) => (
+                        {affected.map((player) => (
                             <Stack
                                 key={player.id}
                                 direction="row"
@@ -221,12 +220,10 @@ export function LiengRoomFunding({
                                         disabled={
                                             busy ||
                                             player.waitingForReply ||
-                                            balance <
-                                                funding.required + player.amount
+                                            balance <= funding.required
                                         }
                                         title={
-                                            balance <
-                                            funding.required + player.amount
+                                            balance <= funding.required
                                                 ? 'Ví của bạn chưa đủ để cho vay và tiếp tục chơi.'
                                                 : undefined
                                         }
@@ -261,18 +258,22 @@ export function LiengRoomFunding({
                     </Stack>
                 </Card>
             )}
-            {choice && selected && (
+            {choice?.action === 'loan' && selected && (
+                <LoanDialog
+                    missing={selected.amount}
+                    phom={phom}
+                    busy={busy}
+                    error={error}
+                    borrower={selected}
+                    maximum={Math.max(0, balance - funding.required)}
+                    onSubmit={onLoan}
+                    onClose={() => setChoice(undefined)}
+                />
+            )}
+            {choice?.action === 'kick' && selected && (
                 <Modal
-                    title={
-                        choice.action === 'loan'
-                            ? `Cho ${selected.name} vay?`
-                            : `Mời ${selected.name} rời phòng?`
-                    }
-                    description={
-                        choice.action === 'loan'
-                            ? `Bạn sẽ chuyển ${coinAmount(selected.amount)} từ ví của mình nếu người chơi đồng ý. Khoản vay không tính lãi.`
-                            : 'Người chơi sẽ rời bàn trước ván tiếp theo.'
-                    }
+                    title={`Mời ${selected.name} rời phòng?`}
+                    description="Người chơi sẽ rời bàn trước ván tiếp theo."
                     open
                     size="sm"
                     onOpenChange={(open) => {
@@ -280,24 +281,14 @@ export function LiengRoomFunding({
                     }}
                     footer={
                         <Button
-                            variant={
-                                choice.action === 'kick' ? 'danger' : 'primary'
-                            }
+                            variant="danger"
                             loading={busy}
                             onClick={async () => {
-                                const saved =
-                                    choice.action === 'kick'
-                                        ? await onKick(selected.id)
-                                        : await onLoan(
-                                              selected.id,
-                                              selected.amount,
-                                          );
-                                if (saved) setChoice(undefined);
+                                if (await onKick(selected.id))
+                                    setChoice(undefined);
                             }}
                         >
-                            {choice.action === 'kick'
-                                ? 'Xác nhận mời rời phòng'
-                                : 'Gửi đề nghị cho vay'}
+                            Xác nhận mời rời phòng
                         </Button>
                     }
                 >
@@ -305,5 +296,205 @@ export function LiengRoomFunding({
                 </Modal>
             )}
         </div>
+    );
+}
+
+function LenderBalance({
+    remaining,
+    phom,
+}: {
+    remaining: number;
+    phom: boolean;
+}) {
+    if (remaining < 0)
+        return (
+            <Text size="sm" role="alert">
+                Ví không đủ để cho vay và giữ cọc.
+            </Text>
+        );
+    return (
+        <Text size="sm" weight="semibold" role="status">
+            Sau khi cho vay và giữ cọc, bạn còn {coinAmount(remaining)}.
+            {!phom && remaining === 0 && ' Bạn sẽ tất tay khi vào ván.'}
+        </Text>
+    );
+}
+
+type Member = { id: number; name: string };
+
+function LoanDialog({
+    missing,
+    phom,
+    maximum = Number.MAX_SAFE_INTEGER,
+    lenders = [],
+    borrower,
+    onSubmit,
+    busy,
+    error,
+    onClose,
+}: {
+    missing: number;
+    phom: boolean;
+    maximum?: number;
+    lenders?: Member[];
+    borrower?: Member;
+    onSubmit: (id: number, amount: number) => Promise<boolean>;
+    busy: boolean;
+    error?: string;
+    onClose: () => void;
+}) {
+    const formId = useId();
+    const form = useForm({
+        defaultValues: {
+            lender: lenders.length === 1 ? String(lenders[0].id) : '',
+            amount: String(Math.min(maximum, missing)),
+        },
+    });
+    const amount = Number(useWatch({ control: form.control, name: 'amount' }));
+    const left = amount - missing;
+    const valid =
+        Number.isSafeInteger(amount) && amount > 0 && amount <= maximum;
+    return (
+        <Modal
+            open
+            size="sm"
+            className="loan-dialog"
+            title={borrower ? 'Cho ' + borrower.name + ' vay' : 'Vay Vietcoin'}
+            onOpenChange={(open) => {
+                if (!open && !busy) onClose();
+            }}
+            footer={
+                <Button
+                    fullWidth
+                    type="submit"
+                    form={formId}
+                    loading={busy}
+                    icon={Coins}
+                >
+                    {borrower ? 'Gửi đề nghị cho vay' : 'Gửi yêu cầu vay'}
+                </Button>
+            }
+        >
+            <form
+                id={formId}
+                noValidate
+                onSubmit={form.handleSubmit(async (data) => {
+                    if (busy) return;
+                    if (
+                        await onSubmit(
+                            borrower?.id ?? Number(data.lender),
+                            Number(data.amount),
+                        )
+                    )
+                        onClose();
+                })}
+            >
+                <div className="loan-fields">
+                    <Stack gap="sm">
+                        {!borrower && (
+                            <Controller
+                                name="lender"
+                                control={form.control}
+                                rules={{
+                                    validate: (value) =>
+                                        lenders.some(
+                                            (p) => String(p.id) === value,
+                                        ) || 'Chọn một người chơi trong phòng.',
+                                }}
+                                render={({ field, fieldState }) => (
+                                    <Select
+                                        label="Người cho vay"
+                                        placeholder="Chọn người chơi"
+                                        value={
+                                            lenders.some(
+                                                (p) =>
+                                                    String(p.id) ===
+                                                    field.value,
+                                            )
+                                                ? field.value
+                                                : ''
+                                        }
+                                        options={lenders.map((p) => ({
+                                            value: String(p.id),
+                                            label: p.name,
+                                        }))}
+                                        error={fieldState.error?.message}
+                                        disabled={busy}
+                                        onValueChange={field.onChange}
+                                    />
+                                )}
+                            />
+                        )}
+                        <Controller
+                            name="amount"
+                            control={form.control}
+                            rules={{
+                                validate: (value) =>
+                                    (Number.isSafeInteger(Number(value)) &&
+                                        Number(value) > 0 &&
+                                        Number(value) <= maximum) ||
+                                    (Number(value) > maximum
+                                        ? 'Tối đa ' + coinAmount(maximum) + '.'
+                                        : 'Nhập số Vietcoin lớn hơn 0.'),
+                            }}
+                            render={({ field, fieldState }) => (
+                                <MoneyInput
+                                    {...field}
+                                    label={
+                                        borrower
+                                            ? 'Số tiền cho vay'
+                                            : 'Số tiền muốn vay'
+                                    }
+                                    disabled={busy}
+                                    maximum={maximum}
+                                    suggestionLimit={2}
+                                    error={fieldState.error?.message}
+                                />
+                            )}
+                        />
+                    </Stack>
+                    <Stack gap="sm">
+                        <div className="loan-summary" role="status">
+                            <span>
+                                {borrower
+                                    ? 'Người vay còn thiếu'
+                                    : 'Còn thiếu để vào ván'}
+                            </span>
+                            <strong>{coinAmount(missing)}</strong>
+                            {valid && (
+                                <>
+                                    <span>
+                                        {left < 0
+                                            ? 'Vẫn còn thiếu'
+                                            : 'Còn lại sau cọc'}
+                                    </span>
+                                    <strong>
+                                        {coinAmount(Math.abs(left))}
+                                    </strong>
+                                </>
+                            )}
+                        </div>
+                        {borrower && valid && (
+                            <LenderBalance
+                                remaining={maximum - amount}
+                                phom={phom}
+                            />
+                        )}
+                        {valid && left === 0 && !phom && (
+                            <Text size="sm" weight="semibold">
+                                {borrower ? borrower.name : 'Bạn'} sẽ tất tay
+                                ngay khi đặt cọc. Bàn có thể lật bài ngay sau
+                                khi chia.
+                            </Text>
+                        )}
+                        <Text size="sm" tone="muted">
+                            Không tính lãi. Tiền chỉ chuyển khi hai bên đồng ý.
+                            Ví tự trả nợ khi có tiền vào và đủ số dư.
+                        </Text>
+                        <FormError message={error} />
+                    </Stack>
+                </div>
+            </form>
+        </Modal>
     );
 }

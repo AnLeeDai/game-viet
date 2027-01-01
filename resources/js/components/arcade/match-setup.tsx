@@ -90,7 +90,7 @@ export function MatchSetup({
             mode: initialMode,
             color: initialColor,
             stake: initialStake?.toString() ?? '',
-            balanced: initialBalanced ?? true,
+            balanced: initialBalanced ?? false,
         },
     });
     const mode = form.watch('mode');
@@ -288,53 +288,33 @@ export function SoloControls({
     );
 }
 
-export function MatchHeader({
-    name,
+export function MatchTools({
     backHref,
-    backLabel,
     roomsHref,
     online,
     children,
 }: {
-    name: string;
     backHref: string;
-    backLabel: string;
     roomsHref: string;
     online: boolean;
     children: React.ReactNode;
 }) {
     return (
-        <header className="arcade-match-header">
-            <Stack direction="row" justify="between" gap="xs">
-                <Link
-                    href={backHref}
-                    className="portal-back-link portal-inline-icon"
-                >
-                    <ArrowLeft size={15} aria-hidden="true" /> {backLabel}
-                </Link>
-                {online ? (
-                    <span className="chess-mode portal-inline-icon">
-                        <Globe2 size={15} aria-hidden="true" /> Đấu online
-                    </span>
-                ) : (
+        <div className="game-tools">
+            {!online && (
+                <Stack direction="row" justify="between" gap="xs">
+                    <Link
+                        href={backHref}
+                        className="portal-back-link portal-inline-icon"
+                    >
+                        <ArrowLeft size={15} aria-hidden="true" /> Game Online
+                    </Link>
                     <Button asChild size="sm" variant="outline" icon={Globe2}>
                         <Link href={roomsHref}>Đấu online</Link>
                     </Button>
-                )}
-            </Stack>
-            <Stack direction="row" justify="between" gap="xs" wrap={false}>
-                <Text as="h1" id="arcade-match-title" size="xl" weight="bold">
-                    {name}
-                </Text>
-                <Stack
-                    direction="row"
-                    gap="xs"
-                    wrap={false}
-                    className="arcade-match-tools"
-                >
-                    {children}
                 </Stack>
-            </Stack>
-        </header>
+            )}
+            <div className="arcade-match-tools">{children}</div>
+        </div>
     );
 }

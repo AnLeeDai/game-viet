@@ -112,25 +112,6 @@
 .lieng-own-paid {
     display: none;
 }
-.phone-table-menu .arcade-match-header {
-    margin: 0;
-}
-.phone-table-menu .arcade-match-header h1 {
-    display: none;
-}
-.phone-table-menu .arcade-match-tools {
-    margin-inline: auto;
-}
-.phone-table-menu .ui-button {
-    min-height: 2.5rem;
-}
-.phone-table-menu .arcade-match-tools .ui-button {
-    min-width: 2.5rem;
-}
-.phone-table-menu .pool-sidebar {
-    grid-template-columns: minmax(0, 1fr);
-}
-
 /* Only the three touch tables use the whole viewport. Dialogs stay in portals. */
 .portal[data-phone-table] {
     position: fixed;

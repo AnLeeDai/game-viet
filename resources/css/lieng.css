@@ -1,11 +1,11 @@
 .lieng-page {
-    max-width: 69rem;
+    max-width: 62rem;
     margin-inline: auto;
 }
 
 .lieng-layout {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem);
+    grid-template-columns: minmax(0, 1fr);
     gap: clamp(0.65rem, 2vw, 1.4rem);
     align-items: start;
 }

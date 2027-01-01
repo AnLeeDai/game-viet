@@ -55,7 +55,6 @@ final readonly class Computer
                 $fraction = $bluff ? 0.38 : min(0.9, 0.2 + 0.7 * $equity - 0.1 * $focus * (1 - $equity));
                 $raise = $call + (int) round($this->potAfterCall * $fraction * $random->getInt(75, 110) / 100);
                 $maximum = $this->legal['all-in'];
-                // At six seats the initial pot already exceeds a bot's stack.
                 // Keep room for calls and re-raises instead of always shoving.
                 $behind = $maximum - $call;
                 if ($behind <= 1 || ($equity > 0.94 && $random->getInt(0, 2) === 0)) {

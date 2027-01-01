@@ -57,7 +57,7 @@ test('all four games reserve against one admin balance and show each active bot 
             ->assertOk()->json('game.bot');
         $expected[$bot['id']] = $stake;
     }
-    $seats = $this->postJson(route('games.lieng.start'), ['mode' => 'computer', 'stake' => 100])->assertOk()->json('game.seats');
+    $seats = $this->postJson(route('games.lieng.start'), ['mode' => 'computer', 'stake' => 100, 'balanced' => true])->assertOk()->json('game.seats');
     expect($seats[0]['botId'])->toBeNull();
     foreach (array_slice($seats, 1) as $seat) {
         expect(GameBots::ROSTERS['lieng'][$seat['botId']])->toBe($seat['name']);
@@ -174,7 +174,7 @@ test('a mixed online hand attributes each bot and refunds unused or unmatched ch
     $wallet = app(Vietcoin::class);
     $hand = Hand::deal($players, 'online', 100, 0, walletBetting: true);
     DB::transaction(fn () => $wallet->holdLieng($hand, [$first->id, $second->id], $room->id));
-    expect($admin->refresh()->vietcoin_balance)->toBe(99400);
+    expect($admin->refresh()->vietcoin_balance)->toBe(98000);
     $state = $hand->store();
     $state['seats'][0]['cards'] = [48, 49, 50];
     $state['seats'][1]['cards'] = [20, 22, 24];
@@ -189,19 +189,19 @@ test('a mixed online hand attributes each bot and refunds unused or unmatched ch
         $wallet->finishLieng($hand);
         $wallet->finishLieng($hand);
     });
-    expect($admin->refresh()->vietcoin_balance)->toBe(99400);
+    expect($admin->refresh()->vietcoin_balance)->toBe(98000);
     VietcoinAccountant::collectBots($hand->store()['id']);
-    expect($first->refresh()->vietcoin_balance)->toBe(10500)
+    expect($first->refresh()->vietcoin_balance)->toBe(10650)
         ->and($second->refresh()->vietcoin_balance)->toBe(9900)
-        ->and($admin->refresh()->vietcoin_balance)->toBe(99600)
+        ->and($admin->refresh()->vietcoin_balance)->toBe(99450)
         ->and((int) VietcoinEntry::sum('delta'))->toBe(0);
-    expect((int) DB::table('bot_entries')->where('kind', 'payment')->sum('held_delta'))->toBe(-400);
+    expect((int) DB::table('bot_entries')->where('kind', 'payment')->sum('held_delta'))->toBe(-550);
     foreach (['lieng-1', 'lieng-2'] as $botId) {
         $this->assertDatabaseHas('bot_performances', ['bot_id' => $botId, 'wins' => 0, 'losses' => 1]);
     }
     $botWins = VietcoinEntry::where('user_id', $first->id)->where('kind', 'win')->get()
         ->filter(fn (VietcoinEntry $row) => isset($row->counterparty['botId']));
-    expect($botWins->pluck('delta')->sort()->values()->all())->toBe([100, 300]);
+    expect($botWins->pluck('delta')->sort()->values()->all())->toBe([100, 450]);
     expect($botWins->pluck('counterparty.botId')->sort()->values()->all())->toBe(['lieng-1', 'lieng-2']);
 });
 
@@ -271,7 +271,7 @@ test('online auto-deal waits for the bot wallet before taking the next ante', fu
     $previous->play(0, 'fold');
     $this->travel(Hand::BETWEEN_SECONDS)->seconds();
     $room = LiengRoom::create([
-        'code' => 'WAIT1234', 'is_public' => true, 'name' => 'Bàn thử', 'stake' => 100,
+        'code' => 'WAIT1234', 'balanced' => true, 'is_public' => true, 'name' => 'Bàn thử', 'stake' => 100,
         'members' => [['id' => $player->id, 'name' => $player->name, 'ready' => true, 'seen' => now()->getTimestamp()]],
         'hand' => $previous->store(),
     ]);

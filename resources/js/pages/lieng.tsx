@@ -1,14 +1,11 @@
-import {
-    RotatePhone,
-    TableMenu,
-    useTableScreen,
-} from '@/components/arcade/phone-table';
+import { GameMenu } from '@/components/arcade/game-menu';
+import { RotatePhone, useTableScreen } from '@/components/arcade/phone-table';
 import { router, usePage } from '@inertiajs/react';
 import { CircleHelp, Coins, UsersRound } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Button, Card, Modal, Stack, Text, toast } from '@/components';
 import {
-    MatchHeader,
+    MatchTools,
     MatchSetup,
     SoloControls,
 } from '@/components/arcade/match-setup';
@@ -127,12 +124,12 @@ function Rules() {
                 <Text size="sm">
                     Người còn bài cuối cùng hoặc có bộ mạnh nhất thắng phần cược
                     mà mình đủ điều kiện tranh. Bàn cân bằng giới hạn mỗi ghế ở
-                    3 lần cọc, gồm cả tiền cọc. Ở bàn theo ví, người chơi được
-                    dùng toàn bộ số dư khả dụng. Máy luôn bị giới hạn ở 3 lần
-                    cọc. Người không đủ tiền theo vẫn được so bài cho phần cược
-                    mình đã góp. Phần góp cao hơn được chia thành quỹ phụ cho
-                    những người có góp vào phần đó. Phần cược không có ai theo
-                    sẽ được hoàn.
+                    3 lần cọc, gồm cả tiền cọc. Ở bàn theo ví, mỗi người có thể
+                    dùng toàn bộ số dư khả dụng. Máy chỉ được dùng vốn của mình
+                    tại bàn, do kế toán cấp trước ván. Người không đủ tiền theo
+                    vẫn được so bài cho phần cược mình đã góp. Phần góp cao hơn
+                    được chia thành quỹ phụ cho những người có góp vào phần đó.
+                    Phần cược không có ai theo sẽ được hoàn.
                 </Text>
             </Stack>
         </Modal>
@@ -155,6 +152,7 @@ export default function Lieng(props: Props) {
     const [unavailable, setUnavailable] = useState(false);
     const [kicked, setKicked] = useState(false);
     const [dismissed, setDismissed] = useState(false);
+    const [viewedResult, setViewedResult] = useState<string>();
     const [revealedResult, setRevealedResult] = useState<string>();
     const vietcoin = usePlayVietcoin(props);
     useSoloExit(
@@ -206,9 +204,7 @@ export default function Lieng(props: Props) {
             )
         ) {
             toast('Có người muốn vay Vietcoin', {
-                description: compact
-                    ? 'Mở Tùy chọn để xem yêu cầu.'
-                    : 'Xem yêu cầu ở phía trên bàn.',
+                description: 'Mở menu bàn chơi để xem yêu cầu.',
             });
         }
         if (
@@ -216,9 +212,7 @@ export default function Lieng(props: Props) {
             reply.room.funding.offer.id !== room?.funding.offer?.id
         ) {
             toast('Bạn có đề nghị vay Vietcoin', {
-                description: compact
-                    ? 'Mở Tùy chọn để trả lời.'
-                    : 'Xem và trả lời đề nghị ở phía trên bàn.',
+                description: 'Mở menu bàn chơi để trả lời.',
             });
         }
         if (
@@ -503,31 +497,46 @@ export default function Lieng(props: Props) {
         portrait &&
         !unavailable &&
         room?.status !== 'closed' &&
-        (!result || setup || (!room && nextSeconds === 0));
-    const compact =
-        screen !== 'desktop' &&
-        Boolean(game) &&
-        (live || !room) &&
-        !unavailable;
-    const notice =
-        error ||
-        room?.proposal?.id ||
-        room?.funding.offer?.id ||
-        room?.funding.requests[0]?.id ||
-        (room?.funding.hasShortage ? 'funding' : undefined);
+        (!result ||
+            viewedResult === resultId ||
+            setup ||
+            (!room && nextSeconds === 0));
+    const compact = screen !== 'desktop' && Boolean(game) && !unavailable;
+    const waiting = room?.status === 'waiting' || room?.status === 'ready';
+    const funding = room?.funding;
+    const prompt = unavailable
+        ? 'Kết nối'
+        : funding?.offer || funding?.requests.length
+          ? 'Khoản vay'
+          : funding?.missing
+            ? 'Vay tiền'
+            : funding?.resumeLoan
+              ? 'Chơi tiếp'
+              : funding?.hasShortage || funding?.awaitingResume
+                ? 'Chờ bàn'
+                : room?.proposal && room.proposal.mine === null
+                  ? 'Bỏ phiếu'
+                  : room?.requests.length
+                    ? 'Đề nghị'
+                    : waiting
+                      ? 'Phòng chờ'
+                      : error
+                        ? 'Kiểm tra'
+                        : undefined;
+    const resultVisible = !!result && viewedResult !== result.id;
+    const tools = (
+        <MatchTools
+            backHref={index.url()}
+            roomsHref={roomsIndex.url()}
+            online={Boolean(room)}
+        >
+            {phom ? <PhomRules /> : <Rules />}
+            <GraphicsControls game={gameType} graphics={graphics} />
+            <AudioControls sound={audio} gameName={name} />
+        </MatchTools>
+    );
     const options = (
         <>
-            <MatchHeader
-                name={name}
-                backHref={room ? roomsIndex.url() : index.url()}
-                backLabel={room ? 'Về sảnh' : 'Game Online'}
-                roomsHref={roomsIndex.url()}
-                online={Boolean(room)}
-            >
-                {phom ? <PhomRules /> : <Rules />}
-                <GraphicsControls game={gameType} graphics={graphics} />
-                <AudioControls sound={audio} gameName={name} />
-            </MatchHeader>
             {room?.proposal && !unavailable && (
                 <LiengStakeVote
                     reserveMultiplier={props.reserveMultiplier}
@@ -545,18 +554,29 @@ export default function Lieng(props: Props) {
                     <LiengRoomFunding
                         key={`${room.funding.required}:${room.funding.missing}`}
                         funding={room.funding}
+                        phom={phom}
                         balance={vietcoinBalance ?? 0}
                         busy={Boolean(busy)}
                         error={error}
                         onKick={(userId) => request('kick', { userId })}
                         onLoan={(userId, amount) =>
-                            request('loan', { userId, amount })
+                            request('loan', {
+                                userId,
+                                amount,
+                                shortfall: room.funding.affected.find(
+                                    (p) => p.id === userId,
+                                )?.amount,
+                            })
                         }
                         onReply={(id, accept) =>
                             void request('loan-reply', { id, accept })
                         }
                         onRequest={(userId, amount) =>
-                            request('loan-request', { userId, amount })
+                            request('loan-request', {
+                                userId,
+                                amount,
+                                shortfall: room.funding.missing,
+                            })
                         }
                     />
                 )}
@@ -564,6 +584,42 @@ export default function Lieng(props: Props) {
     );
     const sidebar = (
         <aside className="lieng-sidebar">
+            {room && auth.user ? (
+                <LiengRoomControls
+                    room={room}
+                    userId={auth.user.id}
+                    busy={Boolean(busy || unavailable)}
+                    error={error}
+                    onReady={(ready) =>
+                        void request('ready', {
+                            ready,
+                            stake: room.stake,
+                            resumeLoan: room.funding.resumeLoan ?? undefined,
+                        })
+                    }
+                    onDeal={() => void request('deal')}
+                    onPropose={(stake) => request('propose', { stake })}
+                    onRequest={(stake) => request('request-stake', { stake })}
+                    onBots={(count) => void request('bots', { count })}
+                    onLeave={leave}
+                />
+            ) : (
+                <SoloControls
+                    awaitingStart={!game}
+                    disabled={Boolean(busy)}
+                    setupLabel="Đổi mức cọc"
+                    onSetup={openStake}
+                    onExit={result ? leave : undefined}
+                />
+            )}
+            {unavailable && (
+                <Button
+                    icon={UsersRound}
+                    onClick={() => router.visit(roomsIndex.url())}
+                >
+                    Về sảnh
+                </Button>
+            )}
             {(boardStatus ||
                 room?.waitingUntil ||
                 vietcoin.wager ||
@@ -581,8 +637,12 @@ export default function Lieng(props: Props) {
                     {game?.phom && game.result && game.stake > 0 ? (
                         <>
                             <Text weight="bold">
-                                Lãi lỗ {game.result.net > 0 ? '+' : ''}
-                                {coinAmount(game.result.net)}
+                                {game.result.net > 0
+                                    ? 'Lãi +'
+                                    : game.result.net < 0
+                                      ? 'Lỗ '
+                                      : 'Hòa vốn '}
+                                {coinAmount(Math.abs(game.result.net))}
                             </Text>
                             <PhomPayments game={game} />
                         </>
@@ -611,41 +671,6 @@ export default function Lieng(props: Props) {
                     )}
                 </Card>
             )}
-            {room && auth.user ? (
-                <LiengRoomControls
-                    room={room}
-                    userId={auth.user.id}
-                    busy={Boolean(busy || unavailable)}
-                    error={error}
-                    onReady={(ready) =>
-                        void request('ready', {
-                            ready,
-                            stake: room.stake,
-                        })
-                    }
-                    onDeal={() => void request('deal')}
-                    onPropose={(stake) => request('propose', { stake })}
-                    onRequest={(stake) => request('request-stake', { stake })}
-                    onBots={(count) => void request('bots', { count })}
-                    onLeave={leave}
-                />
-            ) : (
-                <SoloControls
-                    awaitingStart={!game}
-                    disabled={Boolean(busy)}
-                    setupLabel="Đổi mức cọc"
-                    onSetup={openStake}
-                    onExit={result ? leave : undefined}
-                />
-            )}
-            {unavailable && (
-                <Button
-                    icon={UsersRound}
-                    onClick={() => router.visit(roomsIndex.url())}
-                >
-                    Về sảnh
-                </Button>
-            )}
         </aside>
     );
     return (
@@ -656,18 +681,37 @@ export default function Lieng(props: Props) {
             phoneTable={compact}
         >
             <section className="lieng-page" aria-label={name}>
-                {!compact && options}
                 <div className="lieng-layout">
                     <div className="lieng-main">
-                        {compact && !portrait && !setup && (
-                            <TableMenu
-                                key={notice ?? 'tools'}
+                        {!rotate && !setup && (
+                            <GameMenu
+                                key={[
+                                    game?.id,
+                                    room?.status,
+                                    resultVisible,
+                                    funding?.resumeLoan,
+                                    funding?.offer?.id,
+                                    funding?.requests[0]?.id,
+                                    funding?.hasShortage,
+                                ].join(':')}
                                 name={name}
-                                notice={notice ? String(notice) : undefined}
+                                compact={compact}
+                                mode={room ? 'online' : 'computer'}
+                                stake={room?.stake ?? game?.stake}
+                                tools={tools}
+                                prompt={prompt}
+                                openOnEntry={
+                                    !resultVisible &&
+                                    !kicked &&
+                                    (waiting ||
+                                        !!funding?.hasShortage ||
+                                        !!funding?.resumeLoan ||
+                                        unavailable)
+                                }
                             >
                                 {options}
                                 {sidebar}
-                            </TableMenu>
+                            </GameMenu>
                         )}
                         {phom ? (
                             <PhomTable
@@ -720,7 +764,6 @@ export default function Lieng(props: Props) {
                             </>
                         )}
                     </div>
-                    {!compact && sidebar}
                 </div>
                 {!room && setup && (
                     <MatchSetup
@@ -732,7 +775,7 @@ export default function Lieng(props: Props) {
                         initialColor="w"
                         initialStake={game?.stake}
                         initialBalanced={
-                            phom ? undefined : (game?.balanced ?? true)
+                            phom ? undefined : (game?.balanced ?? false)
                         }
                         reserveMultiplier={props.reserveMultiplier}
                         roomsHref={roomsIndex.url()}
@@ -755,6 +798,7 @@ export default function Lieng(props: Props) {
                     />
                 )}
                 <GameResultDialog
+                    onDismiss={() => setViewedResult(resultId)}
                     onExit={leave}
                     exitDisabled={Boolean(busy)}
                     exiting={busy === 'leave'}
@@ -795,7 +839,8 @@ export default function Lieng(props: Props) {
                         {room && room.funding.missing > 0 && (
                             <Text size="sm" role="alert">
                                 Bạn còn thiếu {coinAmount(room.funding.missing)}{' '}
-                                cho ván tiếp theo. Chọn Xem bàn để kiểm tra.
+                                cho ván tiếp theo. Chọn Xem bàn để mở mục vay
+                                tiền.
                             </Text>
                         )}
                         {nextSeconds !== undefined && game && (

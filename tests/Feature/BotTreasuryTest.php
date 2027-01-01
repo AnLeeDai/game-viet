@@ -23,7 +23,7 @@ function treasuryPlayer(): User
 
 function fundedHand(User $player, int $stake, ?string $previous = null): Hand
 {
-    $hand = Hand::deal([['id' => $player->id, 'name' => $player->name, 'bot' => false], ...GameBots::liengSeats(1)], 'computer', $stake, 0, walletBetting: true);
+    $hand = Hand::deal([['id' => $player->id, 'name' => $player->name, 'bot' => false], ...GameBots::liengSeats(1)], 'computer', $stake, 0, walletBetting: true, balanced: true);
     DB::transaction(fn () => expect(app(Vietcoin::class)->holdLieng($hand, [$player->id], previous: $previous))->toBeTrue());
 
     return $hand;
@@ -217,3 +217,43 @@ test('leaving an online card room closes all bot accounts and conserves funds', 
         ->and(app(VietcoinAccountant::class)->audit()['findings'])->toBe([]);
     DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
 })->with(['lieng', 'phom']);
+
+test('wallet Liêng uses the full funded balance, tops up only between hands and returns each coin once', function () {
+    $admin = fundedSponsor();
+    $player = treasuryPlayer();
+    $wallet = app(Vietcoin::class);
+    $deal = function (?string $previous = null) use ($player, $wallet) {
+        $hand = Hand::deal([['id' => $player->id, 'name' => 'A', 'bot' => false], ...GameBots::liengSeats(1)], 'computer', 100, 1, walletBetting: true);
+        DB::transaction(fn () => $wallet->holdLieng($hand, [$player->id], previous: $previous));
+
+        return $hand;
+    };
+    $first = $deal();
+    $first->play(1, 'raise', 450, [$player->id => 5000]);
+    $first->play(0, 'fold');
+    $wallet->finishLieng($first);
+    $next = $deal($first->store()['id']);
+    $state = $next->store();
+    $state['seats'][0]['cards'] = [48, 49, 50];
+    $state['seats'][1]['cards'] = [0, 5, 10];
+    $next = new Hand($state);
+    $this->assertDatabaseHas('bot_funds', ['held' => 1100, 'granted' => 1000, 'balance' => 0]);
+    expect($next->actions([$player->id => 5000])['all-in'])->toBe(1000);
+    expect(fn () => $next->play(1, 'raise', 1001, [$player->id => 5000]))->toThrow(ValidationException::class);
+    $next->play(1, 'all-in', 1000, [$player->id => 5000]);
+    DB::transaction(function () use ($wallet, $next) {
+        $wallet->playLieng($next, 0, 'call', 1000);
+        $wallet->finishLieng($next);
+    });
+    $this->assertDatabaseCount('bot_funds', 1);
+    $this->assertDatabaseHas('bot_funds', ['balance' => 0, 'held' => 0]);
+    $third = $deal($state['id']);
+    $this->assertDatabaseHas('bot_funds', ['granted' => 2000, 'held' => 1000, 'balance' => 0]);
+    $third->play(1, 'fold');
+    $wallet->finishLieng($third);
+    VietcoinAccountant::collectBots($third->store()['id']);
+    expect($admin->refresh()->vietcoin_balance)->toBe(Vietcoin::ADMIN_OPENING_BALANCE - 1100)
+        ->and($player->refresh()->vietcoin_balance)->toBe(Vietcoin::OPENING_BALANCE + 1100)
+        ->and(app(VietcoinAccountant::class)->audit()['findings'])->toBe([]);
+    DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+});

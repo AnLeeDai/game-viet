@@ -25,6 +25,7 @@ export function GameResultDialog({
     guestReward,
     onSound,
     onExit,
+    onDismiss,
     exitDisabled,
     exiting,
     children,
@@ -34,6 +35,7 @@ export function GameResultDialog({
     guestReward: number | null;
     onSound: (outcome: GameOutcome) => void;
     onExit: () => void;
+    onDismiss?: () => void;
     exitDisabled?: boolean;
     exiting?: boolean;
     children?: ReactNode;
@@ -66,7 +68,10 @@ export function GameResultDialog({
         <Modal
             open={open}
             onOpenChange={(next) => {
-                if (!next) setDismissed(result.id);
+                if (!next) {
+                    setDismissed(result.id);
+                    onDismiss?.();
+                }
             }}
             title={result.winnerName ? `${result.winnerName} thắng` : title}
             description={result.reason}

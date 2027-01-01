@@ -1,16 +1,7 @@
-import { usePage } from '@inertiajs/react';
 import * as Dialog from '@radix-ui/react-dialog';
-import {
-    ArrowLeft,
-    CircleAlert,
-    Menu,
-    RotateCw,
-    Smartphone,
-} from 'lucide-react';
-import type { ReactNode } from 'react';
+import { ArrowLeft, RotateCw, Smartphone } from 'lucide-react';
 import { useState, useSyncExternalStore } from 'react';
-import { Button, Modal, Stack, Text } from '@/components';
-import { coinAmount } from '@/components/vietcoin';
+import { Button, Stack } from '@/components';
 
 const portrait =
     '(any-pointer: coarse) and (orientation: portrait) and (max-width: 600px)';
@@ -111,39 +102,5 @@ export function RotatePhone({
                 </Dialog.Content>
             </Dialog.Portal>
         </Dialog.Root>
-    );
-}
-
-export function TableMenu({
-    name,
-    notice,
-    children,
-}: {
-    name: string;
-    notice?: string;
-    children: ReactNode;
-}) {
-    const { vietcoinBalance } = usePage().props;
-    return (
-        <Modal
-            title={name}
-            className="phone-table-menu"
-            defaultOpen={Boolean(notice)}
-            trigger={
-                <Button
-                    className="phone-table-trigger"
-                    icon={notice ? CircleAlert : Menu}
-                    variant={notice ? 'accent' : 'outline'}
-                    aria-label="Tùy chọn bàn chơi"
-                >
-                    Tùy chọn
-                </Button>
-            }
-        >
-            {vietcoinBalance != null && (
-                <Text size="sm">Số dư · {coinAmount(vietcoinBalance)}</Text>
-            )}
-            {children}
-        </Modal>
     );
 }

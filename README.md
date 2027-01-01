@@ -30,7 +30,7 @@ Khi cài local, chạy `php artisan db:seed --class=AdminSeeder` sau migration. 
 
 ### Vốn của máy
 
-Bot kế toán cấp vốn từ ví quản trị vào quỹ riêng của từng máy tại từng bàn. Khi chơi tiếp cùng bàn, máy dùng lại số còn trong quỹ. Kế toán chỉ cấp phần thiếu trước khi bắt đầu ván. Máy không được rút tiền giữa ván. Cờ vua, cờ tướng và bi-a giữ một lần mức cược, Liêng giữ ba lần cọc và Phỏm giữ 15 lần cọc cho mỗi máy.
+Bot kế toán cấp vốn từ ví quản trị vào quỹ riêng của từng máy tại từng bàn. Khi chơi tiếp cùng bàn, máy dùng lại số còn trong quỹ. Kế toán chỉ cấp phần thiếu trước khi bắt đầu ván. Máy không được rút tiền giữa ván. Cờ vua, cờ tướng và bi-a giữ một lần mức cược. Phỏm giữ 15 lần cọc cho mỗi máy. Liêng giữ theo chế độ của bàn.
 
 | Xếp loại                   | Hạn mức một máy trên tất cả các bàn |
 | -------------------------- | ----------------------------------: |
@@ -51,7 +51,9 @@ Trang quản trị và sổ giao dịch tự cập nhật khi PostgreSQL báo c�
 
 ## Bàn Liêng
 
-Bàn mới mặc định bật **Cân bằng**. Mỗi ghế được góp tối đa 3 lần cọc trong cả ván, kể cả phần cọc ban đầu. Người chơi có thể tắt tùy chọn khi tạo bàn. Khi đó, người thật chơi theo số dư khả dụng và máy vẫn có trần 3 lần cọc. Bàn đang chơi giữ cấu hình cũ.
+Bàn Liêng mới mặc định chơi **Theo ví**. Người chơi dùng số dư khả dụng. Mỗi máy dùng số tiền riêng đã được kế toán giữ cho ván đó, trong hạn mức chung của máy ở tất cả các bàn. Trước khi chia, nếu quỹ còn dưới 3 cọc, kế toán xem xét bổ sung tới 10 cọc tùy vốn khả dụng. Máy đã tích lũy nhiều hơn có thể cược vượt 10 cọc. Khi chọn **Cân bằng**, mỗi ghế góp tối đa 3 lần cọc, kể cả phần cọc ban đầu. Bàn đang chơi giữ cấu hình cũ.
+
+Khi thiếu cọc tại phòng Liêng hoặc Phỏm, vào **Menu → Vay tiền** để chọn người cho vay và nhập số Vietcoin. Chủ phòng cũng có thể đề nghị một số tiền tùy chọn. Hai bên phải đồng ý trước khi chuyển. Nếu số tiền còn thiếu thay đổi, đề nghị cũ mất hiệu lực. Sau khi giải ngân, người vay phải xác nhận sẵn sàng trước khi bàn chia tiếp. Ở Liêng, nếu toàn bộ số dư chỉ vừa đủ cọc thì người chơi sẽ tất tay khi bắt đầu ván.
 
 ## Bàn Phỏm
 

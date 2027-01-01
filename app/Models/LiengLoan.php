@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $borrower_name
  * @property string $room_code
  * @property int $amount
+ * @property ?int $shortfall
  * @property string $status
  * @property ?string $disbursement_id
  * @property ?string $repayment_id
@@ -26,8 +27,13 @@ final class LiengLoan extends Model
 
     protected $guarded = ['id'];
 
+    public function matchesShortfall(int $missing): bool
+    {
+        return $missing > 0 && ($this->shortfall ?? $this->amount) === $missing;
+    }
+
     protected function casts(): array
     {
-        return ['amount' => 'integer', 'expires_at' => 'immutable_datetime'];
+        return ['amount' => 'integer', 'shortfall' => 'integer', 'expires_at' => 'immutable_datetime'];
     }
 }

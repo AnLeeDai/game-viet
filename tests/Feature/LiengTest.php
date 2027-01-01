@@ -375,9 +375,22 @@ test('online auto-deal pauses before taking any chips when a player cannot fund 
         ->assertJsonPath('room.funding.affected', [])->json('room.funding.offer.id');
     $this->postJson(route($route.'loan-reply', $code), ['id' => $offer, 'accept' => true])
         ->assertOk()->assertJsonPath('room.funding.missing', 0)->assertJsonPath('walletBalance', 3000);
+    // An exact loan used to trigger an immediate all-in showdown on the next sync.
+    $this->travel(Hand::BETWEEN_SECONDS + 1)->seconds();
     $this->actingAs($winner)->postJson(route($route.'sync', $code))
-        ->assertOk()->assertJsonPath('room.paused', false)->assertJsonPath('room.status', 'finished')
-        ->assertJsonPath('game.stake', 3000)->assertJsonMissing(['id' => $game['id']]);
+        ->assertOk()->assertJsonPath('room.funding.awaitingResume', true)
+        ->assertJsonPath('room.nextAt', null)->assertJsonPath('game.id', $game['id']);
+    $this->postJson(route($route.'deal', $code))->assertUnprocessable();
+    $this->postJson(route($route.'ready', $code), ['ready' => true, 'stake' => 3000, 'resumeLoan' => $offer])->assertConflict();
+    expect($loser->refresh()->vietcoin_balance)->toBe(3000);
+    $this->actingAs($loser)->postJson(route($route.'ready', $code), ['ready' => true, 'stake' => 3000, 'resumeLoan' => $offer])
+        ->assertOk()->assertJsonPath('room.funding.awaitingResume', false)->assertJsonPath('game.id', $game['id']);
+    $this->travel(Hand::BETWEEN_SECONDS + 1)->seconds();
+    foreach ([$winner, $loser, $winner] as $player) {
+        $reply = $this->actingAs($player)->postJson(route($route.'sync', $code))->assertOk();
+    }
+    $reply->assertJsonPath('room.status', 'finished')->assertJsonPath('game.stake', 3000)
+        ->assertJsonMissing(['id' => $game['id']]);
 });
 
 test('only the host can remove a player short of funds and removal cancels their pending loan', function () {
@@ -682,7 +695,7 @@ test('a paid solo move survives stale session writes and expiry settles an all-i
     $wager->refresh();
     $balance = $user->refresh()->vietcoin_balance;
     expect($wager->status)->toBe('paid')->and($wager->solo_hand)->toBeNull()
-        ->and($balance)->toBeGreaterThanOrEqual(10500)->toBeLessThanOrEqual(11500)
+        ->and($balance)->toBeGreaterThanOrEqual(10500)->toBeLessThanOrEqual(10000 + array_sum(array_column($state['seats'], 'stack')))
         ->and($balance)->toBe($wager->reserved - $wager->committed + $wager->payout);
     $wallet->reconcileLieng();
     $this->postJson(route('games.lieng.act'), $move + ['amount' => 9900])->assertConflict();
@@ -850,3 +863,91 @@ test('solo Liêng credits the full pot and unused hold, or offers the guest bonu
         ->assertOk()->assertJsonPath('game.stake', $stake)->assertJsonMissing(['id' => $id]);
     $this->postJson(route('games.lieng.next'), $next)->assertConflict();
 })->with([0, 101])->with([false, true]);
+
+test('card loans use the exact chosen amount, discard stale requests and keep the hand private', function (string $game) {
+    $this->freezeTime();
+    $route = "games.$game.rooms.";
+    [$lender, $player] = User::factory()->count(2)->create();
+    $code = $this->actingAs($lender)->postJson(route($route.'create'), ['name' => 'Bàn vay', 'public' => true, 'stake' => 100])
+        ->assertCreated()->json('code');
+    $this->actingAs($player)->postJson(route($route.'join'), ['code' => $code, 'stake' => 100])->assertOk();
+    foreach ([$player, $lender] as $user) {
+        $this->actingAs($user)->postJson(route($route.'ready', $code), ['ready' => true, 'stake' => 100])->assertOk();
+    }
+    $required = $game === 'phom' ? 1500 : 100;
+    $player->forceFill(['vietcoin_balance' => 0])->save();
+    $request = ['userId' => $lender->id, 'shortfall' => $required, 'amount' => 3000];
+    $endpoint = route($route.'loan-request', $code);
+    $this->actingAs($player)->postJson($endpoint, ['amount' => 0] + $request)->assertUnprocessable();
+    $this->postJson($endpoint, ['amount' => 10000] + $request)->assertUnprocessable();
+    $this->postJson($endpoint, ['shortfall' => 1] + $request)->assertConflict();
+    $this->postJson($endpoint, $request)->assertOk()->assertJsonPath('game', null)->assertJsonPath('room.funding.requestedAmount', 3000);
+    $sync = route($route.'sync', $code);
+    $reply = route($route.'loan-reply', $code);
+    $id = $this->actingAs($lender)->postJson($sync)->assertJsonPath('room.funding.requests.0.amount', 3000)->json('room.funding.requests.0.id');
+    $player->forceFill(['vietcoin_balance' => 10])->save();
+    $this->postJson($reply, ['id' => $id, 'accept' => true])->assertConflict();
+    $this->assertDatabaseCount('vietcoin_transfers', 0);
+    $this->actingAs($player)->postJson($endpoint, ['shortfall' => $required - 10] + $request)->assertOk();
+    $id = $this->actingAs($lender)->postJson($sync)->json('room.funding.requests.0.id');
+    foreach ([1, 2] as $retry) {
+        $this->postJson($reply, ['id' => $id, 'accept' => true])->assertOk()->assertJsonPath('walletBalance', 7000)
+            ->assertJsonPath('room.members.1.ready', false)->assertJsonPath('game', null);
+    }
+    $this->assertDatabaseCount('vietcoin_transfers', 1);
+    $this->assertDatabaseHas('lieng_loans', ['id' => $id, 'status' => 'active', 'amount' => 3000]);
+    $this->postJson(route($route.'deal', $code))->assertUnprocessable();
+    $this->actingAs($player)->postJson(route($route.'ready', $code), ['ready' => true, 'stake' => 100])->assertOk();
+    $this->actingAs($lender)->postJson(route($route.'deal', $code))->assertOk();
+    expect($player->refresh()->vietcoin_balance)->toBe(3010 - $required);
+    $state = LiengRoom::where('code', $code)->sole()->hand;
+    $this->travel(25)->seconds();
+    $this->actingAs($player)->postJson($endpoint, $request)->assertConflict();
+    expect(LiengRoom::where('code', $code)->sole()->hand)->toEqual($state);
+})->with(['lieng', 'phom']);
+
+test('new paid Liêng games default to private wallet stacks for humans and bots', function (bool $online) {
+    $player = User::factory()->create(['vietcoin_balance' => 10000]);
+    $this->actingAs($player);
+    if ($online) {
+        $route = 'games.lieng.rooms.';
+        $code = $this->postJson(route($route.'create'), ['name' => 'Chơi theo ví', 'public' => false, 'stake' => 100])
+            ->assertCreated()->json('code');
+        $this->postJson(route($route.'bots', $code), ['count' => 1])->assertOk();
+        $this->postJson(route($route.'ready', $code), ['ready' => true, 'stake' => 100])->assertOk();
+        $reply = $this->postJson(route($route.'deal', $code));
+    } else {
+        $reply = $this->postJson(route('games.lieng.start'), ['mode' => 'computer', 'stake' => 100]);
+        $reply->assertJsonPath('game.actions.all-in', 9900);
+    }
+    $reply->assertOk()->assertJsonPath('game.balanced', false)->assertJsonMissingPath('game.seats.1.stack')
+        ->assertJsonPath('game.seats.1.cards', null);
+    $funds = DB::table('bot_funds')->where('match_id', $reply->json('game.id'))->get();
+    expect($funds)->toHaveCount($online ? 1 : 5);
+    foreach ($funds as $fund) {
+        expect($fund->held)->toBe(1000)->and($fund->granted)->toBe(1000);
+    }
+})->with([true, false]);
+
+test('partial host offers leave the borrower waiting until fully funded and ready', function () {
+    [$host, $player] = User::factory()->count(2)->create();
+    $route = 'games.lieng.rooms.';
+    $code = $this->actingAs($host)->postJson(route($route.'create'), ['name' => 'Bàn ghép', 'public' => true, 'stake' => 100])
+        ->assertCreated()->json('code');
+    $this->actingAs($player)->postJson(route($route.'join'), ['code' => $code, 'stake' => 100])->assertOk();
+    $player->forceFill(['vietcoin_balance' => 0])->save();
+    foreach ([[40, 100], [260, 60]] as [$amount, $shortfall]) {
+        $this->actingAs($host)->postJson(route($route.'loan', $code), ['userId' => $player->id, 'amount' => $amount, 'shortfall' => $shortfall])->assertOk();
+        $id = $this->actingAs($player)->postJson(route($route.'sync', $code))
+            ->assertJsonPath('room.funding.offer.amount', $amount)->json('room.funding.offer.id');
+        $this->postJson(route($route.'loan-reply', $code), ['id' => $id, 'accept' => true])->assertOk()
+            ->assertJsonPath('room.funding.missing', max(0, $shortfall - $amount))
+            ->assertJsonPath('room.members.1.ready', false)->assertJsonPath('game', null);
+        if ($amount < $shortfall) {
+            $this->postJson(route($route.'ready', $code), ['ready' => true, 'stake' => 100])->assertUnprocessable();
+        }
+    }
+    expect($host->refresh()->vietcoin_balance)->toBe(9700)
+        ->and($player->refresh()->vietcoin_balance)->toBe(300);
+    $this->assertDatabaseCount('vietcoin_transfers', 2);
+});

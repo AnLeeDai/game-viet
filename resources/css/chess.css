@@ -1,5 +1,5 @@
 .chess-page {
-    max-width: 65rem;
+    max-width: min(42rem, max(28rem, calc(100dvh - 16rem)));
     margin-inline: auto;
     --chess-piece-white: var(--palette-chess-white);
     --chess-piece-black: var(--palette-chess-black);
@@ -104,9 +104,9 @@
 
 .chess-arena {
     display: grid;
-    grid-template-columns: minmax(0, 1.55fr) minmax(17rem, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     align-items: start;
-    gap: clamp(1rem, 3vw, 1.75rem);
+    gap: 0.6rem;
 }
 
 .chess-table,
@@ -116,6 +116,9 @@
     gap: var(--ui-space-md);
 }
 
+.chess-sidebar {
+    order: -1;
+}
 .chess-table {
     gap: 0.65rem;
 }
@@ -498,6 +501,7 @@
 
 @media (orientation: landscape) and (min-width: 34rem) and (max-height: 33rem) and (max-width: 68rem) {
     .chess-page:has(.chess-arena:not([data-waiting])) {
+        max-width: none;
         display: grid;
         grid-template-columns: minmax(
                 0,
@@ -512,7 +516,7 @@
         display: contents;
     }
 
-    .chess-page:has(.chess-arena:not([data-waiting])) .arcade-match-header {
+    .chess-page:has(.chess-arena:not([data-waiting])) .game-bar {
         grid-area: 1 / 2;
         min-width: 0;
         margin: 0;

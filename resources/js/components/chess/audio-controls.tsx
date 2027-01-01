@@ -26,7 +26,7 @@ export function AudioControls({
                 iconOnly
                 icon={preferences.muted ? VolumeX : Volume2}
                 title={preferences.muted ? 'Bật âm thanh' : 'Tắt âm thanh'}
-                aria-label="Âm thanh"
+                aria-label={preferences.muted ? 'Bật âm thanh' : 'Tắt âm thanh'}
                 aria-pressed={!preferences.muted}
                 onClick={toggleMute}
             />

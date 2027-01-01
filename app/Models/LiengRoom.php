@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Model;
  *
  * @property string $game
  *
- * @phpstan-type Member array{id: int, name: string, ready: bool, seen: int}
+ * @phpstan-type Member array{id: int, name: string, ready: bool, seen: int, resumeLoan?: string}
  * @phpstan-type Proposal array{id: string, stake: int, endsAt: int, votes: array<int, bool|null>}
  * @phpstan-type Settings array{bots: int, running: bool, proposal: Proposal|null, requests: array<int, int>, dealAfter: int, paused: bool, notice: string|null, kicked?: array<int, int>}
  *
@@ -89,6 +89,11 @@ final class LiengRoom extends Model
     public function requiredBalance(): int
     {
         return $this->stake * ($this->game === 'phom' ? Settlement::RESERVE : 1);
+    }
+
+    public function awaitingResume(): bool
+    {
+        return array_any($this->members, fn (array $member): bool => isset($member['resumeLoan']));
     }
 
     public function acceptsFunding(): bool

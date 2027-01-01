@@ -372,12 +372,15 @@ final class Vietcoin
                 $allIn[] = $wallet->id;
             }
         }
-        if ($hand instanceof Hand) {
-            $hand->startWalletTurns($allIn);
-        }
+        $stacks = [];
         if ($adminId !== null) {
-            VietcoinAccountant::allocate($wallets->findOrFail($adminId), $game, $id, $bots, intdiv($reserve, count($bots)),
-                $room === null ? $ids[0] : null, $room, $previous);
+            $walletTable = $hand instanceof Hand && $hand->isWalletTable();
+            $stacks = VietcoinAccountant::allocate($wallets->findOrFail($adminId), $game, $id, $bots,
+                $walletTable ? $amount : intdiv($reserve, count($bots)),
+                $room === null ? $ids[0] : null, $room, $previous, $walletTable);
+        }
+        if ($hand instanceof Hand) {
+            $hand->startWalletTurns($allIn, $stacks);
         }
         foreach ($ids as $player) {
             $wallet = $wallets->findOrFail($player);

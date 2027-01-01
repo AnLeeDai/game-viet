@@ -79,8 +79,9 @@ trait ManagesBotFunds
      * user ID. That lock serializes the aggregate limit check across all tables.
      *
      * @param  list<string>  $bots
+     * @return array<string, int> Actual escrow by seat, including the ante.
      */
-    public static function allocate(User $admin, string $game, string $match, array $bots, int $amount, ?int $player, ?int $room, ?string $previous): void
+    public static function allocate(User $admin, string $game, string $match, array $bots, int $amount, ?int $player, ?int $room, ?string $previous, bool $walletTable = false): array
     {
         if (! $admin->is_admin || $admin->blocked_at !== null || $amount <= 0 || ! $bots || count(array_unique($bots)) !== count($bots)
             || ($room === null) === ($player === null) || DB::transactionLevel() === 0) {
@@ -91,7 +92,11 @@ trait ManagesBotFunds
             ->orderBy('bot_id')->lockForUpdate()->get()->keyBy('bot_id')->all();
         $funding = self::funding($admin, true);
         $profiles = DB::table('bot_performances')->whereIn('bot_id', $bots)->get()->keyBy('bot_id');
-        $funds = $entries = [];
+        $funds = $entries = $stacks = [];
+        $available = $admin->vietcoin_balance - Loans::reservedForRepayment($admin, true);
+        // Reserve each seat's minimum before sharing the spare cash for top-ups.
+        $minimum = array_sum(array_map(fn (string $id): int => max(0, $amount - ($old[$id]->balance ?? 0)), $bots));
+        $extra = max(0, $available - $minimum);
         $needed = 0;
         foreach ($bots as $bot) {
             if (! isset(GameBots::ROSTERS[$game][$bot])) {
@@ -107,7 +112,7 @@ trait ManagesBotFunds
             }
             $bps = self::rate(BotPerformance::summary($profiles->get($bot))['level']);
             $limit = self::limit($funding['capital'], $bps);
-            $base = min($fund->granted, $fund->balance);
+            $base = min((int) $fund->granted, (int) $fund->balance);
             $other = ($funding['exposure'][$bot] ?? 0) - $base;
             if ($other + max($amount, $base) > $limit) {
                 $remaining = number_format(max(0, $limit - $other), 0, ',', '.');
@@ -115,19 +120,33 @@ trait ManagesBotFunds
             }
             $fund->match_id = $match;
             $fund->expires_at = null;
-            $grant = max(0, $amount - $fund->balance);
+            $stack = $amount;
+            if ($walletTable) {
+                // Top up between hands only. A winning seat can play more than
+                // the refill target, but cannot pledge another table's funds.
+                $stack = min($limit - $other, max($amount, (int) $fund->balance));
+                if ($fund->balance < 3 * $amount) {
+                    $topUp = min(10 * $amount - $stack, $limit - $other - $stack, intdiv($extra, count($bots) - count($funds)));
+                    $stack += $topUp;
+                    $extra -= $topUp;
+                }
+            }
+            $stacks[$bot] = $stack;
+            $grant = max(0, $stack - (int) $fund->balance);
             if ($grant > 0) {
                 $needed += $grant;
                 $fund->granted += $grant;
                 self::moveBot($fund, $entries, 'bot_grant', $grant, 0, limit: $limit, bps: $bps);
             }
-            self::moveBot($fund, $entries, 'lock', -$amount, $amount, limit: $limit, bps: $bps);
+            self::moveBot($fund, $entries, 'lock', -$stack, $stack, limit: $limit, bps: $bps);
             $funds[] = $fund;
         }
-        if ($needed > $admin->vietcoin_balance - Loans::reservedForRepayment($admin, true)) {
+        if ($needed > $available) {
             throw ValidationException::withMessages(['stake' => 'Quỹ cấp vốn không đủ Vietcoin. Hãy giảm cọc hoặc số máy.']);
         }
         self::writeFunds($funds, $entries, $admin);
+
+        return $stacks;
     }
 
     /**

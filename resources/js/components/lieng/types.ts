@@ -110,7 +110,15 @@ export type LiengRoom = {
         offer: { id: string; amount: number; lenderName: string } | null;
         lenders: { id: number; name: string }[];
         requestedFrom: string | null;
-        requests: { id: string; name: string; amount: number }[];
+        requestedAmount: number | null;
+        resumeLoan: string | null;
+        awaitingResume: boolean;
+        requests: {
+            id: string;
+            borrowerId: number;
+            name: string;
+            amount: number;
+        }[];
     };
     members: { id: number; name: string; ready: boolean }[];
 };

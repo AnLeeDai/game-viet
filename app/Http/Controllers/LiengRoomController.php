@@ -61,7 +61,7 @@ final class LiengRoomController extends Controller
         $room = LiengRoom::query()->create([
             'game' => $this->game(),
             'code' => Str::upper(Str::random(8)), 'name' => $data['name'], 'is_public' => $data['public'],
-            'stake' => $stake, 'balanced' => $data['balanced'] ?? true, 'members' => [$this->newMember($user)], 'waiting_until' => now()->addMinutes(LiengRoom::WAITING_MINUTES),
+            'stake' => $stake, 'balanced' => $data['balanced'] ?? false, 'members' => [$this->newMember($user)], 'waiting_until' => now()->addMinutes(LiengRoom::WAITING_MINUTES),
         ]);
 
         return response()->json($room->summary(), 201);
@@ -164,12 +164,19 @@ final class LiengRoomController extends Controller
 
     public function ready(Request $request, string $code): JsonResponse
     {
-        $data = $request->validate(['ready' => ['required', 'boolean:strict'], 'stake' => ['required', 'integer:strict', 'min:0', 'max:'.Vietcoin::MAX_STAKE]]);
+        $data = $request->validate(['ready' => ['required', 'boolean:strict'], 'resumeLoan' => ['sometimes', 'uuid'], 'stake' => ['required', 'integer:strict', 'min:0', 'max:'.Vietcoin::MAX_STAKE]]);
 
         $ready = $request->boolean('ready');
 
         return $this->operate($request, $code, function (LiengRoom $room, User $user, int $member) use ($data, $ready): ?int {
-            $this->waiting($room);
+            $resume = $room->members[$member]['resumeLoan'] ?? null;
+            if ($resume !== null || isset($data['resumeLoan'])) {
+                if (! $ready || $resume !== ($data['resumeLoan'] ?? null) || $room->status() !== 'finished') {
+                    return 409;
+                }
+            } else {
+                $this->waiting($room);
+            }
             if ($data['stake'] !== $room->stake) {
                 throw ValidationException::withMessages(['stake' => 'Mức cược vừa đổi. Hãy kiểm tra lại mức cược.']);
             }
@@ -179,6 +186,14 @@ final class LiengRoomController extends Controller
             $members = $room->members;
             if (isset($members[$member])) {
                 $members[$member]['ready'] = $ready;
+                if ($resume !== null) {
+                    unset($members[$member]['resumeLoan']);
+                    $settings = $room->settings();
+                    $settings['dealAfter'] = max($settings['dealAfter'], now()->getTimestamp() + Hand::BETWEEN_SECONDS);
+                    $settings['paused'] = false;
+                    $settings['notice'] = null;
+                    $room->table_settings = $settings;
+                }
                 $room->members = $members;
                 $room->save();
             }
@@ -196,7 +211,7 @@ final class LiengRoomController extends Controller
                 || ($settings['running'] && ! $settings['paused']) || $settings['dealAfter'] > now()->getTimestamp()) {
                 throw ValidationException::withMessages(['ready' => 'Bàn sẽ tự chia khi đến giờ.']);
             }
-            if ($room->occupied() < 2 || ($room->hand === null && in_array(false, array_column($room->members, 'ready'), true))) {
+            if ($room->awaitingResume() || $room->occupied() < 2 || ($room->hand === null && in_array(false, array_column($room->members, 'ready'), true))) {
                 throw ValidationException::withMessages(['ready' => 'Cần ít nhất hai ghế và tất cả người chơi đã sẵn sàng.']);
             }
             if (! $this->rooms->deal($room)) {
@@ -367,16 +382,17 @@ final class LiengRoomController extends Controller
     {
         $data = $request->validate([
             'userId' => ['required', 'integer:strict', 'min:1'],
-            'amount' => ['required', 'integer:strict', 'min:1', 'max:'.Vietcoin::MAX_STAKE],
+            'amount' => ['required', 'integer:strict', 'min:1', 'max:'.Vietcoin::MAX_BALANCE],
+            'shortfall' => ['sometimes', 'integer:strict', 'min:1'],
         ]);
 
         return $this->operate($request, $code, function (LiengRoom $room, User $user, int $member) use ($data): ?int {
             $this->fundingTarget($room, $user, $member, $data['userId']);
             $missing = $this->rooms->shortages($room)[$data['userId']] ?? null;
-            if ($missing !== $data['amount']) {
+            if ($missing === null || $missing !== ($data['shortfall'] ?? $missing)) {
                 return 409;
             }
-            $this->loans->offer($room, $user, $data['userId'], $missing);
+            $this->loans->offer($room, $user, $data['userId'], $data['amount'], $missing);
 
             return null;
         });
@@ -393,7 +409,8 @@ final class LiengRoomController extends Controller
     {
         $data = $request->validate([
             'userId' => ['required', 'integer:strict', 'min:1'],
-            'amount' => ['required', 'integer:strict', 'min:1', 'max:'.Vietcoin::MAX_STAKE],
+            'amount' => ['required', 'integer:strict', 'min:1', 'max:'.Vietcoin::MAX_BALANCE],
+            'shortfall' => ['sometimes', 'integer:strict', 'min:1'],
         ]);
 
         return $this->operate($request, $code, function (LiengRoom $room, User $user) use ($data): ?int {
@@ -401,10 +418,10 @@ final class LiengRoomController extends Controller
                 return 409;
             }
             $missing = $this->rooms->shortages($room)[$user->id] ?? null;
-            if ($missing !== $data['amount']) {
+            if ($missing === null || $missing !== ($data['shortfall'] ?? $missing)) {
                 return 409;
             }
-            $this->loans->request($room, $user, $data['userId'], $missing);
+            $this->loans->request($room, $user, $data['userId'], $data['amount'], $missing);
 
             return null;
         });
@@ -429,7 +446,11 @@ final class LiengRoomController extends Controller
         return DB::transaction(function () use ($request, $code, $user, $action): JsonResponse {
             $room = $this->find($code);
             $leaving = $request->routeIs('games.'.$this->game().'.rooms.leave');
-            if ($room === null || ! $this->rooms->tick($room, autoDeal: ! $leaving)) {
+            $funding = $request->routeIs('games.'.$this->game().'.rooms.loan*');
+            if ($funding && $room !== null && ! $room->acceptsFunding()) {
+                return response()->json(['message' => 'Chỉ xử lý khoản vay khi bàn đang chờ giữa các ván.'], 409);
+            }
+            if ($room === null || ! $this->rooms->tick($room, autoDeal: ! $leaving && ! $funding)) {
                 return response()->json(['message' => 'Phòng này đã được dọn.'], 404);
             }
             $member = $room->memberIndex($user->id);
@@ -512,7 +533,7 @@ final class LiengRoomController extends Controller
         $mine = $offers->get($user->id);
         $missing = $shortages[$user->id] ?? 0;
         $requests = $pending->where('status', 'requested')->filter(
-            fn ($loan): bool => $loan->amount === ($shortages[$loan->borrower_id] ?? 0),
+            fn ($loan): bool => $loan->matchesShortfall($shortages[$loan->borrower_id] ?? 0),
         );
         $requested = $requests->firstWhere('borrower_id', $user->id);
         $affected = [];
@@ -521,7 +542,7 @@ final class LiengRoomController extends Controller
                 if ($member['id'] !== $user->id && isset($shortages[$member['id']])) {
                     $amount = $shortages[$member['id']];
                     $affected[] = ['id' => $member['id'], 'name' => $member['name'], 'amount' => $amount,
-                        'waitingForReply' => $offers->get($member['id'])?->amount === $amount];
+                        'waitingForReply' => $offers->get($member['id'])?->matchesShortfall($amount) ?? false];
                 }
             }
         }
@@ -540,21 +561,23 @@ final class LiengRoomController extends Controller
                 'bots' => $settings['bots'], 'running' => $settings['running'], 'paused' => $settings['paused'],
                 'botSeats' => GameBots::liengSeats($settings['bots'], $this->game()),
                 'dealAfter' => $settings['dealAfter'] > 0 ? $settings['dealAfter'] : null,
-                'nextAt' => $settings['running'] && ! $settings['paused'] && $proposal === null && $shortages === []
+                'nextAt' => ! $room->awaitingResume() && $settings['running'] && ! $settings['paused'] && $proposal === null && $shortages === []
                     && $room->occupied() >= 2 && $nextAt !== null ? max($nextAt, $settings['dealAfter']) : null,
                 'notice' => $settings['notice'],
                 'funding' => [
                     'required' => $room->requiredBalance(), 'missing' => $missing, 'hasShortage' => $shortages !== [],
-                    'affected' => $affected, 'offer' => $mine !== null && $mine->amount === $missing ? [
+                    'affected' => $affected, 'offer' => $mine !== null && $mine->matchesShortfall($missing) ? [
                         'id' => $mine->id, 'amount' => $mine->amount, 'lenderName' => $mine->lender_name,
                     ] : null,
                     'lenders' => $missing === 0 ? [] : array_values(array_map(
                         fn (array $member): array => ['id' => $member['id'], 'name' => $member['name']],
                         array_filter($members, fn (array $member): bool => $member['id'] !== $user->id),
                     )),
-                    'requestedFrom' => $requested?->lender_name,
+                    'requestedFrom' => $requested?->lender_name, 'requestedAmount' => $requested?->amount,
+                    'resumeLoan' => $members[$room->memberIndex($user->id)]['resumeLoan'] ?? null,
+                    'awaitingResume' => $room->awaitingResume(),
                     'requests' => array_values($requests->where('lender_id', $user->id)
-                        ->map(fn ($loan): array => ['id' => $loan->id, 'name' => $loan->borrower_name, 'amount' => $loan->amount])->all()),
+                        ->map(fn ($loan): array => ['id' => $loan->id, 'borrowerId' => $loan->borrower_id, 'name' => $loan->borrower_name, 'amount' => $loan->amount])->all()),
                 ],
                 'proposal' => $proposal === null ? null : [
                     'id' => $proposal['id'], 'stake' => $proposal['stake'], 'endsAt' => $proposal['endsAt'],

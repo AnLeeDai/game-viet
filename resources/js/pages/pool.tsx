@@ -1,8 +1,5 @@
-import {
-    RotatePhone,
-    TableMenu,
-    useTableScreen,
-} from '@/components/arcade/phone-table';
+import { GameMenu } from '@/components/arcade/game-menu';
+import { RotatePhone, useTableScreen } from '@/components/arcade/phone-table';
 import {
     Bot,
     CircleHelp,
@@ -15,7 +12,7 @@ import {
 import { useEffect, useState } from 'react';
 import { Button, Card, Modal, Slider, Stack, Text } from '@/components';
 import {
-    MatchHeader,
+    MatchTools,
     MatchSetup,
     SoloControls,
 } from '@/components/arcade/match-setup';
@@ -399,12 +396,15 @@ export default function Pool(props: PoolProps) {
 
     const compact =
         screen !== 'desktop' && (playing || Boolean(motion)) && !unavailable;
-    const notice = message || (match.connectionLost ? 'offline' : undefined);
+    const [viewedResult, setViewedResult] = useState<string>();
+    const waiting = room?.status === 'waiting' || room?.status === 'ready';
+    const invited =
+        room?.rematch?.status === 'pending' &&
+        room.rematch.by !== game.playerColor;
+    const notice = message || unavailable || match.connectionLost;
     const header = (
-        <MatchHeader
-            name="Bi-a 8 bóng"
-            backHref={room ? roomsIndex.url() : gamesIndex.url()}
-            backLabel={room ? 'Về sảnh' : 'Game Online'}
+        <MatchTools
+            backHref={gamesIndex.url()}
             roomsHref={roomsIndex.url()}
             online={Boolean(room)}
         >
@@ -422,7 +422,7 @@ export default function Pool(props: PoolProps) {
                     setSound(!sound);
                 }}
             />
-        </MatchHeader>
+        </MatchTools>
     );
     const notices = (
         <>
@@ -492,6 +492,43 @@ export default function Pool(props: PoolProps) {
             )}
         </aside>
     );
+    const rotate =
+        portrait &&
+        !unavailable &&
+        room?.status !== 'closed' &&
+        (!result || viewedResult === game.id || setupOpen);
+    const menu = !rotate && !setupOpen && (
+        <GameMenu
+            name="Bi-a 8 bóng"
+            mode={room ? 'online' : game.mode}
+            compact={compact}
+            stake={room?.stake ?? activeStake}
+            tools={header}
+            key={[
+                game.id,
+                room?.status,
+                !!result,
+                viewedResult,
+                invited,
+                !!notice,
+            ].join(':')}
+            prompt={
+                notice
+                    ? 'Kiểm tra'
+                    : waiting
+                      ? 'Phòng chờ'
+                      : invited
+                        ? 'Đấu lại'
+                        : undefined
+            }
+            openOnEntry={
+                waiting || !!notice || (invited && viewedResult === game.id)
+            }
+        >
+            {notices}
+            {sidebar}
+        </GameMenu>
+    );
     return (
         <ArcadeLayout
             phoneTable={compact}
@@ -500,7 +537,7 @@ export default function Pool(props: PoolProps) {
             boardPage
         >
             <section className="pool-page" aria-label="Bi-a 8 bóng">
-                {!compact && header}
+                {!compact && menu}
                 <div
                     className="pool-layout"
                     data-waiting={
@@ -510,17 +547,7 @@ export default function Pool(props: PoolProps) {
                     }
                 >
                     <div className="pool-main">
-                        {compact && !portrait && !setupOpen && (
-                            <TableMenu
-                                name="Bi-a 8 bóng"
-                                key={notice || 'tools'}
-                                notice={notice}
-                            >
-                                {header}
-                                {notices}
-                                {sidebar}
-                            </TableMenu>
-                        )}
+                        {compact && menu}
                         <Scoreboard game={game} playing={playing && !motion} />
                         <div className="pool-status" role="status">
                             <span
@@ -556,7 +583,6 @@ export default function Pool(props: PoolProps) {
                                 )}
                             </div>
                         </div>
-                        {!compact && notices}
                         <Station
                             key={game.id}
                             game={game}
@@ -571,22 +597,19 @@ export default function Pool(props: PoolProps) {
                             onShot={(shot) => void match.request('shot', shot)}
                         />
                     </div>
-                    {!compact && sidebar}
                 </div>
             </section>
-            {portrait &&
-                !unavailable &&
-                room?.status !== 'closed' &&
-                (!result || setupOpen) && (
-                    <RotatePhone
-                        name="Bi-a 8 bóng"
-                        live={playing}
-                        online={Boolean(room)}
-                        busy={Boolean(pending || match.exiting)}
-                        onLeave={() => void match.leave()}
-                    />
-                )}
+            {rotate && (
+                <RotatePhone
+                    name="Bi-a 8 bóng"
+                    live={playing}
+                    online={Boolean(room)}
+                    busy={Boolean(pending || match.exiting)}
+                    onLeave={() => void match.leave()}
+                />
+            )}
             <GameResultDialog
+                onDismiss={() => setViewedResult(game.id)}
                 result={result}
                 onExit={match.leave}
                 exiting={match.exiting}

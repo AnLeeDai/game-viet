@@ -60,10 +60,10 @@ test('balanced Liêng caps both seats including the ante even after a wallet cre
     expect(array_column($restored->store()['seats'], 'paid'))->toBe([300, 300]);
 });
 
-test('balanced solo is the default and forged bets never increase the held amount', function () {
+test('opting into balanced solo prevents forged bets increasing the held amount', function () {
     fundedSponsor();
     $user = User::factory()->create();
-    $id = $this->actingAs($user)->postJson(route('games.lieng.start'), ['mode' => 'computer', 'stake' => 100])
+    $id = $this->actingAs($user)->postJson(route('games.lieng.start'), ['mode' => 'computer', 'stake' => 100, 'balanced' => true])
         ->assertOk()->assertJsonPath('game.balanced', true)->assertJsonPath('game.actions.all-in', 200)->json('game.id');
     foreach (['raise', 'all-in'] as $action) {
         $this->postJson(route('games.lieng.act'), [

@@ -21,6 +21,7 @@ type MoneyInputProps = Pick<
     minimum?: number;
     maximum: number;
     exclude?: number;
+    suggestionLimit?: number;
 };
 
 function formatDigits(value: string) {
@@ -49,9 +50,13 @@ export function MoneyInput({
     minimum = 1,
     maximum,
     exclude,
+    suggestionLimit = 4,
     ...props
 }: MoneyInputProps) {
-    const options = suggestions(value, minimum, maximum, exclude);
+    const options = suggestions(value, minimum, maximum, exclude).slice(
+        0,
+        suggestionLimit,
+    );
     const formatted = formatDigits(value);
     function edit(event: ChangeEvent<HTMLInputElement>) {
         const input = event.currentTarget;

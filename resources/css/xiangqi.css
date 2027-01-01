@@ -233,7 +233,7 @@
 }
 
 @media (orientation: portrait) and (max-width: 22rem) and (max-height: 37rem) {
-    .chess-page[data-variant='xiangqi'] .arcade-match-header {
+    .chess-page[data-variant='xiangqi'] .game-bar {
         gap: 0.18rem;
         margin-block-end: 0.28rem;
     }

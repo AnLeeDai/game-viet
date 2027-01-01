@@ -43,9 +43,13 @@ export function LiengRoomControls({
 }) {
     const [asking, setAsking] = useState(false);
     const formId = useId();
-    const { vietcoinMaxStake } = usePage().props;
+    const { vietcoinMaxStake, vietcoinBalance } = usePage().props;
     const form = useForm({ defaultValues: { stake: '' } });
     const waiting = room.status === 'waiting' || room.status === 'ready';
+    const exactAnte =
+        !room.phom &&
+        room.funding.required > 0 &&
+        vietcoinBalance === room.funding.required;
     const closed = room.status === 'closed';
     const member = room.members.find((seat) => seat.id === userId);
     const host = room.members[0]?.id === userId;
@@ -110,8 +114,48 @@ export function LiengRoomControls({
                           ' mỗi ghế'
                         : room.balanced
                           ? 'Cân bằng · Tối đa 3 lần cọc mỗi ghế'
-                          : 'Theo ví · Máy tối đa 3 lần cọc'}
+                          : 'Theo ví · Mỗi ghế dùng số dư khả dụng'}
                 </Text>
+                {room.funding.resumeLoan && room.funding.missing === 0 ? (
+                    <Stack gap="sm">
+                        <Text size="sm" weight="semibold">
+                            Đã nhận khoản vay. Bàn chờ bạn xác nhận chơi tiếp.
+                        </Text>
+                        <Text size="sm" tone="muted">
+                            Sau khi giữ cọc, bạn còn{' '}
+                            {coinAmount(
+                                Math.max(
+                                    0,
+                                    (vietcoinBalance ?? 0) -
+                                        room.funding.required,
+                                ),
+                            )}
+                            .
+                        </Text>
+                        {exactAnte && (
+                            <Text size="sm" role="alert">
+                                Cọc sẽ dùng hết số dư. Bài có thể lật ngay khi
+                                chia.
+                            </Text>
+                        )}
+                        <Button
+                            icon={Check}
+                            fullWidth
+                            disabled={busy || !!proposal}
+                            onClick={() => onReady(true)}
+                        >
+                            {exactAnte
+                                ? 'Sẵn sàng tất tay'
+                                : 'Sẵn sàng chơi tiếp'}
+                        </Button>
+                    </Stack>
+                ) : (
+                    room.funding.awaitingResume && (
+                        <Text size="sm" role="status">
+                            Đang chờ người vay xác nhận chơi tiếp.
+                        </Text>
+                    )
+                )}
                 {room.notice && (
                     <Text size="sm" role="status">
                         {room.notice}
@@ -162,14 +206,27 @@ export function LiengRoomControls({
                                 </li>
                             ))}
                         </ul>
+                        {exactAnte && !member?.ready && (
+                            <Text size="sm" role="alert">
+                                Cọc sẽ dùng hết số dư. Bài có thể lật ngay khi
+                                chia.
+                            </Text>
+                        )}
                         <Button
                             fullWidth
                             icon={Check}
                             variant={member?.ready ? 'outline' : 'primary'}
-                            disabled={busy}
+                            disabled={
+                                busy ||
+                                (!member?.ready && room.funding.missing > 0)
+                            }
                             onClick={() => onReady(!member?.ready)}
                         >
-                            {member?.ready ? 'Hủy sẵn sàng' : 'Sẵn sàng'}
+                            {member?.ready
+                                ? 'Hủy sẵn sàng'
+                                : exactAnte
+                                  ? 'Sẵn sàng tất tay'
+                                  : 'Sẵn sàng'}
                         </Button>
                     </>
                 )}
@@ -193,6 +250,8 @@ export function LiengRoomControls({
                                     !!proposal ||
                                     (dealSeconds ?? 0) > 0 ||
                                     room.occupied < 2 ||
+                                    room.funding.hasShortage ||
+                                    room.funding.awaitingResume ||
                                     (waiting && !ready)
                                 }
                                 onClick={onDeal}

@@ -7,7 +7,7 @@
 
 .pool-layout {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(15rem, 17rem);
+    grid-template-columns: minmax(0, 1fr);
     align-items: start;
     gap: clamp(0.8rem, 2vw, 1.5rem);
 }
@@ -571,7 +571,7 @@
 
     :where(.portal:not([data-phone-table]))
         .pool-page:has(.pool-layout:not([data-waiting]))
-        .arcade-match-header {
+        .game-bar {
         grid-area: 1 / 2;
         margin: 0;
         min-width: 0;
@@ -617,5 +617,47 @@
         .pool-controls
         > button {
         grid-column: 1 / -1;
+    }
+}
+
+@media (min-width: 56rem) and (min-height: 33.01rem) {
+    .pool-page {
+        max-width: 71rem;
+    }
+    .pool-main {
+        grid-template-columns: minmax(0, 1fr) clamp(14rem, 22vw, 18rem);
+        grid-template-rows: auto auto 1fr;
+        align-items: start;
+    }
+    .pool-main .pool-score {
+        grid-area: 1 / 2;
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .pool-main .pool-status {
+        grid-area: 2 / 2;
+    }
+    .pool-main .pool-stage {
+        grid-area: 1 / 1 / -1 / 2;
+        align-self: start;
+    }
+    .pool-main .pool-shot-panel {
+        grid-area: 3 / 2;
+    }
+    .pool-main .pool-controls {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .pool-main .pool-controls .ui-field {
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        gap: 0;
+    }
+    .pool-main .pool-controls .ui-slider-value {
+        grid-area: 1 / 2;
+    }
+    .pool-main .pool-controls .ui-slider {
+        grid-area: 2 / 1 / 3 / -1;
+    }
+    .pool-main .pool-score-balls:not(:empty) {
+        grid-area: 2/2/3/-1;
     }
 }

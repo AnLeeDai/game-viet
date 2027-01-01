@@ -37,22 +37,22 @@ final class Loans
         return $lock ? $debts->lockForUpdate()->first(['id']) !== null : $debts->exists();
     }
 
-    public function offer(LiengRoom $room, User $lender, int $borrowerId, int $amount): void
+    public function offer(LiengRoom $room, User $lender, int $borrowerId, int $amount, int $missing): void
     {
-        $this->propose($room, $lender, User::query()->findOrFail($borrowerId), $amount, 'offered');
+        $this->propose($room, $lender, User::query()->findOrFail($borrowerId), $amount, $missing, 'offered');
     }
 
-    public function request(LiengRoom $room, User $borrower, int $lenderId, int $amount): void
+    public function request(LiengRoom $room, User $borrower, int $lenderId, int $amount, int $missing): void
     {
-        $this->propose($room, User::query()->findOrFail($lenderId), $borrower, $amount, 'requested');
+        $this->propose($room, User::query()->findOrFail($lenderId), $borrower, $amount, $missing, 'requested');
     }
 
-    private function propose(LiengRoom $room, User $lender, User $borrower, int $amount, string $status): void
+    private function propose(LiengRoom $room, User $lender, User $borrower, int $amount, int $missing, string $status): void
     {
         $this->validateLender(User::query()->findOrFail($lender->id), $room->requiredBalance(), $amount);
         $current = $this->pending($room)->where('borrower_id', $borrower->id)
             ->where('lender_id', $lender->id)->where('status', $status)->first();
-        if ($current?->amount === $amount) {
+        if ($current?->amount === $amount && $current->matchesShortfall($missing)) {
             return;
         }
         $previous = LiengLoan::query()->where('room_id', $room->id)->where('borrower_id', $borrower->id)
@@ -65,7 +65,7 @@ final class Loans
             'room_id' => $room->id, 'room_code' => $room->code,
             'lender_id' => $lender->id, 'lender_name' => $lender->name,
             'borrower_id' => $borrower->id, 'borrower_name' => $borrower->name,
-            'amount' => $amount, 'status' => $status, 'expires_at' => now()->addSeconds(LiengRoom::PRESENCE_SECONDS),
+            'amount' => $amount, 'shortfall' => $missing, 'status' => $status, 'expires_at' => now()->addSeconds(LiengRoom::PRESENCE_SECONDS),
         ]);
     }
 
@@ -108,7 +108,7 @@ final class Loans
         $borrower = $parties->find($loan->borrower_id);
         $required = $room->requiredBalance();
         $reserved = $borrower === null ? 0 : self::reservedForRepayment($borrower, lock: true);
-        if ($borrower === null || $lender === null || $required - ($borrower->vietcoin_balance - $reserved) !== $loan->amount) {
+        if ($borrower === null || $lender === null || ! $loan->matchesShortfall($required - ($borrower->vietcoin_balance - $reserved))) {
             $loan->update(['status' => 'cancelled']);
 
             return false;
@@ -125,6 +125,20 @@ final class Loans
             $loan->amount, 'Cho vay Vietcoin · bàn '.($room->game === 'phom' ? 'Phỏm' : 'Liêng')." {$room->code}", purpose: 'loan');
         $loan->update(['status' => 'active', 'disbursement_id' => $transfer['transfer']->id]);
         $this->pending($room)->where('borrower_id', $borrower->id)->update(['status' => 'cancelled']);
+
+        // A transfer never authorizes an ante. Require a fresh confirmation,
+        // even if a previous hand's countdown has already expired.
+        $members = $room->members;
+        $index = $room->memberIndex($borrower->id);
+        if ($index === null || ! isset($members[$index])) {
+            throw new \LogicException('Missing borrower seat.');
+        }
+        $members[$index]['ready'] = false;
+        if ($room->hand !== null) {
+            $members[$index]['resumeLoan'] = $loan->id;
+        }
+        $room->members = $members;
+        $room->save();
 
         return true;
     }

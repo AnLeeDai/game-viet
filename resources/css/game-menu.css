@@ -1,0 +1,230 @@
+/* The table owns navigation while a game is open. Lobbies retain site navigation. */
+.portal[data-board-page] > :is(.portal-header, .portal-footer) {
+    display: none;
+}
+.portal[data-board-page] .portal-content {
+    padding-block: clamp(0.4rem, 1.6dvh, 1rem);
+}
+.game-bar,
+.game-bar-name,
+.game-bar-stake,
+.game-menu-summary > * {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+}
+.game-bar {
+    justify-content: space-between;
+    margin-bottom: 0.7rem;
+}
+.lieng-main .game-bar {
+    margin-bottom: 0;
+}
+.game-bar-name {
+    min-width: 0;
+    margin-right: auto;
+}
+.game-bar-name > svg {
+    flex: none;
+    color: var(--palette-accent);
+}
+.game-bar-name h1 {
+    font-size: clamp(1.1rem, 2.5vw, 1.5rem);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.035em;
+}
+.game-bar-name span,
+.game-bar-stake {
+    padding: 0.28rem 0.55rem;
+    border-radius: var(--ui-radius-control);
+    background: var(--palette-subtle);
+    color: var(--palette-muted);
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+.game-bar-stake {
+    background: var(--palette-accent-soft);
+    color: var(--palette-accent);
+    font-variant-numeric: tabular-nums;
+}
+.game-menu-trigger {
+    flex: none;
+    min-height: 2.65rem;
+}
+.game-menu-body {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    align-items: start;
+}
+.game-menu-tools,
+.game-menu-actions,
+.game-tools,
+.game-menu-summary,
+.game-menu .pool-sidebar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    gap: 0.65rem;
+}
+.game-menu-summary {
+    padding: 0.85rem 1rem;
+    border-radius: var(--ui-radius-panel);
+    color: var(--palette-brand-foreground);
+    background: linear-gradient(
+        115deg,
+        var(--palette-wallet-card-edge),
+        var(--palette-brand-end)
+    );
+    gap: 0.3rem;
+}
+.game-menu-summary span {
+    color: var(--palette-wallet-card-gold);
+    font-size: 0.86rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+.game-menu .ui-button,
+.game-menu .portal-back-link {
+    min-height: 2.55rem;
+}
+.game-tools > .ui-stack {
+    order: 1;
+}
+.game-tools .portal-back-link {
+    font-size: 0.875rem;
+}
+.arcade-match-tools {
+    display: grid;
+    gap: 0.4rem;
+}
+.arcade-match-tools .ui-stack {
+    display: contents;
+}
+.arcade-match-tools .ui-button[data-icon-only] {
+    width: 100%;
+    aspect-ratio: auto;
+    justify-content: flex-start;
+    gap: 0.65rem;
+    padding-inline: 0.8rem;
+}
+.arcade-match-tools .ui-button::after {
+    content: attr(aria-label);
+    font-size: 0.88rem;
+}
+.arcade-match-tools .ui-button svg {
+    color: var(--palette-accent);
+}
+.game-menu-actions .lieng-funding {
+    margin-block-end: 0;
+}
+.game-menu-actions .ui-card {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.game-menu-actions .ui-card .ui-button {
+    white-space: normal;
+}
+.loan-summary {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.7rem;
+    background: var(--palette-subtle);
+    border-radius: var(--ui-radius-control);
+    font-size: 0.84rem;
+    font-variant-numeric: tabular-nums;
+}
+.loan-summary strong {
+    text-align: right;
+}
+.loan-summary strong:last-child {
+    color: var(--palette-accent);
+}
+@media (max-width: 38rem) {
+    .game-menu-body {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.6rem;
+    }
+    .game-menu-tools {
+        order: 1;
+    }
+    .game-bar-name span,
+    .game-bar-stake {
+        display: none;
+    }
+    .game-bar {
+        margin-bottom: 0.4rem;
+    }
+    .game-menu .arcade-match-tools {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .game-menu .arcade-match-tools .ui-button[data-icon-only] {
+        padding-inline: 0.45rem;
+        gap: 0.35rem;
+        white-space: normal;
+    }
+}
+@media (max-height: 32rem) {
+    .game-menu.ui-modal[data-size='lg'],
+    .loan-dialog.ui-modal[data-size='sm'] {
+        max-height: calc(100dvh - 0.6rem);
+        padding: 0.65rem;
+        gap: 0.5rem;
+    }
+    .game-menu .ui-modal-header,
+    .loan-dialog .ui-modal-header {
+        position: sticky;
+        top: -0.65rem;
+        z-index: 1;
+        background: var(--palette-surface);
+    }
+    .game-menu-body {
+        gap: 0.55rem;
+    }
+    .game-menu .ui-card {
+        padding: 0.65rem;
+        gap: 0.55rem;
+    }
+}
+
+.loan-fields {
+    display: grid;
+    gap: 0.8rem;
+    align-items: start;
+}
+.loan-dialog .ui-modal-footer {
+    position: sticky;
+    bottom: -1rem;
+    background: var(--palette-surface);
+}
+@media (orientation: landscape) and (max-height: 32rem) and (min-width: 34rem) {
+    .loan-dialog.ui-modal[data-size='sm'] {
+        width: min(
+            43rem,
+            calc(
+                100vw - 1rem - env(safe-area-inset-left) -
+                    env(safe-area-inset-right)
+            )
+        );
+    }
+    .loan-fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.75rem;
+    }
+    .loan-fields .ui-text {
+        line-height: 1.32;
+        font-size: 0.82rem;
+    }
+    .loan-summary {
+        padding: 0.45rem;
+        font-size: 0.8rem;
+        gap: 0.35rem;
+    }
+    .loan-dialog .ui-modal-footer {
+        bottom: -0.65rem;
+        padding: 0.25rem 0;
+    }
+}

@@ -79,6 +79,9 @@ final class Rooms
 
     public function deal(LiengRoom $room): bool
     {
+        if ($room->awaitingResume()) {
+            return false;
+        }
         $settings = $room->settings();
         $players = array_map(fn (array $seat): array => [
             'id' => $seat['id'], 'name' => $seat['name'], 'bot' => false,
@@ -203,7 +206,7 @@ final class Rooms
             $room->save();
         }
         $nextAt = $hand?->nextAt();
-        if ($autoDeal && $settings['running'] && ! $settings['paused'] && $settings['proposal'] === null
+        if ($autoDeal && ! $room->awaitingResume() && $settings['running'] && ! $settings['paused'] && $settings['proposal'] === null
             && $room->occupied() >= 2 && $nextAt !== null
             && $now >= max($nextAt, $settings['dealAfter'])
             && array_filter($room->members, fn (array $member): bool => $member['seen'] <= $now - Hand::BETWEEN_SECONDS) === []) {

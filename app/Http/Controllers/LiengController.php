@@ -59,7 +59,7 @@ final class LiengController extends Controller
         }
         $previous = $this->current($request);
 
-        return $this->deal($request, $stake, $previous, $data['balanced'] ?? true);
+        return $this->deal($request, $stake, $previous, $data['balanced'] ?? false);
     }
 
     public function next(Request $request): JsonResponse
