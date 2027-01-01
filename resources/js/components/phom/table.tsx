@@ -205,7 +205,7 @@ export function PhomTable({
                                             <Icon aria-hidden size={14} />
                                             <span>{seat.name}</span>
                                         </strong>
-                                        <span>
+                                        <span className="phom-seat-status">
                                             {seat.folded
                                                 ? 'Bỏ ván'
                                                 : completed
@@ -222,56 +222,63 @@ export function PhomTable({
                                                         info.discards.length +
                                                         '/4'}
                                         </span>
-                                        {!completed &&
-                                            !seat.folded &&
-                                            info.discards.length === 0 && (
-                                                <span
-                                                    className="phom-backs"
-                                                    aria-hidden="true"
-                                                >
-                                                    {Array.from(
-                                                        { length: info.count },
-                                                        (_, n) => (
-                                                            <PlayingCard
-                                                                key={n}
-                                                                card={null}
-                                                            />
-                                                        ),
-                                                    )}
-                                                </span>
+                                        <div className="phom-history">
+                                            {!completed &&
+                                                !seat.folded &&
+                                                info.discards.length === 0 && (
+                                                    <span
+                                                        className="phom-backs"
+                                                        aria-hidden="true"
+                                                    >
+                                                        {Array.from(
+                                                            {
+                                                                length: info.count,
+                                                            },
+                                                            (_, n) => (
+                                                                <PlayingCard
+                                                                    key={n}
+                                                                    card={null}
+                                                                />
+                                                            ),
+                                                        )}
+                                                    </span>
+                                                )}
+                                            {!completed && (
+                                                <MiniCards
+                                                    cards={info.discards}
+                                                    muted={taken}
+                                                />
                                             )}
-                                        {!completed && (
-                                            <MiniCards
-                                                cards={info.discards}
-                                                muted={taken}
-                                            />
-                                        )}
-                                        {!completed &&
-                                            info.taken.length > 0 && (
-                                                <span className="phom-row">
-                                                    Ăn{' '}
+                                            {!completed &&
+                                                info.taken.length > 0 && (
+                                                    <span className="phom-row">
+                                                        Ăn{' '}
+                                                        <MiniCards
+                                                            cards={info.taken}
+                                                        />
+                                                    </span>
+                                                )}
+                                            {info.melds.map((group) => (
+                                                <MiniCards
+                                                    key={group[0]}
+                                                    cards={group}
+                                                />
+                                            ))}
+                                            {info.sent.flat().length > 0 && (
+                                                <span>
+                                                    Gửi{' '}
                                                     <MiniCards
-                                                        cards={info.taken}
+                                                        cards={info.sent.flat()}
                                                     />
                                                 </span>
                                             )}
-                                        {info.melds.map((group) => (
-                                            <MiniCards
-                                                key={group[0]}
-                                                cards={group}
-                                            />
-                                        ))}
-                                        {info.sent.flat().length > 0 && (
-                                            <span>
-                                                Gửi{' '}
-                                                <MiniCards
-                                                    cards={info.sent.flat()}
-                                                />
-                                            </span>
-                                        )}
-                                        {completed && info.dead.length > 0 && (
-                                            <MiniCards cards={info.dead} />
-                                        )}
+                                            {completed &&
+                                                info.dead.length > 0 && (
+                                                    <MiniCards
+                                                        cards={info.dead}
+                                                    />
+                                                )}
+                                        </div>
                                     </section>
                                 );
                             })}
@@ -369,7 +376,7 @@ export function PhomTable({
                                 );
                             })}
                         </div>
-                        <div className="phom-row">
+                        <div className="phom-row phom-own">
                             <strong>
                                 {completed
                                     ? 'Hạng ' + mine.place + ' · ' + own?.rank
@@ -391,7 +398,7 @@ export function PhomTable({
                             )}
                         </div>
                         {mine.melds.length > 0 && (
-                            <div className="phom-row">
+                            <div className="phom-row phom-melds">
                                 Phỏm{' '}
                                 {mine.melds.map((group) => (
                                     <MiniCards key={group[0]} cards={group} />

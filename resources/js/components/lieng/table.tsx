@@ -280,6 +280,12 @@ export function LiengTable({
                                         Bài của bạn
                                         {mine.rank ? ` · ${mine.rank}` : ''}
                                     </Text>
+                                    <span className="lieng-own-paid">
+                                        Đã góp{' '}
+                                        {game.stake
+                                            ? coinAmount(mine.paid)
+                                            : mine.paid + ' điểm'}
+                                    </span>
                                     {mine.action && (
                                         <MoveLabel
                                             action={mine.action}

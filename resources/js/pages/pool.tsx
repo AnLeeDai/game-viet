@@ -1,9 +1,13 @@
 import {
+    RotatePhone,
+    TableMenu,
+    useTableScreen,
+} from '@/components/arcade/phone-table';
+import {
     Bot,
     CircleHelp,
     Crosshair,
     ScanLine,
-    Smartphone,
     UsersRound,
     Volume2,
     VolumeX,
@@ -125,7 +129,6 @@ function Station({
     motion,
     disabled,
     sound,
-    horizontal,
     graphics,
     onFinish,
     onShot,
@@ -134,7 +137,6 @@ function Station({
     motion: Motion | null;
     disabled: boolean;
     sound: boolean;
-    horizontal: boolean;
     graphics: GraphicsPreferences;
     onFinish: () => void;
     onShot: (shot: ShotAim & { x?: number; y?: number }) => void;
@@ -178,7 +180,7 @@ function Station({
                 placing={placing}
                 motion={motion}
                 sound={sound}
-                horizontal={horizontal}
+
                 graphics={graphics}
                 onFinish={onFinish}
                 onAim={aim}
@@ -189,7 +191,7 @@ function Station({
                 }}
             />
             {game.canShoot && (
-                <Card padding="md">
+                <Card padding="md" className="pool-shot-panel">
                     <div className="pool-controls">
                         {placing && position ? (
                             <>
@@ -329,7 +331,8 @@ function Rules() {
 
 export default function Pool(props: PoolProps) {
     const [sound, setSound] = useState(true);
-    const [horizontal, setHorizontal] = useState(false);
+    const screen = useTableScreen();
+    const portrait = screen === 'portrait';
     const [dismissed, setDismissed] = useState(false);
     const match = usePoolMatch(props, sound);
     const { game, room, motion, pending, unavailable, message, vietcoin } =
@@ -394,47 +397,110 @@ export default function Pool(props: PoolProps) {
 
     const resign = () => void match.request('resign');
 
+    const compact =
+        screen !== 'desktop' && (playing || Boolean(motion)) && !unavailable;
+    const notice = message || (match.connectionLost ? 'offline' : undefined);
+    const header = (
+        <MatchHeader
+            name="Bi-a 8 bóng"
+            backHref={room ? roomsIndex.url() : gamesIndex.url()}
+            backLabel={room ? 'Về sảnh' : 'Game Online'}
+            roomsHref={roomsIndex.url()}
+            online={Boolean(room)}
+        >
+            <Rules />
+            <GraphicsControls game="pool" graphics={graphics} />
+            <Button
+                size="sm"
+                variant="outline"
+                iconOnly
+                icon={sound ? Volume2 : VolumeX}
+                aria-label={sound ? 'Tắt âm thanh' : 'Bật âm thanh'}
+                aria-pressed={sound}
+                onClick={() => {
+                    if (!sound) unlockPoolAudio();
+                    setSound(!sound);
+                }}
+            />
+        </MatchHeader>
+    );
+    const notices = (
+        <>
+            <VietcoinMatchNotice
+                wager={vietcoin.wager}
+                guestReward={motion ? null : vietcoin.guestReward}
+            />
+            {unavailable && <FormError message={unavailable} />}
+            {match.connectionLost && !unavailable && (
+                <FormError message="Mất kết nối với phòng. Đang tự kết nối lại." />
+            )}
+            {message && (
+                <Stack gap="xs">
+                    <FormError message={message} />
+                    {game.computerTurn && (
+                        <Button
+                            variant="outline"
+                            onClick={() => void match.request('computer')}
+                        >
+                            Thử lại lượt máy
+                        </Button>
+                    )}
+                </Stack>
+            )}
+        </>
+    );
+    const sidebar = (
+        <aside className="pool-sidebar">
+            {room ? (
+                <RoomControls
+                    room={room}
+                    color={game.playerColor}
+                    disabled={disabled}
+                    onResign={resign}
+                    onClose={() => void match.request('close')}
+                    onRematch={(action, stake) =>
+                        void match.request('rematch', {
+                            action,
+                            offer: room.rematch?.id,
+                            stake,
+                        })
+                    }
+                    onReady={(ready) => void match.request('ready', { ready })}
+                    onLeave={() => void match.leave()}
+                />
+            ) : (
+                <SoloControls
+                    disabled={disabled}
+                    awaitingStart={vietcoin.awaitingStart}
+                    onExit={result ? match.leave : undefined}
+                    onSetup={() => {
+                        match.clearMessage();
+                        setSetupOpen(true);
+                    }}
+                >
+                    {!result && (
+                        <ResignButton
+                            disabled={
+                                disabled ||
+                                vietcoin.awaitingStart ||
+                                Boolean(game.winner)
+                            }
+                            onResign={resign}
+                        />
+                    )}
+                </SoloControls>
+            )}
+        </aside>
+    );
     return (
         <ArcadeLayout
+            phoneTable={compact}
             title={room ? `${room.name} · Bi-a 8 bóng` : 'Bi-a 8 bóng'}
             activePage="games"
             boardPage
         >
-            <section className="pool-page" aria-labelledby="arcade-match-title">
-                <MatchHeader
-                    name="Bi-a 8 bóng"
-                    backHref={room ? roomsIndex.url() : gamesIndex.url()}
-                    backLabel={room ? 'Về sảnh' : 'Game Online'}
-                    roomsHref={roomsIndex.url()}
-                    online={Boolean(room)}
-                >
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        iconOnly
-                        icon={Smartphone}
-                        className="pool-orientation-button"
-                        aria-label={
-                            horizontal ? 'Xoay bàn dọc' : 'Xoay bàn ngang'
-                        }
-                        title={horizontal ? 'Xoay bàn dọc' : 'Xoay bàn ngang'}
-                        onClick={() => setHorizontal(!horizontal)}
-                    />
-                    <Rules />
-                    <GraphicsControls game="pool" graphics={graphics} />
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        iconOnly
-                        icon={sound ? Volume2 : VolumeX}
-                        aria-label={sound ? 'Tắt âm thanh' : 'Bật âm thanh'}
-                        aria-pressed={sound}
-                        onClick={() => {
-                            if (!sound) unlockPoolAudio();
-                            setSound(!sound);
-                        }}
-                    />
-                </MatchHeader>
+            <section className="pool-page" aria-label="Bi-a 8 bóng">
+                {!compact && header}
                 <div
                     className="pool-layout"
                     data-waiting={
@@ -444,6 +510,17 @@ export default function Pool(props: PoolProps) {
                     }
                 >
                     <div className="pool-main">
+                        {compact && !portrait && !setupOpen && (
+                            <TableMenu
+                                name="Bi-a 8 bóng"
+                                key={notice || 'tools'}
+                                notice={notice}
+                            >
+                                {header}
+                                {notices}
+                                {sidebar}
+                            </TableMenu>
+                        )}
                         <Scoreboard game={game} playing={playing && !motion} />
                         <div className="pool-status" role="status">
                             <span
@@ -472,91 +549,43 @@ export default function Pool(props: PoolProps) {
                                         tone="muted"
                                         className="pool-break-hint"
                                     >
-                                        Phá bi để bắt đầu ván.
+                                        {compact && game.canShoot
+                                            ? 'Kéo ngược rồi thả để phá bi.'
+                                            : 'Phá bi để bắt đầu ván.'}
                                     </Text>
                                 )}
                             </div>
                         </div>
-                        <VietcoinMatchNotice
-                            wager={vietcoin.wager}
-                            guestReward={motion ? null : vietcoin.guestReward}
-                        />
-                        {unavailable && <FormError message={unavailable} />}
-                        {match.connectionLost && !unavailable && (
-                            <FormError message="Mất kết nối với phòng. Đang tự kết nối lại." />
-                        )}
-                        {message && (
-                            <Stack gap="xs">
-                                <FormError message={message} />
-                                {game.computerTurn && (
-                                    <Button
-                                        variant="outline"
-                                        onClick={() =>
-                                            void match.request('computer')
-                                        }
-                                    >
-                                        Thử lại lượt máy
-                                    </Button>
-                                )}
-                            </Stack>
-                        )}
+                        {!compact && notices}
                         <Station
                             key={game.id}
                             game={game}
                             motion={motion}
                             sound={sound}
-                            horizontal={horizontal}
+
                             graphics={graphics}
-                            disabled={disabled || vietcoin.awaitingStart}
+                            disabled={
+                                disabled || portrait || vietcoin.awaitingStart
+                            }
                             onFinish={match.finishMotion}
                             onShot={(shot) => void match.request('shot', shot)}
                         />
                     </div>
-                    <aside className="pool-sidebar">
-                        {room ? (
-                            <RoomControls
-                                room={room}
-                                color={game.playerColor}
-                                disabled={disabled}
-                                onResign={resign}
-                                onClose={() => void match.request('close')}
-                                onRematch={(action, stake) =>
-                                    void match.request('rematch', {
-                                        action,
-                                        offer: room.rematch?.id,
-                                        stake,
-                                    })
-                                }
-                                onReady={(ready) =>
-                                    void match.request('ready', { ready })
-                                }
-                                onLeave={() => void match.leave()}
-                            />
-                        ) : (
-                            <SoloControls
-                                disabled={disabled}
-                                awaitingStart={vietcoin.awaitingStart}
-                                onExit={result ? match.leave : undefined}
-                                onSetup={() => {
-                                    match.clearMessage();
-                                    setSetupOpen(true);
-                                }}
-                            >
-                                {!result && (
-                                    <ResignButton
-                                        disabled={
-                                            disabled ||
-                                            vietcoin.awaitingStart ||
-                                            Boolean(game.winner)
-                                        }
-                                        onResign={resign}
-                                    />
-                                )}
-                            </SoloControls>
-                        )}
-                    </aside>
+                    {!compact && sidebar}
                 </div>
             </section>
+            {portrait &&
+                !unavailable &&
+                room?.status !== 'closed' &&
+                (!result || setupOpen) && (
+                    <RotatePhone
+                        name="Bi-a 8 bóng"
+                        live={playing}
+                        online={Boolean(room)}
+                        busy={Boolean(pending || match.exiting)}
+                        onLeave={() => void match.leave()}
+                    />
+                )}
             <GameResultDialog
                 result={result}
                 onExit={match.leave}
@@ -570,7 +599,7 @@ export default function Pool(props: PoolProps) {
             {!room && setupOpen && (
                 <MatchSetup
                     name="Bi-a 8 bóng"
-                    open={setupOpen}
+                    open={!portrait && setupOpen}
                     busy={pending === 'start'}
                     error={message}
                     initialMode={game.mode === 'local' ? 'local' : 'computer'}

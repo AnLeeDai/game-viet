@@ -1,3 +1,8 @@
+import {
+    RotatePhone,
+    TableMenu,
+    useTableScreen,
+} from '@/components/arcade/phone-table';
 import { router, usePage } from '@inertiajs/react';
 import { CircleHelp, Coins, UsersRound } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
@@ -136,6 +141,8 @@ function Rules() {
 
 export default function Lieng(props: Props) {
     const { phom } = props;
+    const screen = useTableScreen();
+    const portrait = screen === 'portrait';
     const name = phom ? 'Phỏm' : 'Liêng';
     const roomsIndex = phom ? phomRooms : liengRooms;
     const gameType = phom ? 'phom' : 'lieng';
@@ -199,7 +206,9 @@ export default function Lieng(props: Props) {
             )
         ) {
             toast('Có người muốn vay Vietcoin', {
-                description: 'Xem yêu cầu ở phía trên bàn.',
+                description: compact
+                    ? 'Mở Tùy chọn để xem yêu cầu.'
+                    : 'Xem yêu cầu ở phía trên bàn.',
             });
         }
         if (
@@ -207,7 +216,9 @@ export default function Lieng(props: Props) {
             reply.room.funding.offer.id !== room?.funding.offer?.id
         ) {
             toast('Bạn có đề nghị vay Vietcoin', {
-                description: 'Xem và trả lời đề nghị ở phía trên bàn.',
+                description: compact
+                    ? 'Mở Tùy chọn để trả lời.'
+                    : 'Xem và trả lời đề nghị ở phía trên bàn.',
             });
         }
         if (
@@ -219,7 +230,7 @@ export default function Lieng(props: Props) {
                 `Biểu quyết tăng cọc lên ${coinAmount(reply.room.proposal.stake)}`,
                 {
                     description:
-                        'Bỏ phiếu ở ngay phía trên bàn. Hết giờ, phiếu trống tính là đồng ý.',
+                        'Hãy bỏ phiếu trước khi hết giờ. Phiếu trống tính là đồng ý.',
                     duration: 5000,
                 },
             );
@@ -415,12 +426,13 @@ export default function Lieng(props: Props) {
             void request('next', { id: game.id, version: game.version });
     });
     useEffect(() => {
-        if (room || nextSeconds !== 0 || busy || setup || error) return;
+        if (room || portrait || nextSeconds !== 0 || busy || setup || error)
+            return;
         next();
         const resume = () => next();
         document.addEventListener('visibilitychange', resume);
         return () => document.removeEventListener('visibilitychange', resume);
-    }, [room, nextSeconds, busy, setup, error, game?.id]);
+    }, [room, portrait, nextSeconds, busy, setup, error, game?.id]);
 
     function play(action: Move, amount?: number) {
         if (!game) return Promise.resolve(false);
@@ -487,59 +499,176 @@ export default function Lieng(props: Props) {
         return () => window.clearTimeout(timer);
     }, [resultId, showdown]);
 
-    return (
-        <ArcadeLayout title={name} activePage="games" boardPage>
-            <section
-                className="lieng-page"
-                aria-labelledby="arcade-match-title"
+    const rotate =
+        portrait &&
+        !unavailable &&
+        room?.status !== 'closed' &&
+        (!result || setup || (!room && nextSeconds === 0));
+    const compact =
+        screen !== 'desktop' &&
+        Boolean(game) &&
+        (live || !room) &&
+        !unavailable;
+    const notice =
+        error ||
+        room?.proposal?.id ||
+        room?.funding.offer?.id ||
+        room?.funding.requests[0]?.id ||
+        (room?.funding.hasShortage ? 'funding' : undefined);
+    const options = (
+        <>
+            <MatchHeader
+                name={name}
+                backHref={room ? roomsIndex.url() : index.url()}
+                backLabel={room ? 'Về sảnh' : 'Game Online'}
+                roomsHref={roomsIndex.url()}
+                online={Boolean(room)}
             >
-                <MatchHeader
-                    name={name}
-                    backHref={room ? roomsIndex.url() : index.url()}
-                    backLabel={room ? 'Về sảnh' : 'Game Online'}
-                    roomsHref={roomsIndex.url()}
-                    online={Boolean(room)}
-                >
-                    {phom ? <PhomRules /> : <Rules />}
-                    <GraphicsControls game={gameType} graphics={graphics} />
-                    <AudioControls sound={audio} gameName={name} />
-                </MatchHeader>
-                {room?.proposal && !unavailable && (
-                    <LiengStakeVote
-                        reserveMultiplier={props.reserveMultiplier}
-                        proposal={room.proposal}
-                        serverTime={room.serverTime}
-                        busy={Boolean(busy || unavailable)}
-                        onVote={(id, agree) =>
-                            void request('vote', { id, agree })
+                {phom ? <PhomRules /> : <Rules />}
+                <GraphicsControls game={gameType} graphics={graphics} />
+                <AudioControls sound={audio} gameName={name} />
+            </MatchHeader>
+            {room?.proposal && !unavailable && (
+                <LiengStakeVote
+                    reserveMultiplier={props.reserveMultiplier}
+                    proposal={room.proposal}
+                    serverTime={room.serverTime}
+                    busy={Boolean(busy || unavailable)}
+                    onVote={(id, agree) => void request('vote', { id, agree })}
+                />
+            )}
+            {room &&
+                !unavailable &&
+                (room.funding.missing > 0 ||
+                    room.funding.affected.length > 0 ||
+                    room.funding.requests.length > 0) && (
+                    <LiengRoomFunding
+                        key={`${room.funding.required}:${room.funding.missing}`}
+                        funding={room.funding}
+                        balance={vietcoinBalance ?? 0}
+                        busy={Boolean(busy)}
+                        error={error}
+                        onKick={(userId) => request('kick', { userId })}
+                        onLoan={(userId, amount) =>
+                            request('loan', { userId, amount })
+                        }
+                        onReply={(id, accept) =>
+                            void request('loan-reply', { id, accept })
+                        }
+                        onRequest={(userId, amount) =>
+                            request('loan-request', { userId, amount })
                         }
                     />
                 )}
-                {room &&
-                    !unavailable &&
-                    (room.funding.missing > 0 ||
-                        room.funding.affected.length > 0 ||
-                        room.funding.requests.length > 0) && (
-                        <LiengRoomFunding
-                            key={`${room.funding.required}:${room.funding.missing}`}
-                            funding={room.funding}
-                            balance={vietcoinBalance ?? 0}
-                            busy={Boolean(busy)}
-                            error={error}
-                            onKick={(userId) => request('kick', { userId })}
-                            onLoan={(userId, amount) =>
-                                request('loan', { userId, amount })
-                            }
-                            onReply={(id, accept) =>
-                                void request('loan-reply', { id, accept })
-                            }
-                            onRequest={(userId, amount) =>
-                                request('loan-request', { userId, amount })
-                            }
+        </>
+    );
+    const sidebar = (
+        <aside className="lieng-sidebar">
+            {(boardStatus ||
+                room?.waitingUntil ||
+                vietcoin.wager ||
+                vietcoin.guestReward ||
+                error) && (
+                <Card padding="md">
+                    {boardStatus && (
+                        <Text weight="bold" role="status">
+                            {boardStatus}
+                        </Text>
+                    )}
+                    {!game && room?.waitingUntil && (
+                        <WaitingCountdown until={room.waitingUntil} />
+                    )}
+                    {game?.phom && game.result && game.stake > 0 ? (
+                        <>
+                            <Text weight="bold">
+                                Lãi lỗ {game.result.net > 0 ? '+' : ''}
+                                {coinAmount(game.result.net)}
+                            </Text>
+                            <PhomPayments game={game} />
+                        </>
+                    ) : (
+                        <VietcoinMatchNotice
+                            wager={vietcoin.wager}
+                            guestReward={vietcoin.guestReward}
                         />
                     )}
+                    <FormError message={error} />
+                    {!room && game?.computerTurn && error && (
+                        <Button
+                            variant="outline"
+                            disabled={Boolean(busy)}
+                            onClick={() =>
+                                void request('act', {
+                                    id: game.id,
+                                    version: game.version,
+                                    action: 'computer',
+                                    batch: true,
+                                })
+                            }
+                        >
+                            Thử lại lượt máy
+                        </Button>
+                    )}
+                </Card>
+            )}
+            {room && auth.user ? (
+                <LiengRoomControls
+                    room={room}
+                    userId={auth.user.id}
+                    busy={Boolean(busy || unavailable)}
+                    error={error}
+                    onReady={(ready) =>
+                        void request('ready', {
+                            ready,
+                            stake: room.stake,
+                        })
+                    }
+                    onDeal={() => void request('deal')}
+                    onPropose={(stake) => request('propose', { stake })}
+                    onRequest={(stake) => request('request-stake', { stake })}
+                    onBots={(count) => void request('bots', { count })}
+                    onLeave={leave}
+                />
+            ) : (
+                <SoloControls
+                    awaitingStart={!game}
+                    disabled={Boolean(busy)}
+                    setupLabel="Đổi mức cọc"
+                    onSetup={openStake}
+                    onExit={result ? leave : undefined}
+                />
+            )}
+            {unavailable && (
+                <Button
+                    icon={UsersRound}
+                    onClick={() => router.visit(roomsIndex.url())}
+                >
+                    Về sảnh
+                </Button>
+            )}
+        </aside>
+    );
+    return (
+        <ArcadeLayout
+            title={name}
+            activePage="games"
+            boardPage
+            phoneTable={compact}
+        >
+            <section className="lieng-page" aria-label={name}>
+                {!compact && options}
                 <div className="lieng-layout">
                     <div className="lieng-main">
+                        {compact && !portrait && !setup && (
+                            <TableMenu
+                                key={notice ?? 'tools'}
+                                name={name}
+                                notice={notice ? String(notice) : undefined}
+                            >
+                                {options}
+                                {sidebar}
+                            </TableMenu>
+                        )}
                         {phom ? (
                             <PhomTable
                                 key={game?.id}
@@ -551,6 +680,7 @@ export default function Lieng(props: Props) {
                                     busy ||
                                     unavailable ||
                                     remaining === 0 ||
+                                    portrait ||
                                     setup,
                                 )}
                                 onPlay={(action, card) => {
@@ -580,6 +710,7 @@ export default function Lieng(props: Props) {
                                             busy ||
                                             unavailable ||
                                             remaining === 0 ||
+                                            portrait ||
                                             setup,
                                         )}
                                         error={error}
@@ -589,103 +720,11 @@ export default function Lieng(props: Props) {
                             </>
                         )}
                     </div>
-                    <aside className="lieng-sidebar">
-                        {(boardStatus ||
-                            room?.waitingUntil ||
-                            vietcoin.wager ||
-                            vietcoin.guestReward ||
-                            error) && (
-                            <Card padding="md">
-                                {boardStatus && (
-                                    <Text weight="bold" role="status">
-                                        {boardStatus}
-                                    </Text>
-                                )}
-                                {!game && room?.waitingUntil && (
-                                    <WaitingCountdown
-                                        until={room.waitingUntil}
-                                    />
-                                )}
-                                {game?.phom && game.result && game.stake > 0 ? (
-                                    <>
-                                        <Text weight="bold">
-                                            Lãi lỗ{' '}
-                                            {game.result.net > 0 ? '+' : ''}
-                                            {coinAmount(game.result.net)}
-                                        </Text>
-                                        <PhomPayments game={game} />
-                                    </>
-                                ) : (
-                                    <VietcoinMatchNotice
-                                        wager={vietcoin.wager}
-                                        guestReward={vietcoin.guestReward}
-                                    />
-                                )}
-                                <FormError message={error} />
-                                {!room && game?.computerTurn && error && (
-                                    <Button
-                                        variant="outline"
-                                        disabled={Boolean(busy)}
-                                        onClick={() =>
-                                            void request('act', {
-                                                id: game.id,
-                                                version: game.version,
-                                                action: 'computer',
-                                                batch: true,
-                                            })
-                                        }
-                                    >
-                                        Thử lại lượt máy
-                                    </Button>
-                                )}
-                            </Card>
-                        )}
-                        {room && auth.user ? (
-                            <LiengRoomControls
-                                room={room}
-                                userId={auth.user.id}
-                                busy={Boolean(busy || unavailable)}
-                                error={error}
-                                onReady={(ready) =>
-                                    void request('ready', {
-                                        ready,
-                                        stake: room.stake,
-                                    })
-                                }
-                                onDeal={() => void request('deal')}
-                                onPropose={(stake) =>
-                                    request('propose', { stake })
-                                }
-                                onRequest={(stake) =>
-                                    request('request-stake', { stake })
-                                }
-                                onBots={(count) =>
-                                    void request('bots', { count })
-                                }
-                                onLeave={leave}
-                            />
-                        ) : (
-                            <SoloControls
-                                awaitingStart={!game}
-                                disabled={Boolean(busy)}
-                                setupLabel="Đổi mức cọc"
-                                onSetup={openStake}
-                                onExit={result ? leave : undefined}
-                            />
-                        )}
-                        {unavailable && (
-                            <Button
-                                icon={UsersRound}
-                                onClick={() => router.visit(roomsIndex.url())}
-                            >
-                                Về sảnh
-                            </Button>
-                        )}
-                    </aside>
+                    {!compact && sidebar}
                 </div>
                 {!room && setup && (
                     <MatchSetup
-                        open
+                        open={!portrait}
                         busy={busy === 'start'}
                         name={name}
                         initialMode="computer"
@@ -704,12 +743,26 @@ export default function Lieng(props: Props) {
                         onStart={(choice) => void request('start', choice)}
                     />
                 )}
+                {rotate && (
+                    <RotatePhone
+                        name={name}
+                        live={live}
+                        online={Boolean(room)}
+                        busy={Boolean(busy)}
+                        onLeave={() =>
+                            room || result ? leave() : router.visit(index.url())
+                        }
+                    />
+                )}
                 <GameResultDialog
                     onExit={leave}
                     exitDisabled={Boolean(busy)}
                     exiting={busy === 'leave'}
                     result={
-                        !setup && !unavailable && revealedResult === resultId
+                        !rotate &&
+                        !setup &&
+                        !unavailable &&
+                        revealedResult === resultId
                             ? result
                             : null
                     }

@@ -5,10 +5,6 @@
     padding-block: 0.35rem 2rem;
 }
 
-.arcade-match-tools .pool-orientation-button {
-    display: none;
-}
-
 .pool-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(15rem, 17rem);
@@ -130,22 +126,6 @@
 
 .pool-stage[data-detail='high'] .pool-felt .pool-ball {
     filter: drop-shadow(0.07em 0.18em 0.12em var(--palette-pool-shadow));
-}
-
-.pool-plane-corner {
-    position: absolute;
-    inset: 0 auto auto 0;
-    inline-size: 0;
-    block-size: 0;
-    pointer-events: none;
-}
-
-.pool-plane-corner:nth-child(2) {
-    inset-inline-start: 100%;
-}
-
-.pool-plane-corner:nth-child(3) {
-    inset-block-start: 100%;
 }
 
 .pool-table {
@@ -571,29 +551,9 @@
     }
 }
 
-@media (orientation: portrait) and (max-width: 40rem) {
-    .arcade-match-tools .pool-orientation-button {
-        display: inline-flex;
-    }
-
-    .pool-table:not([data-horizontal]) {
-        width: min(100%, max(12.5rem, calc((100svh - 13.25rem) / 2 + 0.5rem)));
-    }
-
-    .pool-table:not([data-horizontal]) .pool-felt-frame {
-        aspect-ratio: 1 / 2;
-    }
-
-    .pool-table:not([data-horizontal]) .pool-felt {
-        inset: 50% auto auto 50%;
-        width: 200%;
-        height: 50%;
-        transform: translate(-50%, -50%) rotate(90deg);
-    }
-}
-
 @media (orientation: landscape) and (min-width: 34rem) and (max-height: 33rem) and (max-width: 68rem) {
-    .pool-page:has(.pool-layout:not([data-waiting])) {
+    :where(.portal:not([data-phone-table]))
+        .pool-page:has(.pool-layout:not([data-waiting])) {
         grid-template-columns: minmax(
                 0,
                 min(70%, calc((100svh - 4rem) * 2))
@@ -602,42 +562,60 @@
         gap: 0.4rem 0.75rem;
     }
 
-    .pool-layout:not([data-waiting]),
-    .pool-layout:not([data-waiting]) .pool-main {
+    :where(.portal:not([data-phone-table])) .pool-layout:not([data-waiting]),
+    :where(.portal:not([data-phone-table]))
+        .pool-layout:not([data-waiting])
+        .pool-main {
         display: contents;
     }
 
-    .pool-page:has(.pool-layout:not([data-waiting])) .arcade-match-header {
+    :where(.portal:not([data-phone-table]))
+        .pool-page:has(.pool-layout:not([data-waiting]))
+        .arcade-match-header {
         grid-area: 1 / 2;
         margin: 0;
         min-width: 0;
     }
 
-    .pool-layout:not([data-waiting]) .pool-stage {
+    :where(.portal:not([data-phone-table]))
+        .pool-layout:not([data-waiting])
+        .pool-stage {
         grid-area: 1 / 1 / span 4 / 2;
         width: 100%;
     }
 
-    .pool-layout:not([data-waiting]) .pool-score {
+    :where(.portal:not([data-phone-table]))
+        .pool-layout:not([data-waiting])
+        .pool-score {
         grid-area: 2 / 2;
     }
 
-    .pool-layout:not([data-waiting]) .pool-status {
+    :where(.portal:not([data-phone-table]))
+        .pool-layout:not([data-waiting])
+        .pool-status {
         grid-area: 3 / 2;
     }
 
-    .pool-layout:not([data-waiting])
+    :where(.portal:not([data-phone-table]))
+        .pool-layout:not([data-waiting])
         .pool-main
         > :is(.ui-card, .ui-stack, .ui-error, .vietcoin-notice),
-    .pool-layout:not([data-waiting]) .pool-sidebar {
+    :where(.portal:not([data-phone-table]))
+        .pool-layout:not([data-waiting])
+        .pool-sidebar {
         grid-column: 2;
     }
 
-    .pool-layout:not([data-waiting]) .pool-controls {
+    :where(.portal:not([data-phone-table]))
+        .pool-layout:not([data-waiting])
+        .pool-controls {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .pool-layout:not([data-waiting]) .pool-controls > button {
+    :where(.portal:not([data-phone-table]))
+        .pool-layout:not([data-waiting])
+        .pool-controls
+        > button {
         grid-column: 1 / -1;
     }
 }

@@ -14,18 +14,24 @@ type ArcadeLayoutProps = PropsWithChildren<{
     title: string;
     activePage?: 'home' | 'games';
     boardPage?: boolean;
+    phoneTable?: boolean;
 }>;
 
 export function ArcadeLayout({
     title,
     activePage,
     boardPage = false,
+    phoneTable = false,
     children,
 }: ArcadeLayoutProps) {
     const { auth, canRegister, vietcoinBalance } = usePage().props;
 
     return (
-        <div className="portal" data-board-page={boardPage || undefined}>
+        <div
+            className="portal"
+            data-board-page={boardPage || undefined}
+            data-phone-table={phoneTable || undefined}
+        >
             <Head title={title} />
             <header className="portal-header">
                 <Container className="portal-width portal-header-inner">

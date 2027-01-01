@@ -1,0 +1,668 @@
+/* The rotation prompt sits above the table, including any open bet dialog. */
+.phone-rotate-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    background: radial-gradient(
+        ellipse at 50% 17%,
+        var(--palette-wallet-card-edge),
+        var(--palette-brand-end) 63%
+    );
+}
+.phone-rotate {
+    position: fixed;
+    inset: 0;
+    z-index: 71;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    margin: auto;
+    text-align: center;
+    overflow: auto;
+    padding: 2rem 1.25rem;
+    max-width: 24rem;
+    color: var(--palette-brand-foreground);
+}
+.phone-rotate > :first-child {
+    margin-top: auto;
+}
+.phone-rotate > :last-child {
+    margin-bottom: auto;
+}
+.phone-rotate > span {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--palette-wallet-card-gold);
+}
+.phone-rotate h2 {
+    font-size: clamp(1.45rem, 6vw, 1.75rem);
+    line-height: 1.15;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+}
+.phone-rotate p {
+    font-size: 0.95rem;
+    color: var(--palette-brand-muted);
+    line-height: 1.5;
+}
+.phone-rotate .ui-button {
+    min-height: 2.75rem;
+}
+.phone-illustration {
+    position: relative;
+    padding: 1.55rem;
+    border-radius: 50%;
+    border: 1px solid var(--palette-brand-line);
+    background: var(--palette-brand-scrim);
+}
+.phone-illustration svg:first-child {
+    transform: rotate(90deg);
+}
+.phone-illustration svg:last-child {
+    position: absolute;
+    right: -0.2rem;
+    top: 0;
+    color: var(--palette-wallet-card-gold);
+}
+@media (prefers-reduced-motion: no-preference) {
+    .phone-illustration svg:first-child {
+        animation: turn-phone 2.8s ease-in-out infinite;
+    }
+}
+@keyframes turn-phone {
+    0%,
+    12% {
+        transform: rotate(0);
+    }
+    48%,
+    85% {
+        transform: rotate(90deg);
+    }
+    100% {
+        transform: rotate(0);
+    }
+}
+.phom-history {
+    display: contents;
+}
+[data-phone-table] .phom-seat-status {
+    color: var(--palette-brand-muted);
+}
+[data-phone-table] .phom-seat-status::before {
+    content: '· ';
+}
+[data-phone-table] .phom-stage:has(.phom-melds) {
+    grid-template-areas: 'players players' 'hint discards' 'melds melds' 'hand hand';
+}
+[data-phone-table] .phom-stage:has(.phom-melds) .phom-center {
+    display: none;
+}
+[data-phone-table] .phom-stage .phom-melds {
+    grid-area: melds;
+    flex-wrap: nowrap;
+    justify-content: safe center;
+    overflow-x: auto;
+    padding-block: 0.45cqh;
+}
+[data-phone-table] .phom-melds .lieng-card {
+    width: 8cqh;
+    font-size: 4cqh;
+}
+.lieng-own-paid {
+    display: none;
+}
+.phone-table-menu .arcade-match-header {
+    margin: 0;
+}
+.phone-table-menu .arcade-match-header h1 {
+    display: none;
+}
+.phone-table-menu .arcade-match-tools {
+    margin-inline: auto;
+}
+.phone-table-menu .ui-button {
+    min-height: 2.5rem;
+}
+.phone-table-menu .arcade-match-tools .ui-button {
+    min-width: 2.5rem;
+}
+.phone-table-menu .pool-sidebar {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+/* Only the three touch tables use the whole viewport. Dialogs stay in portals. */
+.portal[data-phone-table] {
+    position: fixed;
+    inset: 0;
+    min-height: 0;
+    height: 100dvh;
+    overflow: hidden;
+    background: var(--palette-brand-end);
+    padding: max(4px, env(safe-area-inset-top))
+        max(6px, env(safe-area-inset-right))
+        max(5px, env(safe-area-inset-bottom))
+        max(6px, env(safe-area-inset-left));
+    overscroll-behavior: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+/* Keep balance changes clear of the hand, cue and action buttons. */
+body:has([data-phone-table]) .ui-toast-viewport[data-sonner-toaster] {
+    top: calc(max(4px, env(safe-area-inset-top)) + var(--front-toast-height));
+    bottom: auto;
+    left: max(6px, env(safe-area-inset-left));
+    right: auto;
+    width: min(27rem, 66vw);
+}
+body:has([data-phone-table]) .ui-toast-viewport [data-sonner-toast] {
+    width: 100%;
+}
+body:has([data-phone-table]) .ui-toast {
+    width: 100%;
+    padding: 0.1rem 0.55rem;
+    gap: 0.35rem;
+    font-size: 0.8rem;
+}
+body:has([data-phone-table]) .ui-toast > div {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0 0.55rem;
+}
+body:has([data-phone-table]) .ui-toast .ui-description {
+    font-size: 0.74rem;
+}
+.portal[data-phone-table] > :is(.portal-header, .portal-footer) {
+    display: none;
+}
+.portal[data-phone-table] .portal-content {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    padding: 0;
+}
+[data-phone-table] :is(.lieng-page, .pool-page, .lieng-layout, .pool-layout) {
+    display: contents;
+}
+[data-phone-table] :is(.lieng-main, .pool-main) {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr) clamp(7.2rem, 16.5vw, 10.5rem);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: clamp(0.3rem, 1.8dvh, 0.7rem);
+}
+[data-phone-table] .ui-button {
+    touch-action: manipulation;
+    font-size: clamp(0.8rem, 1.8vw, 1rem);
+    padding-inline: 0.35rem;
+}
+.phone-table-trigger.ui-button {
+    grid-area: 1/2;
+    width: 100%;
+    min-height: clamp(2.4rem, 11dvh, 3.15rem);
+    gap: 0.4rem;
+}
+[data-phone-table] :is(.lieng-stage, .pool-stage) {
+    grid-area: 1 / 1 / -1 / 2;
+    height: 100%;
+    min-height: 0;
+    width: 100%;
+    container-type: size;
+}
+[data-phone-table] :is(.lieng-moves, .phom-actions) {
+    grid-area: 2/2;
+    position: static;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: minmax(0, 1fr);
+    padding: 0;
+    background: none;
+    border: 0;
+    gap: clamp(0.3rem, 1.8dvh, 0.7rem);
+}
+[data-phone-table] :is(.lieng-moves, .phom-actions) .ui-button {
+    min-height: 0;
+    overflow-wrap: anywhere;
+    gap: 0.35rem;
+    flex-direction: column;
+    border-radius: 0.75rem;
+    font-weight: 700;
+}
+[data-phone-table] :is(.lieng-moves, .phom-actions) .ui-button-icon {
+    width: 1.28rem;
+    height: 1.28rem;
+}
+[data-phone-table]
+    :is(.lieng-moves, .phom-actions)
+    .ui-button[data-variant='primary'],
+[data-phone-table] .pool-controls > .ui-button {
+    background: var(--palette-wallet-card-gold);
+    color: var(--palette-wallet-card-ink);
+}
+[data-phone-table] .lieng-moves .ui-button:nth-child(3) {
+    color: var(--palette-brand-accent);
+    background: var(--palette-wallet-card-edge);
+}
+[data-phone-table] .lieng-felt {
+    inset: 2%;
+    border-radius: 17% / 26%;
+    border-width: clamp(4px, 1.7cqh, 8px);
+    box-shadow: 0 3px var(--palette-pool-rail-dark);
+}
+
+/* Liêng • opponents across the top, pot and turn next to the player's hand. */
+[data-phone-table] .lieng-table-content {
+    width: 100%;
+    height: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: 44% minmax(0, 1fr) auto;
+    grid-template-areas: 'seats seats' 'pot hand' 'turn hand';
+    align-items: center;
+    padding: 3cqh 2cqw 5cqh;
+    gap: 1.2cqh 1cqw;
+}
+[data-phone-table] .lieng-opponents {
+    grid-area: seats;
+    display: flex;
+    align-self: stretch;
+    justify-content: center;
+    width: 100%;
+    gap: 0.65cqw;
+}
+[data-phone-table] .lieng-player {
+    flex: 1;
+    max-width: 12rem;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    align-items: center;
+    gap: 0.8cqh;
+    padding: 0.65cqh 0.2cqw;
+    background: var(--palette-chess-scrim);
+}
+[data-phone-table] .lieng-player-name {
+    line-height: 1.18;
+    font-size: clamp(0.72rem, 3.6cqh, 0.94rem);
+    gap: 3px;
+}
+[data-phone-table] .lieng-action {
+    line-height: 1.18;
+    font-size: clamp(0.67rem, 3.3cqh, 0.85rem);
+    padding: 0.12rem 0.3rem;
+}
+[data-phone-table] .lieng-paid {
+    font-size: clamp(0.65rem, 1.85cqw, 0.83rem);
+    font-variant-numeric: tabular-nums;
+}
+[data-phone-table] .lieng-player .lieng-card {
+    width: min(5.2cqw, 13.3cqh);
+    font-size: min(2.8cqw, 6.25cqh);
+}
+[data-phone-table] .lieng-pot {
+    grid-area: pot;
+    align-self: end;
+    padding: 1.6cqh 2cqw;
+    max-width: 100%;
+    line-height: 1.32;
+    gap: 0.55rem;
+}
+[data-phone-table] .lieng-pot .ui-text {
+    font-size: clamp(0.8rem, 4.6cqh, 1.35rem);
+}
+[data-phone-table] .lieng-pot span.ui-text {
+    font-size: clamp(0.7rem, 3.55cqh, 0.9rem);
+}
+[data-phone-table] .lieng-turn-slot {
+    grid-area: turn;
+    width: min(94%, 19rem);
+    min-height: 0;
+    align-self: start;
+    margin-bottom: 4cqh;
+}
+[data-phone-table] .lieng-turn-indicator {
+    min-height: 10cqh;
+    font-size: clamp(0.75rem, 3.8cqh, 1rem);
+    line-height: 1.15;
+}
+[data-phone-table] .lieng-turn-caption > span:first-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+[data-phone-table] .lieng-turn-count {
+    flex: none;
+}
+[data-phone-table] .lieng-hand {
+    grid-area: hand;
+    gap: 1.65cqh;
+    min-width: 0;
+}
+[data-phone-table] .lieng-hand .lieng-card {
+    width: min(12.7cqw, 23cqh);
+    font-size: min(6cqw, 10cqh);
+}
+[data-phone-table] .lieng-hand-caption {
+    flex-wrap: wrap;
+    gap: 0.22rem 0.4rem;
+    line-height: 1.1;
+}
+[data-phone-table] .lieng-hand-caption .ui-text {
+    font-size: clamp(0.73rem, 3.6cqh, 1.05rem);
+}
+[data-phone-table] .lieng-own-paid {
+    display: inline;
+    padding: 0.16rem 0.32rem;
+    border-radius: 0.35rem;
+    background: var(--palette-chess-scrim);
+    font-size: clamp(0.72rem, 3.4cqh, 0.9rem);
+    color: var(--palette-wallet-card-gold);
+    font-weight: 700;
+}
+
+/* Phỏm */
+[data-phone-table] .phom-stage {
+    display: grid;
+    grid-template-columns: 36% minmax(0, 1fr);
+    grid-template-rows: 32% minmax(0, 1fr) auto 34%;
+    grid-template-areas: 'players players' 'pile hint' 'pile discards' 'hand hand';
+    justify-items: center;
+    padding: 1.8dvh 1.8vw 3.6dvh;
+    gap: 1dvh 0.5vw;
+}
+[data-phone-table] .phom-opponents {
+    grid-area: players;
+    align-self: stretch;
+}
+[data-phone-table] .phom-seat {
+    min-height: 0;
+    max-width: 20rem;
+    padding: 1cqh 0.55cqw;
+    gap: 0.6cqh;
+    flex-flow: row wrap;
+    align-content: center;
+    justify-content: center;
+    font-size: clamp(0.68rem, 3.4cqh, 0.88rem);
+    line-height: 1.1;
+    background: var(--palette-chess-scrim);
+}
+[data-phone-table] .phom-seat strong {
+    min-width: 0;
+    max-width: 58%;
+    gap: 0.15rem;
+}
+[data-phone-table] .phom-history {
+    display: flex;
+    max-width: 100%;
+    width: 100%;
+    min-width: 0;
+    align-items: center;
+    gap: 0.3rem;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 0.2rem;
+}
+[data-phone-table] .phom-history > * {
+    flex: none;
+}
+[data-phone-table] .phom-history > :first-child {
+    margin-left: auto;
+}
+[data-phone-table] .phom-history > :last-child {
+    margin-right: auto;
+}
+[data-phone-table] .phom-history .phom-row,
+[data-phone-table] .phom-mini {
+    flex-wrap: nowrap;
+}
+[data-phone-table] .phom-history .phom-mini:empty {
+    display: none;
+}
+[data-phone-table] .phom-history .lieng-card,
+[data-phone-table] .phom-own .lieng-card {
+    width: clamp(1rem, 7.6cqh, 2rem);
+    font-size: clamp(0.66rem, 3.95cqh, 1.05rem);
+}
+[data-phone-table] .phom-backs .lieng-card + .lieng-card {
+    margin-left: -5.3cqh;
+}
+[data-phone-table] .phom-center {
+    grid-area: pile;
+    gap: 3.5cqw;
+}
+[data-phone-table] .phom-center > div {
+    gap: 1cqh;
+    line-height: 1;
+    font-size: clamp(0.7rem, 3.6cqh, 0.95rem);
+}
+[data-phone-table] .phom-pile,
+[data-phone-table] .phom-pile .lieng-card {
+    width: min(12cqw, 18cqh);
+    font-size: min(5.5cqw, 8cqh);
+}
+[data-phone-table] .phom-hint {
+    grid-area: hint;
+    font-size: clamp(0.8rem, 4.1cqh, 1.08rem);
+    padding: 1cqh 2.4cqw;
+    align-self: end;
+    line-height: 1.2;
+}
+[data-phone-table] .phom-hand {
+    grid-area: hand;
+    max-width: none;
+    padding: 3cqh 0 0;
+    gap: 0.34cqw;
+}
+[data-phone-table] .phom-hand button {
+    flex: 0 1 min(9.62cqw, 22cqh);
+}
+[data-phone-table] .phom-hand button .lieng-card {
+    height: 29cqh;
+    font-size: min(5.6cqw, 12cqh);
+}
+[data-phone-table] .phom-hand button[aria-pressed='true'] {
+    transform: translateY(-3cqh);
+}
+[data-phone-table] .phom-stage .phom-own {
+    grid-area: discards;
+    padding: 0.5cqh 1cqw;
+    gap: 0.1rem 0.5rem;
+    font-size: clamp(0.68rem, 3.4cqh, 0.9rem);
+    line-height: 1.1;
+}
+[data-phone-table] .phom-sort {
+    min-height: 2.2rem;
+}
+[data-phone-table] .phom-own .phom-mini:empty {
+    display: none;
+}
+
+/* Bi-a */
+[data-phone-table] .pool-main {
+    grid-template-columns: minmax(0, 1fr) clamp(9.65rem, 23vw, 14rem);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    gap: clamp(0.22rem, 1.5dvh, 0.7rem);
+}
+[data-phone-table] .pool-stage {
+    place-items: center;
+    padding: 0.2rem;
+}
+[data-phone-table] .pool-table {
+    width: min(100%, calc(200cqh - 2rem));
+    margin-bottom: 0.45rem;
+    padding: clamp(5px, 1.3cqw, 10px);
+}
+[data-phone-table] .pool-score {
+    grid-area: 2/2;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.22rem;
+}
+[data-phone-table] .pool-player {
+    grid-template-columns: minmax(0, 1fr) auto;
+    border-radius: 0.5rem;
+    padding: 0.35rem 0.45rem;
+    gap: 0.15rem;
+    background: var(--palette-brand-start);
+    border-color: var(--palette-brand-line);
+    color: var(--palette-brand-foreground);
+}
+[data-phone-table] .pool-player[data-active] {
+    border-color: var(--palette-wallet-card-gold);
+    box-shadow: none;
+    color: var(--palette-wallet-card-gold);
+}
+[data-phone-table] .pool-player-icon {
+    display: none;
+}
+[data-phone-table] .pool-player-label {
+    display: contents;
+}
+[data-phone-table] .pool-player-label p {
+    color: inherit;
+    font-size: 0.78rem;
+    line-height: 1.2;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+}
+[data-phone-table] .pool-player-label p + p {
+    font-size: 0.67rem;
+    color: var(--palette-brand-muted);
+}
+[data-phone-table] .pool-score-balls {
+    grid-column: 1/-1;
+    flex-wrap: nowrap;
+}
+[data-phone-table] .pool-score-balls .pool-ball {
+    width: min(2.15vw, 1.1rem);
+    height: min(2.15vw, 1.1rem);
+}
+[data-phone-table] .pool-status {
+    grid-area: 3/2;
+    min-height: 0;
+    padding: 0;
+    color: var(--palette-brand-foreground);
+    align-items: safe center;
+    justify-content: center;
+    text-align: center;
+    overflow: auto;
+}
+[data-phone-table] .pool-status-dot {
+    display: none;
+}
+[data-phone-table] .pool-status .ui-text {
+    font-size: clamp(0.75rem, 3.7dvh, 0.97rem);
+    line-height: 1.25;
+    color: inherit;
+}
+[data-phone-table] .pool-status .ui-text + .ui-text {
+    font-size: 0.72rem;
+    color: var(--palette-brand-muted);
+}
+[data-phone-table] .pool-shot-panel {
+    grid-area: 4/2;
+    gap: 0;
+    padding: 0.45rem 0.55rem;
+    min-height: 0;
+}
+[data-phone-table] .pool-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+}
+[data-phone-table] .pool-controls .ui-field {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 0;
+}
+[data-phone-table] .pool-controls label,
+[data-phone-table] .ui-slider-value {
+    font-size: 0.8rem;
+    line-height: 1.25;
+}
+[data-phone-table] .pool-controls .ui-slider-value {
+    grid-area: 1/2;
+}
+[data-phone-table] .pool-controls .ui-slider {
+    grid-row: 2;
+    grid-column: 1/-1;
+    min-height: clamp(1.7rem, 9dvh, 2.5rem);
+    touch-action: none;
+}
+[data-phone-table] .pool-controls > button {
+    min-height: clamp(2.5rem, 11dvh, 3.25rem);
+}
+[data-phone-table] .pool-control-hint {
+    margin-top: 0.25rem;
+}
+[data-phone-table] .pool-control-hint:not(:has(button)),
+[data-phone-table] .pool-control-hint p {
+    display: none;
+}
+[data-phone-table] .pool-control-hint button {
+    width: 100%;
+    min-height: 1.9rem;
+}
+@media (min-height: 360px) {
+    [data-phone-table] .pool-break-hint {
+        display: block;
+    }
+}
+@media (max-height: 360px) {
+    [data-phone-table] .pool-main {
+        gap: 0.2rem 0.35rem;
+    }
+    [data-phone-table] .pool-player {
+        padding: 0.17rem 0.32rem;
+    }
+    [data-phone-table] .pool-shot-panel {
+        padding: 0.28rem 0.45rem;
+    }
+    [data-phone-table] .pool-status .ui-text {
+        font-size: 0.73rem;
+    }
+    [data-phone-table] .pool-status .ui-text + .ui-text {
+        font-size: 0.68rem;
+    }
+    [data-phone-table] .pool-controls .ui-slider {
+        min-height: 1.65rem;
+    }
+    [data-phone-table] .pool-player-label p + p {
+        font-size: 0.62rem;
+    }
+    [data-phone-table] .pool-player-label p {
+        font-size: 0.72rem;
+    }
+    [data-phone-table] .lieng-player {
+        gap: 0.5cqh;
+    }
+    [data-phone-table] .lieng-player .lieng-card {
+        width: min(5.2cqw, 11.5cqh);
+    }
+    [data-phone-table] .lieng-hand .lieng-card {
+        width: min(12.2cqw, 20cqh);
+    }
+    [data-phone-table] .lieng-moves .ui-button {
+        flex-direction: row;
+        font-size: 0.79rem;
+    }
+}
+@media (max-height: 310px) {
+    [data-phone-table] .pool-score-balls {
+        display: none;
+    }
+    [data-phone-table] .pool-controls .ui-slider {
+        min-height: 1.55rem;
+    }
+    [data-phone-table] .pool-main > .ui-button {
+        min-height: 2rem;
+    }
+    [data-phone-table] .lieng-player-name svg,
+    [data-phone-table] .phom-seat strong svg {
+        display: none;
+    }
+    [data-phone-table] .lieng-player .lieng-card {
+        width: min(5cqw, 10cqh);
+    }
+}

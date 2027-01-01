@@ -102,20 +102,10 @@ function tablePoint(
     surface: HTMLDivElement,
     event: { clientX: number; clientY: number },
 ): Point {
-    // Read the corners so touch and mouse coordinates follow the portrait rotation.
-    const [origin, right, bottom] = Array.from(surface.children)
-        .slice(0, 3)
-        .map((corner) => corner.getBoundingClientRect());
-    const ax = right.x - origin.x,
-        ay = right.y - origin.y;
-    const bx = bottom.x - origin.x,
-        by = bottom.y - origin.y;
-    const x = event.clientX - origin.x,
-        y = event.clientY - origin.y;
-    const determinant = ax * by - ay * bx;
+    const rect = surface.getBoundingClientRect();
     return [
-        ((x * by - y * bx) / determinant) * 1000,
-        ((ax * y - ay * x) / determinant) * 500,
+        ((event.clientX - rect.left) / rect.width) * 1000,
+        ((event.clientY - rect.top) / rect.height) * 500,
     ];
 }
 
@@ -149,7 +139,6 @@ export function PoolTable({
     aiming,
     placement,
     placing,
-    horizontal,
     graphics,
     poses,
     onAim,
@@ -162,7 +151,6 @@ export function PoolTable({
     aiming: boolean;
     placement: Point | null;
     placing: boolean;
-    horizontal: boolean;
     graphics: GraphicsPreferences;
     poses?: BallPose[];
     onAim: (point: Point) => void;
@@ -306,10 +294,6 @@ export function PoolTable({
         };
     }, [aiming, placing, resetPointer]);
 
-    useEffect(() => {
-        resetPointer();
-    }, [horizontal, resetPointer]);
-
     return (
         <div
             className="pool-stage"
@@ -328,7 +312,6 @@ export function PoolTable({
                 className="pool-table"
                 data-aiming={aiming || undefined}
                 data-placing={placing || undefined}
-                data-horizontal={horizontal || undefined}
             >
                 <div className="pool-felt-frame">
                     <div
@@ -352,9 +335,6 @@ export function PoolTable({
                             if (pointer.current) event.preventDefault();
                         }}
                     >
-                        <i className="pool-plane-corner" aria-hidden="true" />
-                        <i className="pool-plane-corner" aria-hidden="true" />
-                        <i className="pool-plane-corner" aria-hidden="true" />
                         <div className="pool-head-line" aria-hidden="true" />
                         <i className="pool-spot" style={pointStyle(735, 250)} />
                         {pockets.map(([x, y]) => (
