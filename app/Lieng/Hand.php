@@ -12,7 +12,7 @@ use Illuminate\Validation\ValidationException;
  * @phpstan-import-type State from PhomHand as PhomState
  *
  * @phpstan-type Player array{id: ?int, name: string, bot: bool, botId?: string}
- * @phpstan-type Seat array{id: ?int, name: string, bot: bool, botId?: string, cards: array{int, int, int}, paid: int, folded: bool, acted: bool, action: ?string, allIn?: bool, stack?: int}
+ * @phpstan-type Seat array{id: ?int, name: string, bot: bool, botId?: string, cards: array{int, int, int}, paid: int, folded: bool, acted: bool, action: ?string, allIn?: bool, stack?: int, shoved?: bool, shoveRate?: float}
  * @phpstan-type State array{id: string, mode: string, stake: int, seats: list<Seat>, turn: int, dealer: int, price: int, version: int, winner: ?int, showdown: bool, deadline: ?int, cap?: int, walletBetting?: bool, nextAt?: int, botAt?: int, lastMove?: array{seat: int, action: string}}
  */
 final class Hand
@@ -48,9 +48,39 @@ final class Hand
         }
     }
 
-    /** @param list<Player> $players */
-    public static function deal(array $players, string $mode, int $stake, int $dealer): self
+    /** @param Player $player */
+    private static function seatKey(array $player): string
     {
+        return $player['bot'] ? 'bot:'.($player['botId'] ?? '') : 'user:'.($player['id'] ?? 'guest');
+    }
+
+    /**
+     * One decaying public statistic per returning player, never cards or results.
+     * Update only on a redeal, so a reconnect or a repeated move cannot count twice.
+     *
+     * @return array<string,float>
+     */
+    private function shoveRates(): array
+    {
+        $rates = [];
+        foreach ($this->state['seats'] as $seat) {
+            $rate = $seat['shoveRate'] ?? Computer::INITIAL_SHOVE_RATE;
+            $shoved = $seat['shoved'] ?? false;
+            // Forced antes and calls with the last chips are not voluntary raises.
+            if ($this->state['winner'] !== null && $seat['action'] !== null && ($shoved || $seat['action'] !== 'all-in')) {
+                $rate = 0.75 * $rate + ($shoved ? 0.25 : 0);
+            }
+            $rates[self::seatKey($seat)] = $rate;
+        }
+
+        return $rates;
+    }
+
+    /** @param list<Player> $players */
+    public static function deal(array $players, string $mode, int $stake, int $dealer, ?self $previous = null): self
+    {
+        $rates = $previous !== null && $previous->state['mode'] === $mode && $previous->state['stake'] === $stake
+            ? $previous->shoveRates() : [];
         $deck = Cards::deck();
         $ante = max(1, $stake);
         $seats = [];
@@ -58,6 +88,7 @@ final class Hand
             $seats[] = $player + [
                 'cards' => [$deck[$index], $deck[$index + count($players)], $deck[$index + 2 * count($players)]],
                 'paid' => $ante, 'folded' => false, 'acted' => false, 'action' => null,
+                'shoveRate' => $rates[self::seatKey($player)] ?? Computer::INITIAL_SHOVE_RATE,
             ];
         }
 
@@ -220,7 +251,8 @@ final class Hand
         }
 
         $current['paid'] += $amount;
-        if ($current['paid'] > $this->state['price']) {
+        $raised = $current['paid'] > $this->state['price'];
+        if ($raised) {
             $this->state['price'] = $current['paid'];
             foreach ($this->state['seats'] as &$player) {
                 $player['acted'] = false;
@@ -230,6 +262,7 @@ final class Hand
         $current['acted'] = true;
         $current['allIn'] = $action === 'all-in' || $usesAllFunds;
         $current['action'] = $this->allIn($current) ? 'all-in' : $action;
+        $current['shoved'] = $raised && $current['action'] === 'all-in';
         $current['folded'] = $action === 'fold';
         $this->state['seats'][$seat] = $current;
         $this->state['lastMove'] = ['seat' => $seat, 'action' => $current['action']];
@@ -358,10 +391,25 @@ final class Hand
             if ($index === $turn || $seat['folded']) {
                 continue;
             }
-            $opponents[] = [
+            $committed = $this->allIn($seat);
+            $opponent = [
                 'action' => $seat['action'],
-                'contest' => $this->allIn($seat) ? $pot(min($paid[$turn], $seat['paid'])) : $reachable,
+                'contest' => $committed ? $pot(min($paid[$turn], $seat['paid'])) : $reachable,
             ];
+            if ($seat['action'] === 'all-in') {
+                if ($seat['paid'] === max(1, $this->state['stake'])) {
+                    $opponent['action'] = 'ante';
+                } elseif (($seat['shoved'] ?? null) === false) {
+                    $opponent['action'] = 'call';
+                } elseif (isset($seat['shoveRate'])) {
+                    $opponent['shoveRate'] = $seat['shoveRate'];
+                }
+            }
+            // A short caller can only contest contributions up to its own stack.
+            if (! $committed && ($actions['call'] ?? 0) > 0 && $seat['paid'] < $paid[$turn]) {
+                $opponent['pending'] = $paid[$turn] - $seat['paid'];
+            }
+            $opponents[] = $opponent;
         }
 
         return new Computer($actor['cards'], $actions, $reachable, $opponents);

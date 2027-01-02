@@ -953,3 +953,54 @@ test('partial host offers leave the borrower waiting until fully funded and read
         ->and($player->refresh()->vietcoin_balance)->toBe(300);
     $this->assertDatabaseCount('vietcoin_transfers', 2);
 });
+
+test('a solo redeal counts a public shove only once across retries without revealing the read', function (int $stake) {
+    $this->freezeTime();
+    if ($stake) {
+        $this->actingAs(User::factory()->create());
+    }
+    $game = $this->postJson(route('games.lieng.start'), ['mode' => 'computer', 'stake' => $stake])->assertOk()->json('game');
+    $move = ['id' => $game['id'], 'version' => 0, 'action' => 'all-in', 'amount' => $game['actions']['all-in']];
+    $this->postJson(route('games.lieng.act'), $move)->assertOk()
+        ->assertJsonMissingPath('game.seats.0.shoved');
+    $this->postJson(route('games.lieng.act'), $move)->assertConflict();
+    $end = $this->postJson(route('games.lieng.act'), [
+        'id' => $game['id'], 'version' => 1, 'action' => 'computer', 'batch' => true,
+    ])->assertOk()->assertJsonMissingPath('frames.0.seats.0.shoveRate')->json('game');
+    expect($end['winner'])->not->toBeNull();
+    $this->travel(Hand::BETWEEN_SECONDS)->seconds();
+    $next = ['id' => $game['id'], 'version' => $end['version']];
+    $this->postJson(route('games.lieng.next'), $next)->assertOk()->assertJsonMissingPath('game.seats.0.shoveRate');
+    $this->postJson(route('games.lieng.next'), $next)->assertConflict();
+    expect(session('lieng.hand.seats.0.shoveRate'))->toBe(0.5);
+})->with([0, 100]);
+
+test('online Liêng keeps a public shove across sync and redeal without exposing the read', function () {
+    $this->freezeTime();
+    $host = User::factory()->create();
+    $route = 'games.lieng.rooms.';
+    $code = $this->actingAs($host)->postJson(route($route.'create'), [
+        'name' => 'Bàn Liêng', 'public' => false, 'stake' => 100,
+    ])->assertCreated()->json('code');
+    $this->postJson(route($route.'bots', $code), ['count' => 1])->assertOk();
+    $this->postJson(route($route.'ready', $code), ['ready' => true, 'stake' => 100])->assertOk();
+    $id = $this->postJson(route($route.'deal', $code))->assertOk()->json('game.id');
+    $room = LiengRoom::where('code', $code)->sole();
+    $s = $room->hand;
+    $s['dealer'] = $s['turn'] = 0;
+    unset($s['botAt']);
+    $room->update(['hand' => $s]);
+    $this->postJson(route($route.'move', $code), [
+        'id' => $id, 'version' => 0, 'action' => 'raise', 'amount' => 9900,
+    ])->assertOk()->assertJsonPath('game.seats.0.action', 'all-in');
+    $this->travel(1)->second();
+    $sync = route($route.'sync', $code);
+    $this->postJson($sync)->assertOk()->assertJsonPath('room.status', 'finished');
+    $this->travel(Hand::BETWEEN_SECONDS)->seconds();
+    // After a gap, one sync re-establishes presence before automatic dealing.
+    $this->postJson($sync)->assertOk()->assertJsonPath('room.status', 'finished');
+    $this->postJson($sync)->assertOk()->assertJsonPath('room.status', 'playing')->assertJsonMissingPath('game.seats.0.shoveRate');
+    $this->postJson($sync)->assertOk()->assertJsonMissingPath('game.seats.0.shoveRate');
+    expect($room->refresh()->hand['id'])->not->toBe($id)
+        ->and($room->hand['seats'][0]['shoveRate'])->toBe(0.5);
+});

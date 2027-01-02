@@ -56,7 +56,7 @@ test('a bot protects its side pot against a short stack and ignores folded oppon
 
     expect((new Hand($state))->computer())->toEqual(new Computer(
         [0, 7, 14], ['call' => 150, 'fold' => 0, 'raise' => 151, 'all-in' => 200], 700,
-        [['action' => 'all-in', 'contest' => 400], ['action' => 'raise', 'contest' => 700]],
+        [['action' => 'ante', 'contest' => 400], ['action' => 'raise', 'contest' => 700]],
     ));
 });
 
@@ -113,4 +113,93 @@ test('a strong hand can disguise its strength but does not check away its last c
     $last = new Computer([48, 49, 50], $moves, 200, [['action' => 'check', 'contest' => 200]]);
     expect($first->choose(new Randomizer(new Mt19937(5)))['action'])->toBe('check')
         ->and($last->choose(new Randomizer(new Mt19937(5)))['action'])->toBeIn(['raise', 'all-in']);
+});
+
+test('a seven-point hand can catch a repeated shove and does not panic after losses', function () {
+    $legal = ['call' => 400, 'all-in' => 400, 'fold' => 0];
+    $pick = function (array $cards, float $rate, float $focus) use ($legal) {
+        $bot = new Computer($cards, $legal, 1000, [['action' => 'all-in', 'contest' => 1000, 'shoveRate' => $rate]]);
+
+        return $bot->choose(new Randomizer(new Mt19937(42)), focus: $focus)['action'];
+    };
+    foreach ([0.0, 1.0] as $focus) {
+        expect($pick([1, 13, 35], 0.05, $focus))->toBe('fold')
+            ->and($pick([1, 13, 35], 0.95, $focus))->toBe('call')
+            ->and($pick([1, 9, 35], Computer::INITIAL_SHOVE_RATE, $focus))->toBe('fold')
+            ->and($pick([1, 9, 35], 0.95, $focus))->toBe('call')
+            ->and($pick([0, 1, 16], 0.95, $focus))->toBe('fold')
+            ->and($pick([48, 49, 50], 0.05, $focus))->toBe('call');
+    }
+});
+
+test('the public read follows the bettor across seats, decays and resets at another stake', function () {
+    $bettor = ['id' => 17, 'name' => 'Player', 'bot' => false];
+    $bot = GameBots::liengSeats(1)[0];
+    $players = [$bettor, $bot];
+    $previous = null;
+    foreach (range(1, 8) as $round) {
+        $hand = Hand::deal($players, 'online', 100, 0, $previous);
+        $hand->startWalletTurns([], [$bot['botId'] => 500]);
+        $hand->play(0, $round % 2 ? 'all-in' : 'raise', 400, [17 => 400]);
+        $hand->play(1, 'fold');
+        $previous = Hand::restore($hand->store());
+    }
+    $hand = Hand::deal([$bot, $bettor], 'online', 100, 1, $previous);
+    $rate = $hand->store()['seats'][1]['shoveRate'];
+    expect($rate)->toBeGreaterThan(0.9)
+        ->and($hand->store()['seats'][0]['shoveRate'])->toBeLessThan(0.1)
+        ->and($hand->view(0)['seats'][1])->not->toHaveKeys(['shoveRate', 'shoved']);
+    $hand->play(1, 'check');
+    $hand->play(0, 'check');
+    $again = Hand::deal($players, 'online', 100, 0, $hand);
+    expect($again->store()['seats'][0]['shoveRate'])->toBeLessThan($rate)
+        ->and(Hand::deal($players, 'online', 200, 0, $hand)->store()['seats'][0]['shoveRate'])->toBe(Computer::INITIAL_SHOVE_RATE)
+        ->and(Hand::deal([['id' => 18] + $bettor, $bot], 'online', 100, 0, $hand)->store()['seats'][0]['shoveRate'])->toBe(Computer::INITIAL_SHOVE_RATE);
+});
+
+test('a forced ante and an all-in call are not evidence of a shove', function () {
+    $players = [
+        ['id' => 1, 'bot' => false, 'name' => 'First'],
+        ['id' => 2, 'bot' => false, 'name' => 'Short'],
+        ['id' => 3, 'bot' => false, 'name' => 'Forced'],
+        ...GameBots::liengSeats(1),
+    ];
+    $hand = Hand::deal($players, 'online', 100, 0);
+    $hand->startWalletTurns([3], ['lieng-1' => 500]);
+    $hand->play(0, 'all-in', 4900, [1 => 4900, 2 => 200]);
+    $hand->play(1, 'all-in', 200, [2 => 200]);
+    $s = $hand->store();
+    $expected = new Computer($s['seats'][3]['cards'], ['call' => 400, 'fold' => 0, 'all-in' => 400], 1400, [
+        ['action' => 'all-in', 'contest' => 1400, 'shoveRate' => Computer::INITIAL_SHOVE_RATE],
+        ['action' => 'call', 'contest' => 1000],
+        ['action' => 'ante', 'contest' => 400],
+    ]);
+    expect($hand->computer())->toEqual($expected)
+        ->and($hand->view(3)['seats'][1]['action'])->toBe('all-in');
+    $hand->play(3, 'call');
+    $next = Hand::deal($players, 'online', 100, 2, $hand);
+    $seats = $next->store()['seats'];
+    expect($seats[0]['shoveRate'])->toBeGreaterThan(Computer::INITIAL_SHOVE_RATE);
+    foreach ([1, 2, 3] as $index) {
+        expect($seats[$index]['shoveRate'])->toBe(Computer::INITIAL_SHOVE_RATE);
+    }
+});
+
+test('the decision projects only reachable public bets and ignores private cards after a shove', function () {
+    $players = [['id' => 41, 'name' => 'Player', 'bot' => false], ...GameBots::liengSeats(5)];
+    $hand = Hand::deal($players, 'computer', 100, 0);
+    $hand->startWalletTurns([], array_fill_keys(array_column($players, 'botId'), 500));
+    $hand->play(0, 'all-in', 4900, [41 => 4900]);
+    $state = $hand->store();
+    $state['seats'][0]['shoveRate'] = 0.95;
+    $state['seats'][1]['cards'] = [0, 16, 32];
+    $opponents = [['action' => 'all-in', 'contest' => 1400, 'shoveRate' => 0.95],
+        ...array_fill(0, 4, ['action' => null, 'contest' => 1400, 'pending' => 400])];
+    $bot = (new Hand($state))->computer();
+    expect($bot)->toEqual(new Computer([0, 16, 32], ['call' => 400, 'fold' => 0, 'all-in' => 400], 1400, $opponents));
+    $state['seats'][0]['cards'] = [48, 49, 50];
+    $state['seats'][0]['paid'] = $state['price'] = 500;
+    $state['seats'][3]['stack'] = 10000;
+    expect((new Hand($state))->computer())->toEqual($bot)
+        ->and($bot->choose(new Randomizer(new Mt19937(42)))['action'])->toBe('call');
 });

@@ -108,7 +108,9 @@ final class LiengController extends Controller
                 ['id' => $user?->id, 'name' => $user->name ?? 'Bạn', 'bot' => false],
                 ...VietcoinAccountant::cardSeats($this->capacity() - 1, $this->game(), $stake, $prior['id'] ?? null, array_column($prior['seats'] ?? [], 'botId')),
             ];
-            $hand = $this->phom() ? PhomHand::deal($players, 'computer', $stake, $dealer) : Hand::deal($players, 'computer', $stake, $dealer);
+            $hand = $this->phom()
+                ? PhomHand::deal($players, 'computer', $stake, $dealer)
+                : Hand::deal($players, 'computer', $stake, $dealer, $previous instanceof Hand ? $previous : null);
             if ($user !== null && ! $this->wallet->holdLieng($hand, [$user->id], previous: $previous?->store()['id'])) {
                 throw ValidationException::withMessages(['stake' => 'Số dư hiện không đủ mức cọc. Hãy chọn mức cọc thấp hơn.']);
             }

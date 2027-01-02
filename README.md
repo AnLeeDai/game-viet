@@ -53,6 +53,8 @@ Trang quản trị và sổ giao dịch tự cập nhật khi PostgreSQL báo c�
 
 Liêng chỉ chơi **Theo ví**. Người chơi dùng số dư khả dụng. Mỗi máy dùng số tiền riêng đã được kế toán giữ cho ván đó, trong hạn mức chung của máy ở tất cả các bàn. Người chơi có thể kéo từng lá để nặn bài, chạm để lật hoặc chọn **Mở hết**. Cách xem bài chỉ ảnh hưởng giao diện của chính người chơi.
 
+Máy Liêng chỉ dùng bài của mình và thông tin công khai trên bàn. Qua các ván liên tiếp cùng mức cọc, máy ước tính mức độ thường xuyên từng người tất tay để tố. Tất tay vì vừa đủ cọc hoặc chỉ đủ theo cược không được tính là tố. Thói quen cũ giảm dần ảnh hưởng khi người chơi đổi cách đánh. Khi rời bàn hoặc đổi cọc, chỉ số này được đặt lại. Máy không lưu lịch sử bài đối thủ.
+
 Khi thiếu cọc tại phòng Liêng hoặc Phỏm, vào **Menu → Vay tiền** để chọn người cho vay và nhập số Vietcoin. Chủ phòng cũng có thể đề nghị một số tiền tùy chọn. Hai bên phải đồng ý trước khi chuyển. Nếu số tiền còn thiếu thay đổi, đề nghị cũ mất hiệu lực. Sau khi giải ngân, người vay phải xác nhận sẵn sàng trước khi bàn chia tiếp. Ở Liêng, nếu toàn bộ số dư chỉ vừa đủ cọc thì người chơi sẽ tất tay khi bắt đầu ván.
 
 ## Bàn Phỏm
@@ -71,7 +73,7 @@ Phỏm dùng chung hạ tầng phòng, vay và quyết toán với Liêng. Cột
 
 Ví và trang quản trị cộng tiền vào, tiền ra từ toàn bộ sao kê, bao gồm tiền giữ và hoàn cược. Các khoản cấp, giữ, quyết toán, vay, trả và chuyển tiền đi qua `VietcoinAccountant`. PostgreSQL đối chiếu số dư và các bút toán trước khi chốt giao dịch.
 
-Trong mục **Xem 17 máy**, thành tích chỉ tính trên ván có cược đã quyết toán. Máy cờ và bi-a dùng kết quả thắng, hòa, thua. Máy Liêng và Phỏm tính theo lãi hoặc lỗ của từng ghế kể từ khi bật thống kê. Sau 10 ván, hệ thống xếp loại dựa trên thành tích so với mức kỳ vọng theo số ghế. Đây là chỉ số nội bộ. Khi phong độ giảm, máy cờ ưu tiên tìm sâu một phương án, máy bi-a tăng trọng số phòng thủ và máy Liêng giảm tần suất tố thử. Máy Phỏm tăng trọng số rủi ro khi chọn lá đánh, dựa trên bài của mình và những lá công khai. Máy chỉ nhận hệ số điều chỉnh của chính mình.
+Trong mục **Xem 17 máy**, thành tích chỉ tính trên ván có cược đã quyết toán. Máy cờ và bi-a dùng kết quả thắng, hòa, thua. Máy Liêng và Phỏm tính theo lãi hoặc lỗ của từng ghế kể từ khi bật thống kê. Sau 10 ván, hệ thống xếp loại dựa trên thành tích so với mức kỳ vọng theo số ghế. Đây là chỉ số nội bộ. Khi phong độ giảm, máy cờ ưu tiên tìm sâu một phương án, máy bi-a tăng trọng số phòng thủ và máy Liêng ưu tiên tố thử khi những người trước đã xem bài và chưa ai tố. Máy Phỏm tăng trọng số rủi ro khi chọn lá đánh, dựa trên bài của mình và những lá công khai. Máy chỉ nhận hệ số điều chỉnh của chính mình.
 
 ## Triển khai từ GitHub lên Render Free
 
