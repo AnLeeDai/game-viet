@@ -198,8 +198,8 @@ export function VietcoinMatchNotice({
     if (guestReward && !user) {
         return (
             <div className="vietcoin-notice" role="status">
-                <Text weight="bold" className="portal-inline-icon">
-                    <Gift size={17} aria-hidden="true" /> Bạn thắng ·{' '}
+                <Text weight="bold" size="sm" className="portal-inline-icon">
+                    <Gift size={17} aria-hidden="true" /> Thưởng{' '}
                     {coinAmount(guestReward)}
                 </Text>
                 <Button asChild size="sm" icon={Wallet}>

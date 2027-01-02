@@ -498,10 +498,14 @@ export default function Lieng(props: Props) {
                   id: game.id,
                   outcome: game.result.outcome,
                   reason: game.phom
-                      ? game.seats[game.winner].name +
-                        (game.phom.u ? ' ù' : ' về nhất') +
-                        ' · Bạn hạng ' +
-                        game.phom.details[game.viewer].place +
+                      ? (game.winner === game.viewer
+                            ? game.phom.u
+                                ? 'Bạn ù'
+                                : 'Bạn về nhất'
+                            : game.seats[game.winner].name +
+                              (game.phom.u ? ' ù' : ' về nhất') +
+                              ' · Bạn hạng ' +
+                              game.phom.details[game.viewer].place) +
                         ' · ' +
                         game.seats[game.viewer].rank
                       : game.winner !== game.viewer &&
