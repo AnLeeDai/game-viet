@@ -109,10 +109,8 @@ export function LiengRoomControls({
                 </Text>
                 <Text size="sm" weight="semibold">
                     {room.phom
-                        ? 'Không giữ cọc đầu ván · Ăn chốt thanh toán ngay'
-                        : room.balanced
-                          ? 'Cân bằng · Tối đa 3 lần cọc mỗi ghế'
-                          : 'Theo ví · Mỗi ghế dùng số dư khả dụng'}
+                        ? 'Ăn bài trả ngay 1, 2, 3 cọc theo thứ tự · Ăn chốt thêm 1 cọc'
+                        : 'Theo ví · Mỗi ghế dùng số dư khả dụng'}
                 </Text>
                 {room.funding.resumeLoan && room.funding.missing === 0 ? (
                     <Stack gap="sm">

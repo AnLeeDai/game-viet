@@ -29,7 +29,7 @@ test('a late account or room poll cannot overwrite a newer session', function (s
     $row->delete();
     $handler->write($id, 'stale');
     expect($row->exists())->toBeFalse();
-})->with(['session.account', 'games.chess.rooms.sync', 'games.lieng.rooms.sync']);
+})->with(['session.account', 'games.chess.rooms.sync', 'games.lieng.rooms.sync', 'vietcoin.heartbeat']);
 
 test('new sessions skip the lookup but rotations and ordinary game actions still save state', function () {
     $handler = Session::driver('database')->getHandler();

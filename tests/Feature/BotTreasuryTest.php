@@ -23,7 +23,7 @@ function treasuryPlayer(): User
 
 function fundedHand(User $player, int $stake, ?string $previous = null): Hand
 {
-    $hand = Hand::deal([['id' => $player->id, 'name' => $player->name, 'bot' => false], ...GameBots::liengSeats(1)], 'computer', $stake, 0, walletBetting: true, balanced: true);
+    $hand = Hand::deal([['id' => $player->id, 'name' => $player->name, 'bot' => false], ...GameBots::liengSeats(1)], 'computer', $stake, 0);
     DB::transaction(fn () => expect(app(Vietcoin::class)->holdLieng($hand, [$player->id], previous: $previous))->toBeTrue());
 
     return $hand;
@@ -43,7 +43,7 @@ test('a grant is shared across hands, late exits are ignored and the scheduler s
     $second = $next->store()['id'];
     $wallet->exitSolo($player->id, $first);
     $this->assertDatabaseCount('bot_funds', 1);
-    $this->assertDatabaseHas('bot_funds', ['match_id' => $second, 'balance' => 300, 'held' => 300, 'collect_requested' => false]);
+    $this->assertDatabaseHas('bot_funds', ['match_id' => $second, 'balance' => 0, 'held' => 600, 'collect_requested' => false]);
     $next->play(0, 'fold');
     $wallet->finishLieng($next);
     $this->travel(4)->minutes();
@@ -80,16 +80,16 @@ test('admin sees profits and losses separately across tables of one bot and afte
                     && $bot['profit'] === $profit && $bot['loss'] === $loss;
             }));
     };
-    $check(0, 0, 0, 0, 540);
+    $check(0, 0, 0, 0, 900);
     $a->play(0, 'fold');
     $b->leave(1);
     $wallet->finishLieng($a);
     $wallet->finishLieng($b);
     $check(100, 80, 0, 0, 0);
 
-    // Reusing funds and topping up the losing table cannot change its result.
+    // Reusing the remaining funds on the losing table cannot change its result.
     $next = fundedHand($winner, 80, $b->store()['id']);
-    $check(100, 80, 0, 0, 240);
+    $check(100, 80, 0, 0, 320);
     $next->leave(1);
     $wallet->finishLieng($next);
     VietcoinAccountant::collectBots($a->store()['id']);
@@ -112,7 +112,7 @@ test('all tables of a bot share one limit which follows performance without chan
         BotPerformance::record(['lieng-1' => 1], 2);
     }
     fundedHand($b, 380);
-    $this->assertDatabaseHas('bot_entries', ['kind' => 'lock', 'held_after' => 1140, 'limit_bps' => 400, 'credit_limit' => 1900]);
+    $this->assertDatabaseHas('bot_entries', ['kind' => 'lock', 'held_after' => 1900, 'limit_bps' => 400, 'credit_limit' => 1900]);
     expect(VietcoinAccountant::funding($admin->refresh())['exposure']['lieng-1'])->toBe(2400);
     expect(fn () => fundedHand($a, 1))->toThrow(ValidationException::class);
     expect(array_map(VietcoinAccountant::rate(...), ['Cần cải thiện', 'Đang đánh giá', 'Ổn định', 'Giỏi', 'Cao thủ']))->toBe([50, 100, 100, 200, 400]);
@@ -125,9 +125,9 @@ test('an active departure waits for the hand and the ledger pairs each individua
     $hand = fundedHand($player, 100);
     $match = $hand->store()['id'];
     $this->actingAs($other)->postJson(route('vietcoin.exit-solo'), ['id' => $match])->assertNoContent();
-    $this->assertDatabaseHas('bot_funds', ['match_id' => $match, 'held' => 300, 'collect_requested' => false]);
+    $this->assertDatabaseHas('bot_funds', ['match_id' => $match, 'held' => 500, 'collect_requested' => false]);
     VietcoinAccountant::collectBots($match);
-    $this->assertDatabaseHas('bot_funds', ['match_id' => $match, 'held' => 300, 'collect_requested' => true]);
+    $this->assertDatabaseHas('bot_funds', ['match_id' => $match, 'held' => 500, 'collect_requested' => true]);
     $hand->play(0, 'fold');
     app(Vietcoin::class)->finishLieng($hand);
     expect($admin->refresh()->vietcoin_balance)->toBe(Vietcoin::ADMIN_OPENING_BALANCE + 100);
@@ -223,7 +223,7 @@ test('wallet Liêng uses the full funded balance, replaces a broke seat between 
     $player = treasuryPlayer();
     $wallet = app(Vietcoin::class);
     $deal = function (?string $previous = null) use ($player, $wallet) {
-        $hand = Hand::deal([['id' => $player->id, 'name' => 'A', 'bot' => false], ...VietcoinAccountant::cardSeats(1, 'lieng', 100, $previous, ['lieng-1'])], 'computer', 100, 1, walletBetting: true);
+        $hand = Hand::deal([['id' => $player->id, 'name' => 'A', 'bot' => false], ...VietcoinAccountant::cardSeats(1, 'lieng', 100, $previous, ['lieng-1'])], 'computer', 100, 1);
         DB::transaction(fn () => $wallet->holdLieng($hand, [$player->id], previous: $previous));
 
         return $hand;

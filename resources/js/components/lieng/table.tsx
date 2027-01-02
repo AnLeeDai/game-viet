@@ -397,10 +397,6 @@ export function LiengTable({
                             <div>
                                 <Text as="span" size="sm">
                                     Tổng cược
-                                    {game.stake > 0 &&
-                                        (game.balanced
-                                            ? ' · Cân bằng'
-                                            : ' · Theo ví')}
                                 </Text>
                                 <Text weight="bold">{balanceText}</Text>
                             </div>

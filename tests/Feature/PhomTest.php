@@ -25,15 +25,28 @@ function phomState(): array
     return $hand->store();
 }
 
-test('Phỏm optimizes overlapping melds, keeps separate captures and extends runs in either direction', function () {
+test('Phỏm optimizes overlapping melds and keeps each capture in a separate meld', function () {
     expect(Melds::best([0, 4, 8, 9, 10, 11, 21])['dead'])->toBe([21])
         ->and(Melds::best([0, 4, 8], [0, 4]))->toBeNull()
         ->and(Melds::best([0, 4, 8, 9, 10], [0, 9]))->toBeNull()
         ->and(Melds::best([44, 48, 0])['score'])->toBe(26)
         ->and(Melds::best([0, 4, 8, 25, 26, 27, 49, 50, 51], [8, 25, 51])['score'])->toBe(0);
-    $layout = Melds::best([4, 8, 24, 28, 41, 42, 43], [], [10 => [12, 16, 20]]);
-    expect($layout['dead'])->toBe([])->and($layout['sent'][10])->toEqualCanonicalizing([4, 8, 24, 28]);
-    expect(Melds::best([4, 8], [], [[12, 16, 20]])['sent'])->toBe([]);
+    expect(Melds::best([4, 8, 24, 28, 41, 42, 43])['dead'])->toBe([4, 8, 24, 28]);
+});
+
+test('laid melds cannot absorb another seat’s deadwood or cause a false ù', function () {
+    $s = phomState();
+    $s['turn'] = 1;
+    $s['laid'] = [0];
+    $s['seats'][0]['cards'] = [12, 16, 20, 31, 33, 39, 40, 44, 50];
+    $s['seats'][0]['layout'] = Melds::best($s['seats'][0]['cards']);
+    $s['seats'][1]['cards'] = [4, 8, 24, 28, 41, 42, 43, 45, 46, 47];
+    $s['seats'][1]['discards'] = [0, 2, 3];
+    $hand = new Hand($s);
+    $hand->play(1, 'discard', 4);
+    expect($hand->store()['seats'][1]['layout']['dead'])->toBe([8, 24, 28])
+        ->and($hand->store()['winner'])->toBeNull()
+        ->and($hand->view(1)['phom']['details'][1])->not->toHaveKey('sent');
 });
 
 test('Phỏm refuses illegal takes, foreign cards, broken captured melds and out of turn play', function () {
@@ -45,7 +58,9 @@ test('Phỏm refuses illegal takes, foreign cards, broken captured melds and out
     $hand = new Hand($s);
     expect(fn () => $hand->play(0, 'draw', null))->toThrow(ValidationException::class);
     expect($hand->view(1)['phom']['canTake'])->toBeTrue()
-        ->and($hand->view(2)['phom']['canTake'])->toBeFalse();
+        ->and($hand->view(1)['phom']['takeUnits'])->toBe(1)
+        ->and($hand->view(2)['phom']['canTake'])->toBeFalse()
+        ->and($hand->view(2)['phom']['takeUnits'])->toBeNull();
     $hand->play(1, 'take', null);
     expect($hand->view(1)['phom']['discardable'])->not->toContain(0, 4, 8);
     foreach ([4, 8, 33] as $bad) {
@@ -80,7 +95,7 @@ test('Phỏm ranks by deadwood, earlier lay wins a tie and móm comes last', fun
     $s = phomState();
     $s['laid'] = [1, 0, 2, 3];
     foreach ([0, 1, 2, 3] as $i) {
-        $s['seats'][$i]['layout'] = ['melds' => $i === 3 ? [] : [[0, 4, 8]], 'score' => [9, 9, 18, 8][$i], 'sent' => [], 'dead' => [31]];
+        $s['seats'][$i]['layout'] = ['melds' => $i === 3 ? [] : [[0, 4, 8]], 'score' => [9, 9, 18, 8][$i], 'dead' => [31]];
     }
     $hand = new Hand($s);
     $hand->finishDepartedTable();
@@ -91,8 +106,8 @@ test('Phỏm ranks by deadwood, earlier lay wins a tie and móm comes last', fun
     $s['captures'][] = ['from' => 2, 'to' => 3, 'card' => 9, 'last' => true];
     $totals = Settlement::calculate($s);
     expect($totals['sources'][1])->toBe([0 => 100, 2 => 200, 3 => 300])
-        ->and($totals['sources'][3])->toBe([2 => 100])
-        ->and($totals['debits'])->toBe([100, 0, 300, 300])
+        ->and($totals['sources'][3])->toBe([2 => 200])
+        ->and($totals['debits'])->toBe([100, 0, 400, 300])
         ->and(array_sum($totals['awards']))->toBe(array_sum($totals['debits']));
 });
 
@@ -113,8 +128,8 @@ test('Phỏm ù costs five stakes per opponent and đền replaces all three cha
     $hand->play(1, 'take', null);
     expect($hand->store()['winner'])->toBe(1)->and($hand->store()['u'])->toBeTrue()
         ->and($hand->store()['liable'])->toBe($case === 'normal' ? null : 0)
-        ->and($hand->settlement()['awards'])->toBe([0, 1500, 0, 0])
-        ->and($hand->settlement()['debits'])->toBe($case === 'normal' ? [500, 0, 500, 500] : [1500, 0, 0, 0]);
+        ->and($hand->settlement()['awards'])->toBe([0, $case === 'normal' ? 1600 : 1500, 0, 0])
+        ->and($hand->settlement()['debits'])->toBe($case === 'normal' ? [600, 0, 500, 500] : [1500, 0, 0, 0]);
 })->with(['normal', 'chot', 'three']);
 
 test('a complete Phỏm game charges only earned payments and balances the shared bot wallet once', function () {
@@ -161,7 +176,7 @@ test('four real wallets are credited separately for each payer and cannot settle
     $s = phomState();
     foreach ($users as $i => $user) {
         $s['seats'][$i]['id'] = $user->id;
-        $s['seats'][$i]['layout'] = ['melds' => [[0, 4, 8]], 'dead' => [9], 'score' => 10 + $i, 'sent' => []];
+        $s['seats'][$i]['layout'] = ['melds' => [[0, 4, 8]], 'dead' => [9], 'score' => 10 + $i];
     }
     $s['captures'][] = ['from' => 2, 'to' => 3, 'card' => 9, 'last' => true];
     $hand = new Hand($s);
@@ -172,7 +187,7 @@ test('four real wallets are credited separately for each payer and cannot settle
         $wallet->finishLieng($hand);
         $wallet->finishLieng($hand);
     });
-    expect(User::orderBy('id')->pluck('vietcoin_balance')->all())->toBe([10600, 9900, 9700, 9800])
+    expect(User::orderBy('id')->pluck('vietcoin_balance')->all())->toBe([10600, 9900, 9600, 9900])
         ->and(VietcoinEntry::where('kind', 'win')->where('user_id', $users[0]->id)->get()->pluck('counterparty.userId')->all())->toEqualCanonicalizing(array_slice($users->modelKeys(), 1))
         ->and(app(VietcoinAccountant::class)->audit()['findings'])->toBe([]);
 });
@@ -236,8 +251,8 @@ test('an expired human-only Phỏm table preserves completed transfers and charg
     $this->travel(91)->seconds();
     DB::transaction(fn () => app(Rooms::class)->tick($room->fresh()));
     $this->assertDatabaseCount('lieng_rooms', 0);
-    expect($a->refresh()->vietcoin_balance)->toBe($chot ? 9900 : 10000)
-        ->and($b->refresh()->vietcoin_balance)->toBe($chot ? 10100 : 10000)
+    expect($a->refresh()->vietcoin_balance)->toBe($chot ? 9800 : 10000)
+        ->and($b->refresh()->vietcoin_balance)->toBe($chot ? 10200 : 10000)
         ->and(LiengWager::where('status', 'held')->count())->toBe(0)
         ->and(VietcoinEntry::count())->toBe($chot ? 2 : 0)
         ->and(app(VietcoinAccountant::class)->audit()['findings'])->toBe([]);
@@ -284,12 +299,12 @@ test('a live chốt posts to both wallets once, survives reconnect and counts to
     });
     if (! $immediate) {
         expect($hand->nextAt())->toBeNull()
-            ->and(User::orderBy('id')->pluck('vietcoin_balance')->all())->toBe([9900, 10100, 10000, 10000])
+            ->and(User::orderBy('id')->pluck('vietcoin_balance')->all())->toBe([9800, 10200, 10000, 10000])
             ->and(app(VietcoinAccountant::class)->audit()['findings'])->toBe([]);
         $hand = new Hand($hand->store());
         DB::transaction(fn () => $wallet->syncPhom($hand));
         expect(VietcoinEntry::count())->toBe(2)
-            ->and($hand->view(1)['phom']['payments'][0]['amount'])->toBe(100);
+            ->and($hand->view(1)['phom']['payments'][0]['amount'])->toBe(200);
         $s = $hand->store();
         $s['seats'][1]['cards'] = [0, 4, 8, 24, 25, 26, 36, 37, 38, 51];
         $hand = new Hand($s);
@@ -300,7 +315,7 @@ test('a live chốt posts to both wallets once, survives reconnect and counts to
         $wallet->finishLieng($hand);
     });
     expect($hand->view(1)['result']['net'])->toBe(1500)
-        ->and(array_column($hand->view(1)['phom']['payments'], 'amount'))->toBe([100, 1400])
+        ->and(array_column($hand->view(1)['phom']['payments'], 'amount'))->toBe([200, 1300])
         ->and(User::orderBy('id')->pluck('vietcoin_balance')->all())->toBe([8500, 11500, 10000, 10000])
         ->and((int) VietcoinEntry::where('kind', 'phom_loss')->sum('delta'))->toBe(-1500)
         ->and((int) VietcoinEntry::where('kind', 'win')->sum('delta'))->toBe(1500)
@@ -349,13 +364,13 @@ test('the accountant pays chốt during a bot hand and uses only the original fi
     $s['captures'][] = ['from' => $payer, 'to' => $other, 'card' => 8, 'last' => true];
     $hand = new Hand($s);
     DB::transaction(fn () => $wallet->syncPhom($hand));
-    expect($human->refresh()->vietcoin_balance)->toBe($botPays ? 10100 : 9900)
+    expect($human->refresh()->vietcoin_balance)->toBe($botPays ? 10200 : 9800)
         ->and(app(VietcoinAccountant::class)->audit()['findings'])->toBe([]);
     $hand->leave($payer);
     DB::transaction(fn () => $wallet->finishLieng($hand));
     VietcoinAccountant::collectBots($s['id']);
-    expect($human->refresh()->vietcoin_balance)->toBe($botPays ? 10500 : 9500)
-        ->and($admin->refresh()->vietcoin_balance)->toBe(Vietcoin::ADMIN_OPENING_BALANCE + ($botPays ? -500 : 500))
+    expect($human->refresh()->vietcoin_balance)->toBe($botPays ? 10500 : 9400)
+        ->and($admin->refresh()->vietcoin_balance)->toBe(Vietcoin::ADMIN_OPENING_BALANCE + ($botPays ? -500 : 600))
         ->and(app(VietcoinAccountant::class)->audit()['findings'])->toBe([]);
 })->with([true, false]);
 
@@ -407,8 +422,8 @@ test('a Phỏm bot can pay only its five stakes on đền and its replacement do
     DB::transaction(fn () => $wallet->finishLieng($hand));
     DB::transaction(fn () => $wallet->finishLieng($hand));
     $seats = VietcoinAccountant::cardSeats(3, 'phom', 100, $s['id'], array_column($bots, 'botId'));
-    expect(array_column($hand->settlement()['payments'], 'amount'))->toBe([100, 400])
-        ->and($hand->settlement()['payments'][1]['due'])->toBe(1400)
+    expect(array_column($hand->settlement()['payments'], 'amount'))->toBe([200, 300])
+        ->and($hand->settlement()['payments'][1]['due'])->toBe(1300)
         ->and($admin->refresh()->vietcoin_balance)->toBe(Vietcoin::ADMIN_OPENING_BALANCE - 1500)
         ->and($player->refresh()->vietcoin_balance)->toBe(10500)
         ->and($seats[0]['botId'])->not->toBe($bots[0]['botId'])
@@ -418,4 +433,202 @@ test('a Phỏm bot can pay only its five stakes on đền and its replacement do
     expect($admin->refresh()->vietcoin_balance)->toBe(Vietcoin::ADMIN_OPENING_BALANCE - 500)
         ->and(app(VietcoinAccountant::class)->audit()['findings'])->toBe([]);
     DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+});
+
+test('Phỏm gives every seat equal turns without drawing past the stock', function (int $count, int $expected) {
+    $players = array_map(fn ($i) => ['id' => $i, 'bot' => false, 'name' => "P$i"], range(1, $count));
+    do {
+        $s = Hand::deal($players, 'online', 100, 1)->store();
+    } while ($s['winner'] !== null);
+    expect($s['rounds'])->toBe($count === 3 ? 9 : $expected);
+    // Disjoint hands with no meld, even if one new card is drawn.
+    $remaining = range(0, 51);
+    foreach ($players as $i => $_) {
+        $cards = array_map(fn ($rank) => 4 * $rank + ($rank + $i) % 4, range(0, 8));
+        $s['seats'][$i]['cards'] = $cards;
+        $remaining = array_values(array_diff($remaining, $cards));
+    }
+    $s['seats'][1]['cards'][] = array_pop($remaining);
+    $s['stock'] = $remaining;
+    $hand = new Hand($s);
+    $hand->play(1, 'discard', $s['seats'][1]['cards'][9]);
+    for ($i = 1; $i < $count * $expected; $i++) {
+        $seat = $hand->store()['turn'];
+        expect($seat)->toBe(($i + 1) % $count)
+            ->and($hand->view($seat)['phom']['canDraw'])->toBeTrue();
+        $hand->play($seat, 'draw', null);
+        $hand->play($seat, 'discard', $hand->store()['picked']);
+    }
+    expect($hand->store()['winner'])->toBe(1)
+        ->and($hand->view(0)['phom']['rounds'])->toBe($expected)
+        ->and(array_map('count', array_column($hand->store()['seats'], 'discards')))->toBe(array_fill(0, $count, $expected))
+        ->and(count($hand->store()['stock']))->toBe($count === 3 ? 1 : 0);
+})->with([[2, 17], [3, 8], [4, 4]]);
+
+test('the ninth round needs enough stock for everyone and a late chốt only adds its surcharge', function (bool $enough) {
+    $s = phomState();
+    $s['seats'] = array_slice($s['seats'], 0, 3);
+    $s['rounds'] = 9;
+    $s['turn'] = 2;
+    $s['stock'] = $enough ? [25, 27, 40] : [25, 27];
+    $s['seats'][0]['cards'] = [1, 6, 11, 12, 17, 22, 31, 32, 37];
+    $s['seats'][1]['cards'] = [0, 4, 8, 13, 18, 23, 30, 35, 41];
+    $s['seats'][1]['taken'] = [8];
+    $s['seats'][2]['cards'] = [2, 7, 9, 14, 19, 20, 24, 29, 34, 51];
+    $s['seats'][0]['discards'] = [3, 5, 10, 15, 16, 21, 26, 8];
+    $s['seats'][1]['discards'] = [28, 33, 36, 38, 39, 42, 43, 44];
+    $s['seats'][2]['discards'] = [45, 46, 47, 48, 49, 50, 40];
+    if ($enough) {
+        // A second capture leaves a third draw in the stock.
+        $s['seats'][2]['discards'][6] = 1;
+        $s['seats'][0]['cards'][1] = 5;
+        $s['seats'][0]['discards'][1] = 6;
+        $s['seats'][0]['cards'][2] = 9;
+        $s['seats'][2]['cards'][2] = 11;
+        $s['seats'][0]['taken'] = [1];
+        $s['captures'][] = ['from' => 2, 'to' => 0, 'card' => 1, 'last' => false, 'round' => 7];
+    }
+    $s['captures'][] = ['from' => 0, 'to' => 1, 'card' => 8, 'last' => false, 'round' => 8];
+    $s['posted'] = Settlement::charges($s);
+    $hand = new Hand($s);
+    $hand->play(2, 'discard', 51);
+    if ($enough) {
+        expect($hand->store()['winner'])->toBeNull()
+            ->and($hand->view(0)['phom']['payments'])->toHaveCount(2);
+        for ($seat = 0; $seat < 3; $seat++) {
+            $hand->play($seat, 'draw', null);
+            $hand->play($seat, 'discard', $hand->store()['picked']);
+        }
+    } else {
+        expect($hand->settlement()['payments'][1])->toMatchArray(['from' => 0, 'to' => 1, 'amount' => 100, 'reason' => 'Bổ sung ăn chốt']);
+    }
+    expect($hand->store()['winner'])->not->toBeNull()
+        ->and($hand->view(1)['phom']['rounds'])->toBe($enough ? 9 : 8)
+        ->and($hand->store()['laid'])->toBe([0, 1, 2]);
+})->with([false, true]);
+
+test('an online first capture credits the wallet before the next discard and a repeated request cannot pay twice', function () {
+    $this->freezeTime();
+    [$payer, $recipient] = User::factory()->count(2)->create();
+    $prefix = 'games.phom.rooms.';
+    $code = $this->actingAs($payer)->postJson(route($prefix.'create'), ['name' => 'Bàn ăn bài', 'public' => true, 'stake' => 100])->assertCreated()->json('code');
+    $this->actingAs($recipient)->postJson(route($prefix.'join'), ['code' => $code, 'stake' => 100])->assertOk();
+    $room = LiengRoom::where('code', $code)->firstOrFail();
+    $s = phomState();
+    $s['rounds'] = 17;
+    $s['seats'] = array_slice($s['seats'], 0, 2);
+    $s['seats'][0]['id'] = $payer->id;
+    $s['seats'][1]['id'] = $recipient->id;
+    $s['turn'] = 1;
+    $s['from'] = 0;
+    $s['top'] = 8;
+    $s['seats'][0]['discards'] = [8];
+    $s['seats'][1]['cards'] = [0, 4, 13, 18, 23, 30, 35, 41, 50];
+    $hand = new Hand($s);
+    DB::transaction(function () use ($payer, $recipient, $room, $hand) {
+        expect(app(Vietcoin::class)->holdLieng($hand, [$payer->id, $recipient->id], $room->id))->toBeTrue();
+        app(Rooms::class)->saveHand($room, $hand);
+    });
+    expect(VietcoinEntry::count())->toBe(0);
+    $move = ['action' => 'take', 'id' => $s['id'], 'version' => 0];
+    $this->postJson(route($prefix.'move', $code), $move)->assertOk()
+        ->assertJsonPath('walletBalance', 10100)->assertJsonPath('game.winner', null)
+        ->assertJsonPath('game.phom.payments.0.amount', 100)->assertJsonPath('game.phom.payments.0.reason', 'Ăn lá 1');
+    $this->postJson(route($prefix.'move', $code), $move)->assertConflict();
+    $this->actingAs($payer)->postJson(route($prefix.'sync', $code))->assertOk()->assertJsonPath('walletBalance', 9900);
+    expect(VietcoinEntry::count())->toBe(2)
+        ->and($recipient->refresh()->vietcoin_balance)->toBe(10100)
+        ->and($payer->refresh()->vietcoin_balance)->toBe(9900)
+        ->and(app(VietcoinAccountant::class)->audit()['findings'])->toBe([]);
+    DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+});
+
+test('each taker has a separate running count and a third chốt settles only the remaining đền', function () {
+    $players = User::factory()->count(4)->create(['vietcoin_balance' => 0]);
+    foreach ($players as $user) {
+        VietcoinAccountant::post($user, 'welcome:'.$user->id, 'welcome', null, Vietcoin::OPENING_BALANCE);
+    }
+    $s = phomState();
+    foreach ($players as $i => $user) {
+        $s['seats'][$i]['id'] = $user->id;
+    }
+    $wallet = app(Vietcoin::class);
+    $hand = new Hand($s);
+    DB::transaction(fn () => $wallet->holdLieng($hand, $players->modelKeys()));
+    foreach ([[0, 1, 4, 100], [1, 2, 22, 100], [0, 1, 17, 200], [0, 1, 30, 400]] as $index => [$from, $to, $card, $expected]) {
+        $s = $hand->store();
+        $s['captures'][] = ['from' => $from, 'to' => $to, 'card' => $card, 'last' => $index === 3];
+        $hand = new Hand($s);
+        $before = $players[$to]->refresh()->vietcoin_balance;
+        DB::transaction(fn () => $wallet->syncPhom($hand));
+        DB::transaction(fn () => $wallet->syncPhom($hand));
+        expect($players[$to]->refresh()->vietcoin_balance)->toBe($before + $expected)
+            ->and(VietcoinEntry::where('game', 'phom')->count())->toBe(2 * ($index + 1));
+    }
+    $s = $hand->store();
+    $s['u'] = true;
+    $s['winner'] = 1;
+    $s['liable'] = 0;
+    $s['nextAt'] = now()->getTimestamp() + 12;
+    $hand = new Hand($s);
+    DB::transaction(fn () => $wallet->finishLieng($hand));
+    expect(array_column($hand->settlement()['payments'], 'amount'))->toBe([100, 100, 200, 400, 800])
+        ->and(User::orderBy('id')->pluck('vietcoin_balance')->all())->toBe([9_998_500, 10_001_400, 10_000_100, 10_000_000])
+        ->and(app(VietcoinAccountant::class)->audit()['findings'])->toBe([]);
+    DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+});
+
+test('a short payment on the third take that causes ù never creates a fictitious award', function () {
+    [$payer, $winner] = User::factory()->count(2)->create();
+    $s = phomState();
+    $s['stake'] = 2500;
+    $s['rounds'] = 17;
+    $s['seats'] = array_slice($s['seats'], 0, 2);
+    $s['seats'][0]['id'] = $payer->id;
+    $s['seats'][1]['id'] = $winner->id;
+    $s['seats'][0]['discards'] = [0, 24, 38];
+    $s['seats'][1]['taken'] = [0, 24];
+    $s['seats'][1]['cards'] = [0, 4, 8, 24, 25, 26, 36, 37, 51];
+    $s['from'] = 0;
+    $s['turn'] = 1;
+    $s['top'] = 38;
+    foreach ([0, 24] as $card) {
+        $s['captures'][] = ['from' => 0, 'to' => 1, 'card' => $card, 'last' => false];
+    }
+    $wallet = app(Vietcoin::class);
+    $hand = new Hand($s);
+    DB::transaction(function () use ($wallet, $hand, $payer, $winner) {
+        expect($wallet->holdLieng($hand, [$payer->id, $winner->id]))->toBeTrue();
+        $wallet->syncPhom($hand);
+        expect($payer->refresh()->vietcoin_balance)->toBe(2500)
+            ->and($hand->view(1)['phom']['takeUnits'])->toBe(3);
+        $wallet->playLieng($hand, 1, 'take', null);
+        $wallet->finishLieng($hand);
+        $wallet->finishLieng($hand);
+    });
+    $view = $hand->view(1);
+    expect($view['phom']['liable'])->toBe(0)
+        ->and($view['result']['net'])->toBe(10000)
+        ->and($view['phom']['payments'][2])->toMatchArray(['amount' => 2500, 'due' => 7500])
+        ->and($view['phom']['payments'][3])->toMatchArray(['amount' => 0, 'due' => 2500, 'reason' => 'Đền ù'])
+        ->and($payer->refresh()->vietcoin_balance)->toBe(0)
+        ->and($winner->refresh()->vietcoin_balance)->toBe(20000)
+        ->and(VietcoinEntry::where('game', 'phom')->count())->toBe(6)
+        ->and(app(VietcoinAccountant::class)->audit()['findings'])->toBe([]);
+    DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+});
+
+test('a previously posted chốt keeps its original index and price after deployment', function () {
+    $s = phomState();
+    unset($s['rounds']);
+    $s['captures'] = [
+        ['from' => 0, 'to' => 1, 'card' => 4, 'last' => false],
+        ['from' => 1, 'to' => 2, 'card' => 9, 'last' => true],
+    ];
+    $s['posted'] = [['from' => 1, 'to' => 2, 'amount' => 100, 'reason' => 'Ăn chốt']];
+    $s['captures'][] = ['from' => 2, 'to' => 3, 'card' => 14, 'last' => true, 'round' => 4];
+    $view = (new Hand($s))->view(1);
+    expect($view['phom']['rounds'])->toBe(4)
+        ->and($view['phom']['payments'][0])->toBe($s['posted'][0])
+        ->and(array_column($view['phom']['payments'], 'amount'))->toBe([100, 200]);
 });

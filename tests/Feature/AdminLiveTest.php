@@ -37,7 +37,9 @@ test('a prior Liêng deposit is separated from current funds and settled once af
     $admin = fundedSponsor();
     $player = User::factory()->create();
     $seats = [['id' => $player->id, 'name' => $player->name, 'bot' => false], ...GameBots::liengSeats(5)];
-    $hand = Hand::deal($seats, 'computer', 100, 0, walletBetting: true);
+    $state = Hand::deal($seats, 'computer', 100, 0)->store();
+    $state['cap'] = 300; // Original three-ante escrow, before individual bot funds.
+    $hand = new Hand($state);
     $id = $hand->store()['id'];
     foreach ([$player, $admin] as $user) {
         $amount = $user->is_admin ? 1500 : 100;

@@ -503,6 +503,7 @@ body:has([data-phone-table]) .ui-toast .ui-description {
 }
 [data-phone-table] .phom-stage .phom-own {
     grid-area: discards;
+    flex-wrap: nowrap;
     padding: 0.5cqh 1cqw;
     gap: 0.1rem 0.5rem;
     font-size: clamp(0.68rem, 3.4cqh, 0.9rem);
@@ -510,6 +511,29 @@ body:has([data-phone-table]) .ui-toast .ui-description {
 }
 [data-phone-table] .phom-sort {
     min-height: 2.2rem;
+}
+[data-phone-table] .phom-own > strong,
+[data-phone-table] .phom-own .phom-sort {
+    flex: none;
+    max-width: 4rem;
+    text-wrap: balance;
+}
+[data-phone-table] .phom-own .phom-stake {
+    flex: none;
+    max-width: 25%;
+}
+[data-phone-table] .phom-stake > span {
+    display: none;
+}
+[data-phone-table] .phom-own .phom-mini {
+    min-width: 0;
+    max-width: min(100%, 34cqw);
+    justify-content: flex-start;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+}
+[data-phone-table] .phom-own .phom-mini > span {
+    flex: none;
 }
 [data-phone-table] .phom-own .phom-mini:empty {
     display: none;

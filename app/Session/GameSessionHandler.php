@@ -38,7 +38,7 @@ final class GameSessionHandler extends DatabaseSessionHandler
     {
         // Polls never own the session payload. A slow poll could otherwise undo a
         // concurrent move or restore a guest reward that has already been claimed.
-        if ($this->loadedId === $sessionId && request()->routeIs('session.account', 'games.*.rooms.sync')) {
+        if ($this->loadedId === $sessionId && request()->routeIs('session.account', 'games.*.rooms.sync', 'vietcoin.heartbeat')) {
             $now = $this->currentTime();
             if ($now - $this->lastActivity >= min(60, $this->minutes * 30)) {
                 $this->getQuery()->where('id', $sessionId)->where('last_activity', '<', $now)

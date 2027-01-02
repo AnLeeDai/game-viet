@@ -57,11 +57,11 @@ test('all four games reserve against one admin balance and show each active bot 
             ->assertOk()->json('game.bot');
         $expected[$bot['id']] = $stake;
     }
-    $seats = $this->postJson(route('games.lieng.start'), ['mode' => 'computer', 'stake' => 100, 'balanced' => true])->assertOk()->json('game.seats');
+    $seats = $this->postJson(route('games.lieng.start'), ['mode' => 'computer', 'stake' => 100])->assertOk()->json('game.seats');
     expect($seats[0]['botId'])->toBeNull();
     foreach (array_slice($seats, 1) as $seat) {
         expect(GameBots::ROSTERS['lieng'][$seat['botId']])->toBe($seat['name']);
-        $expected[$seat['botId']] = 300;
+        $expected[$seat['botId']] = 500;
     }
     expect($expected)->toHaveCount(8)
         ->and($admin->refresh()->vietcoin_balance)->toBe(194500)
@@ -69,7 +69,7 @@ test('all four games reserve against one admin balance and show each active bot 
     $this->assertDatabaseCount('users', 2);
     $this->assertDatabaseCount('vietcoin_accounts', 2);
     $this->actingAs($admin)->get(route('admin.index'))->assertInertia(fn (Assert $page) => $page
-        ->where('stats.reserved', 2100)->where('stats.legacyReserved', 0)->has('stats.bots', 25)
+        ->where('stats.reserved', 3100)->where('stats.legacyReserved', 0)->has('stats.bots', 25)
         ->where('stats.bots', function ($bots) use ($expected) {
             expect($bots->pluck('id')->unique())->toHaveCount(25);
             foreach ($bots as $bot) {
@@ -172,7 +172,7 @@ test('a mixed online hand attributes each bot and refunds unused or unmatched ch
     ];
     $room = LiengRoom::create(['code' => 'ABCD1234', 'is_public' => true, 'name' => 'Bàn thử', 'stake' => 100, 'members' => []]);
     $wallet = app(Vietcoin::class);
-    $hand = Hand::deal($players, 'online', 100, 0, walletBetting: true);
+    $hand = Hand::deal($players, 'online', 100, 0);
     DB::transaction(fn () => $wallet->holdLieng($hand, [$first->id, $second->id], $room->id));
     expect($admin->refresh()->vietcoin_balance)->toBe(99000);
     $state = $hand->store();
@@ -267,11 +267,11 @@ test('online auto-deal waits for the bot wallet before taking the next ante', fu
         ['id' => $player->id, 'name' => $player->name, 'bot' => false],
         ['id' => null, 'name' => 'Máy 1', 'bot' => true],
     ];
-    $previous = Hand::deal($seats, 'online', 100, 0, walletBetting: true);
+    $previous = Hand::deal($seats, 'online', 100, 0);
     $previous->play(0, 'fold');
     $this->travel(Hand::BETWEEN_SECONDS)->seconds();
     $room = LiengRoom::create([
-        'code' => 'WAIT1234', 'balanced' => true, 'is_public' => true, 'name' => 'Bàn thử', 'stake' => 100,
+        'code' => 'WAIT1234', 'is_public' => true, 'name' => 'Bàn thử', 'stake' => 100,
         'members' => [['id' => $player->id, 'name' => $player->name, 'ready' => true, 'seen' => now()->getTimestamp()]],
         'hand' => $previous->store(),
     ]);

@@ -3,6 +3,7 @@
 namespace App\Lieng;
 
 use App\Arcade\BotPerformance;
+use App\Arcade\VietcoinAccountant;
 use App\Phom\Hand as PhomHand;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -12,13 +13,14 @@ use Illuminate\Validation\ValidationException;
  *
  * @phpstan-type Player array{id: ?int, name: string, bot: bool, botId?: string}
  * @phpstan-type Seat array{id: ?int, name: string, bot: bool, botId?: string, cards: array{int, int, int}, paid: int, folded: bool, acted: bool, action: ?string, allIn?: bool, stack?: int}
- * @phpstan-type State array{id: string, mode: string, stake: int, seats: list<Seat>, turn: int, dealer: int, price: int, version: int, winner: ?int, showdown: bool, deadline: ?int, cap?: int, walletBetting?: bool, balanced?: bool, nextAt?: int, botAt?: int, lastMove?: array{seat: int, action: string}}
+ * @phpstan-type State array{id: string, mode: string, stake: int, seats: list<Seat>, turn: int, dealer: int, price: int, version: int, winner: ?int, showdown: bool, deadline: ?int, cap?: int, walletBetting?: bool, nextAt?: int, botAt?: int, lastMove?: array{seat: int, action: string}}
  */
 final class Hand
 {
     public const MAX_SEATS = 6;
 
-    public const BALANCED_STAKE_MULTIPLIER = 3;
+    // Only pre-wallet hands have a shared, fixed stack.
+    private const LEGACY_STACK_MULTIPLIER = 3;
 
     public const TURN_SECONDS = 20;
 
@@ -37,7 +39,7 @@ final class Hand
     {
         if (! isset($state['cap'])) {
             $ante = max(1, $state['stake']);
-            $this->state['cap'] = self::BALANCED_STAKE_MULTIPLIER * $ante;
+            $this->state['cap'] = self::LEGACY_STACK_MULTIPLIER * $ante;
             $this->state['price'] *= $ante;
             foreach ($this->state['seats'] as &$seat) {
                 $seat['paid'] *= $ante;
@@ -47,7 +49,7 @@ final class Hand
     }
 
     /** @param list<Player> $players */
-    public static function deal(array $players, string $mode, int $stake, int $dealer, bool $walletBetting = false, bool $balanced = false): self
+    public static function deal(array $players, string $mode, int $stake, int $dealer): self
     {
         $deck = Cards::deck();
         $ante = max(1, $stake);
@@ -62,8 +64,8 @@ final class Hand
         $hand = new self([
             'id' => (string) Str::uuid(), 'mode' => $mode, 'stake' => $stake, 'seats' => $seats,
             'turn' => $dealer, 'dealer' => $dealer, 'price' => $ante, 'version' => 0, 'winner' => null,
-            'showdown' => false, 'deadline' => null, 'cap' => $stake > 0 ? self::BALANCED_STAKE_MULTIPLIER * $stake : self::PRACTICE_STACK,
-            'walletBetting' => $walletBetting && $stake > 0, 'balanced' => $balanced,
+            'showdown' => false, 'deadline' => null, 'cap' => $stake > 0 ? VietcoinAccountant::TABLE_STAKES * $stake : self::PRACTICE_STACK,
+            'walletBetting' => $stake > 0,
         ]);
         $hand->startClock();
 
@@ -75,11 +77,6 @@ final class Hand
         return $this->state['walletBetting'] ?? false;
     }
 
-    public function isWalletTable(): bool
-    {
-        return $this->usesWallet() && ! ($this->state['balanced'] ?? false);
-    }
-
     /**
      * @param  list<int>  $ids
      * @param  array<string,int>  $stacks
@@ -87,7 +84,7 @@ final class Hand
     public function startWalletTurns(array $ids, array $stacks = []): void
     {
         foreach ($this->state['seats'] as $index => $seat) {
-            if ($seat['bot'] && ($stacks || $this->isWalletTable())) {
+            if ($seat['bot'] && ($stacks || $this->usesWallet())) {
                 $stack = $stacks[$seat['botId'] ?? ''] ?? 0;
                 if ($stack < $seat['paid']) {
                     throw new \LogicException('Unfunded bot ante.');
@@ -124,7 +121,7 @@ final class Hand
             return $seat['paid'] >= ($seat['stack'] ?? $this->cap());
         }
 
-        return ! $this->isWalletTable() && $seat['paid'] >= $this->cap();
+        return ! $this->usesWallet() && $seat['paid'] >= $this->cap();
     }
 
     /** @return State */
@@ -191,9 +188,8 @@ final class Hand
         if (! $this->usesWallet() || $seat['bot']) {
             return $left;
         }
-        $available = max(0, $balances[$seat['id']] ?? 0);
 
-        return ($this->state['balanced'] ?? false) ? min($available, $left) : $available;
+        return max(0, $balances[$seat['id']] ?? 0);
     }
 
     /** @param array<int, int> $balances */
@@ -546,7 +542,7 @@ final class Hand
         }
 
         return [
-            'id' => $state['id'], 'mode' => $state['mode'], 'stake' => $state['stake'], 'balanced' => $state['balanced'] ?? false, 'result' => $result,
+            'id' => $state['id'], 'mode' => $state['mode'], 'stake' => $state['stake'], 'result' => $result,
             'seats' => $seats, 'turn' => $state['turn'], 'dealer' => $state['dealer'], 'viewer' => $viewer,
             'version' => $state['version'], 'winner' => $state['winner'], 'showdown' => $state['showdown'],
             'deadline' => $state['deadline'], 'turnSeconds' => self::TURN_SECONDS,

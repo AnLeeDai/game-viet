@@ -11,15 +11,7 @@ import {
 } from 'lucide-react';
 import { useId } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import {
-    Button,
-    Card,
-    Checkbox,
-    Modal,
-    Select,
-    Stack,
-    Text,
-} from '@/components';
+import { Button, Card, Modal, Select, Stack, Text } from '@/components';
 import { GameArt } from '@/components/arcade/game-art';
 import type { Color, Mode } from '@/components/chess/types';
 import { FormError } from '@/components/form-error';
@@ -47,7 +39,6 @@ export function MatchSetup({
     initialMode,
     initialColor,
     initialStake,
-    initialBalanced,
     seat,
     allowLocal = true,
     phom = false,
@@ -66,7 +57,6 @@ export function MatchSetup({
     initialMode: Mode;
     initialColor: Color;
     initialStake?: number;
-    initialBalanced?: boolean;
     phom?: boolean;
     reserveMultiplier?: number;
     seat?: { label: string; red: string; black: string };
@@ -76,12 +66,7 @@ export function MatchSetup({
     activeStake: number;
     onClose: () => void;
     onBack?: () => void;
-    onStart: (settings: {
-        mode: Mode;
-        color: Color;
-        stake: number;
-        balanced?: boolean;
-    }) => void;
+    onStart: (settings: { mode: Mode; color: Color; stake: number }) => void;
 }) {
     const formId = useId();
     const {
@@ -93,13 +78,11 @@ export function MatchSetup({
         mode: ModeChoice;
         color: Color;
         stake: string;
-        balanced: boolean;
     }>({
         defaultValues: {
             mode: initialMode,
             color: initialColor,
             stake: initialStake?.toString() ?? '',
-            balanced: initialBalanced ?? false,
         },
     });
     const mode = form.watch('mode');
@@ -128,9 +111,6 @@ export function MatchSetup({
                     mode: choice.mode,
                     color: choice.mode === 'local' ? 'w' : choice.color,
                     stake: canStake ? Number(choice.stake) : 0,
-                    ...(initialBalanced === undefined
-                        ? {}
-                        : { balanced: choice.balanced }),
                 });
             })}
         >
@@ -187,12 +167,6 @@ export function MatchSetup({
                             )}
                         />
                     )}
-                    {canStake && initialBalanced !== undefined && (
-                        <Checkbox
-                            label="Chơi cân bằng · Mỗi ghế cược tối đa 3 lần mức cọc."
-                            {...form.register('balanced')}
-                        />
-                    )}
                 </Stack>
                 <Stack gap="md">
                     {canStake ? (
@@ -231,8 +205,9 @@ export function MatchSetup({
                     )}
                     {canStake && phom && (
                         <Text size="sm" tone="muted">
-                            Chia bài không trừ tiền. Ăn chốt trả ngay 1 cọc.
-                            Cuối ván tính hạng và phạt theo số dư khả dụng.
+                            Chia bài không trừ tiền. Ăn lá thứ 1, 2, 3 nhận ngay
+                            1, 2, 3 cọc. Ăn chốt thêm 1 cọc. Cuối ván tính hạng
+                            và phạt theo số dư khả dụng.
                         </Text>
                     )}
                     {canStake &&

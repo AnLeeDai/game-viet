@@ -10,9 +10,14 @@ namespace App\Phom;
  */
 final class Settlement
 {
+    public static function captureUnits(int $number, bool $last): int
+    {
+        return $number + (int) $last;
+    }
+
     /**
      * Captures are append-only. Final results extend the same sequence so that
-     * an already transferred last discard never has to be debited again.
+     * an already transferred capture never has to be debited again.
      *
      * @param  State  $state
      * @return list<Payment>
@@ -23,22 +28,42 @@ final class Settlement
         $charges = [];
         $winner = $state['winner'];
         $liable = $state['liable'];
-        $live = isset($state['posted']);
+        $taken = $surcharges = [];
         $included = 0;
         foreach ($state['captures'] as $capture) {
-            if (! $capture['last'] || (! $live && ($winner === null || $capture['from'] === $liable))) {
-                continue;
+            ['from' => $from, 'to' => $to, 'last' => $last] = $capture;
+            $number = $taken[$to] = ($taken[$to] ?? 0) + 1;
+            // Existing hands may already have a posted chốt. Keep its index
+            // and price, without billing older ordinary captures retroactively.
+            if (! isset($state['posted']) || (! isset($state['rounds']) && ! isset($capture['round']))) {
+                if (! $last || (! isset($state['posted']) && ($winner === null || $from === $liable))) {
+                    continue;
+                }
+                $amount = $unit;
+                $reason = 'Ăn chốt';
+            } else {
+                $amount = self::captureUnits($number, $last) * $unit;
+                $reason = $last ? "Ăn chốt · lá $number" : "Ăn lá $number";
+                // At three seats only the end of round eight can establish
+                // that it was the final round. Append just the extra stake.
+                if (! $last && isset($capture['round']) && $capture['round'] === ($state['rounds'] ?? 4)) {
+                    $surcharges[] = ['from' => $from, 'to' => $to, 'amount' => $unit, 'reason' => 'Bổ sung ăn chốt'];
+                }
             }
-            if ($capture['from'] === $liable) {
-                $included += $state['posted'][count($charges)]['amount'] ?? $unit;
+            if ($from === $liable && $to === $winner) {
+                $included += $state['posted'][count($charges)]['amount'] ?? $amount;
             }
-            $charges[] = ['from' => $capture['from'], 'to' => $capture['to'], 'amount' => $unit, 'reason' => 'Ăn chốt'];
+            $charges[] = compact('from', 'to', 'amount', 'reason');
         }
+        array_push($charges, ...$surcharges);
         if ($winner === null) {
             return $charges;
         }
         if ($liable !== null) {
-            $charges[] = ['from' => $liable, 'to' => $winner, 'amount' => 5 * (count($state['seats']) - 1) * $unit - $included, 'reason' => 'Đền ù'];
+            $remaining = 5 * (count($state['seats']) - 1) * $unit - $included;
+            if ($remaining > 0) {
+                $charges[] = ['from' => $liable, 'to' => $winner, 'amount' => $remaining, 'reason' => 'Đền ù'];
+            }
 
             return $charges;
         }

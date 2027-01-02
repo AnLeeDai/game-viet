@@ -16,6 +16,7 @@ export type Seat = {
 export type PhomAction = 'draw' | 'take' | 'discard';
 export type LiengGame = {
     phom?: {
+        rounds: number;
         stock: number;
         groups: number[][];
         picked: number | null;
@@ -24,6 +25,7 @@ export type LiengGame = {
         action: PhomAction | null;
         canDraw: boolean;
         canTake: boolean;
+        takeUnits: number | null;
         discardable: number[];
         u: boolean;
         liable: number | null;
@@ -33,7 +35,6 @@ export type LiengGame = {
             count: number;
             place: number | null;
             melds: number[][];
-            sent: number[][];
             dead: number[];
         }[];
         payments: {
@@ -44,7 +45,6 @@ export type LiengGame = {
             due?: number;
         }[];
     };
-    balanced: boolean;
     id: string;
     mode: 'computer' | 'online';
     stake: number;
@@ -72,7 +72,6 @@ export type LiengRoom = {
     revision: string | null;
     code: string;
     name: string;
-    balanced: boolean;
     stake: number;
     status: 'waiting' | 'ready' | 'playing' | 'finished' | 'closed';
     occupied: number;

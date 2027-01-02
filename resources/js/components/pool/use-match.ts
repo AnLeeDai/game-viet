@@ -234,7 +234,7 @@ export function usePoolMatch(
         csrfToken,
         room ? roomsIndex.url() : gamesIndex.url(),
         !room && vietcoin.wager ? game.id : undefined,
-        vietcoin.wager?.status === 'held',
+        vietcoin.wager?.status === 'held' && !pending,
     );
     const active =
         room !== undefined &&

@@ -7,7 +7,7 @@ import {
     Layers,
     UserRound,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Button, Modal, Stack, Text } from '@/components';
 import { sceneBackdrop } from '@/components/arcade/scene-backdrop';
@@ -43,10 +43,12 @@ export function PhomRules() {
                     lại.
                 </Text>
                 <Text size="sm">
-                    Mỗi người đánh 4 lượt, không tái. Lượt cuối tự hạ phỏm và
-                    gửi bài vào phỏm đã hạ nếu bạn có phỏm. Hết bài rác là ù.
-                    Nếu không ai ù, ít điểm rác nhất thắng. Bằng điểm ưu tiên
-                    người hạ trước. Không có phỏm là móm.
+                    Bàn 2 người đánh 17 lượt mỗi người, bàn 4 người đánh 4 lượt.
+                    Bàn 3 người đánh 8 lượt và chỉ chơi lượt 9 khi nọc đủ cho cả
+                    bàn. Lượt cuối tự hạ phỏm. Mỗi người tính điểm bài rác của
+                    mình. Hết bài rác là ù. Nếu không ai ù, ít điểm rác nhất
+                    thắng. Bằng điểm ưu tiên người hạ trước. Không có phỏm là
+                    móm.
                 </Text>
                 <Text size="sm" weight="bold">
                     Cần đủ 1 cọc để vào ván. Không trừ tiền khi chia bài. Mỗi
@@ -56,13 +58,19 @@ export function PhomRules() {
                 <Text size="sm">
                     Hạng 2, 3, 4 trả người nhất lần lượt 1, 2, 3 cọc. Móm hoặc
                     bỏ ván trả 4 cọc thay tiền hạng. Khi có người ù, mỗi đối thủ
-                    trả 5 cọc thay tiền hạng. Người bị ăn lá thứ tư trả ngay 1
-                    cọc cho người ăn.
+                    trả 5 cọc thay tiền hạng.
+                </Text>
+                <Text size="sm">
+                    Người đánh trả ngay cho người ăn. Lá ăn thứ nhất, thứ hai và
+                    thứ ba của mỗi người lần lượt được 1, 2 và 3 cọc. Ăn chốt
+                    thêm 1 cọc. Nếu bàn 3 người dừng sau lượt 8, tiền chốt được
+                    tính thêm khi xác định hết lượt.
                 </Text>
                 <Text size="sm">
                     Nếu người ù đã ăn chốt hoặc ăn 3 lá của cùng một người,
-                    người đó đền 5 cọc cho mỗi ghế thua, tối đa 15 cọc, đã gồm
-                    chốt của họ. Bàn không cược chỉ tính điểm.
+                    người đó đền 5 cọc cho mỗi ghế thua, tối đa 15 cọc, trừ đi
+                    các khoản đã trả cho người ù khi bị ăn bài. Bàn không cược
+                    chỉ tính điểm.
                 </Text>
                 <Text size="sm">
                     Mỗi thao tác online có 25 giây. Hết giờ, máy tự bốc hoặc
@@ -114,8 +122,21 @@ function MiniCards({
     cards: number[];
     muted?: number[];
 }) {
+    const row = useRef<HTMLSpanElement>(null);
+    useLayoutEffect(() => {
+        const el = row.current;
+        if (!el || cards.length <= 4) return;
+        const history = el.closest('.phom-history') ?? el;
+        const showLatest = () => {
+            history.scrollLeft = history.scrollWidth;
+        };
+        showLatest();
+        const resize = new ResizeObserver(showLatest);
+        resize.observe(history);
+        return () => resize.disconnect();
+    }, [cards.length]);
     return (
-        <span className="phom-mini">
+        <span ref={row} className="phom-mini">
             {cards.map((c) => (
                 <span key={c} data-taken={muted.includes(c) || undefined}>
                     <PlayingCard card={c} aceLow />
@@ -155,7 +176,8 @@ export function PhomTable({
     const completed = game?.winner != null;
     const active = game && !completed && game.turn === game.viewer;
     const discard = Boolean(p?.discardable.length);
-    const canSend = selected !== undefined && p?.discardable.includes(selected);
+    const canDiscard =
+        selected !== undefined && p?.discardable.includes(selected);
     const taken = p?.details.flatMap((s) => s.taken);
     const instruction = !game
         ? 'Chờ chia bài'
@@ -166,11 +188,13 @@ export function PhomTable({
           : !active
             ? 'Đến lượt ' + game.seats[game.turn].name
             : discard
-              ? mine?.discards.length === 3
-                  ? 'Đánh chốt · Tự hạ và gửi bài'
+              ? p && mine?.discards.length === p.rounds - 1
+                  ? 'Đánh chốt · Tự hạ phỏm'
                   : 'Chọn một lá để đánh'
               : p?.canTake
-                ? 'Ăn bài hoặc bốc bài'
+                ? game.stake > 0
+                    ? `Ăn (${p.takeUnits} cọc) hoặc bốc bài`
+                    : 'Ăn bài hoặc bốc bài'
                 : 'Bốc bài';
     return (
         <>
@@ -222,12 +246,14 @@ export function PhomTable({
                                                     seat.rank
                                                   : info.melds.length
                                                     ? 'Đã hạ'
-                                                    : info.discards.length === 4
+                                                    : info.discards.length ===
+                                                        p.rounds
                                                       ? 'Đã đánh chốt'
                                                       : info.count +
                                                         ' lá · ' +
                                                         info.discards.length +
-                                                        '/4'}
+                                                        '/' +
+                                                        p.rounds}
                                         </span>
                                         <div className="phom-history">
                                             {!completed &&
@@ -271,14 +297,6 @@ export function PhomTable({
                                                     cards={group}
                                                 />
                                             ))}
-                                            {info.sent.flat().length > 0 && (
-                                                <span>
-                                                    Gửi{' '}
-                                                    <MiniCards
-                                                        cards={info.sent.flat()}
-                                                    />
-                                                </span>
-                                            )}
                                             {completed &&
                                                 info.dead.length > 0 && (
                                                     <MiniCards
@@ -325,7 +343,7 @@ export function PhomTable({
                                     {p.from === null
                                         ? 'Bài đánh'
                                         : p.details[p.from].discards.length ===
-                                            4
+                                            p.rounds
                                           ? 'Lá chốt'
                                           : 'Vừa đánh'}
                                 </span>
@@ -387,7 +405,10 @@ export function PhomTable({
                             <strong>
                                 {completed
                                     ? 'Hạng ' + mine.place + ' · ' + own?.rank
-                                    : 'Đã đánh ' + mine.discards.length + '/4'}
+                                    : 'Đã đánh ' +
+                                      mine.discards.length +
+                                      '/' +
+                                      p.rounds}
                             </strong>
                             {p.groups.length > 0 && !completed && (
                                 <button
@@ -401,7 +422,10 @@ export function PhomTable({
                             )}
                             <MiniCards cards={mine.discards} muted={taken} />
                             {game.stake > 0 && (
-                                <span>Cọc {coinAmount(game.stake)}</span>
+                                <span className="phom-stake">
+                                    Cọc {game.stake.toLocaleString('vi-VN')}
+                                    <span> Vietcoin</span>
+                                </span>
                             )}
                         </div>
                         {mine.melds.length > 0 && (
@@ -410,12 +434,6 @@ export function PhomTable({
                                 {mine.melds.map((group) => (
                                     <MiniCards key={group[0]} cards={group} />
                                 ))}
-                                {mine.sent.length > 0 && (
-                                    <>
-                                        Gửi{' '}
-                                        <MiniCards cards={mine.sent.flat()} />
-                                    </>
-                                )}
                             </div>
                         )}
                     </>
@@ -427,7 +445,7 @@ export function PhomTable({
                             ))}
                         </div>
                         <strong>Phỏm</strong>
-                        <span>2 – 4 người · 4 lượt đánh</span>
+                        <span>2 – 4 người · Số lượt theo số ghế</span>
                     </div>
                 )}
             </section>
@@ -453,7 +471,7 @@ export function PhomTable({
                     </Button>
                     <Button
                         size="sm"
-                        disabled={!canSend || busy}
+                        disabled={!canDiscard || busy}
                         icon={ArrowUpFromLine}
                         onClick={() => onPlay('discard', selected)}
                     >

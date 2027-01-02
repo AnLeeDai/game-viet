@@ -14,11 +14,10 @@ final readonly class Computer
      * @param  list<int>  $taken
      * @param  list<int>  $seen
      * @param  list<int>  $nextTaken
-     * @param  array<int,list<int>>  $table
      */
     public function __construct(
         private array $cards, private array $taken, private array $seen, private array $nextTaken,
-        private array $table, private bool $last, private float $focus
+        private bool $last, private float $focus
     ) {}
 
     public function take(int $card): bool
@@ -89,7 +88,7 @@ final readonly class Computer
     public function discard(): int
     {
         $costs = [];
-        foreach (Melds::choices($this->cards, $this->taken, $this->table) as $card => $layout) {
+        foreach (Melds::choices($this->cards, $this->taken) as $card => $layout) {
             $costs[$card] = $this->cost($card, $layout);
         }
         if ($costs === []) {

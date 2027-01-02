@@ -2,7 +2,6 @@
 
 namespace App\Arcade;
 
-use App\Lieng\Hand;
 use App\Lieng\Loans;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -134,7 +133,7 @@ trait ManagesBotFunds
      * @param  list<string>  $bots
      * @return array<string, int> Actual escrow by seat, including the ante.
      */
-    public static function allocate(User $admin, string $game, string $match, array $bots, int $amount, ?int $player, ?int $room, ?string $previous, bool $walletTable = false): array
+    public static function allocate(User $admin, string $game, string $match, array $bots, int $amount, ?int $player, ?int $room, ?string $previous): array
     {
         if (! $admin->is_admin || $admin->blocked_at !== null || $amount <= 0 || ! $bots || count(array_unique($bots)) !== count($bots)
             || ($room === null) === ($player === null) || DB::transactionLevel() === 0) {
@@ -179,11 +178,7 @@ trait ManagesBotFunds
                 self::moveBot($fund, $entries, 'bot_grant', $grant, 0, limit: $headroom, bps: $bps);
             }
             // Only the playable portion is in escrow. Spare cash belongs to this table.
-            $maximum = match ($game) {
-                'lieng' => $walletTable ? $cash : Hand::BALANCED_STAKE_MULTIPLIER * $amount,
-                default => $amount,
-            };
-            $stack = min($cash, $headroom, $maximum);
+            $stack = $game === 'lieng' ? min($cash, $headroom) : $amount;
             $stacks[$bot] = $stack;
             self::moveBot($fund, $entries, 'lock', -$stack, $stack, limit: $headroom, bps: $bps);
             $funds[] = $fund;

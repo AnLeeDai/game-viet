@@ -375,10 +375,9 @@ final class Vietcoin
         }
         $stacks = [];
         if ($adminId !== null) {
-            $walletTable = $hand instanceof Hand && $hand->isWalletTable();
             $stacks = VietcoinAccountant::allocate($wallets->findOrFail($adminId), $game, $id, $bots,
                 $amount,
-                $room === null ? $ids[0] : null, $room, $previous, $walletTable);
+                $room === null ? $ids[0] : null, $room, $previous);
         }
         if ($hand instanceof Hand) {
             $hand->startWalletTurns($allIn, $stacks);
@@ -505,10 +504,10 @@ final class Vietcoin
             if (! isset($state['posted']) || $state['id'] !== $id) {
                 throw new LogicException('Invalid Phỏm payment state.');
             }
-            foreach (Settlement::charges($state) as $seq => $charge) {
-                if (isset($state['posted'][$seq])) {
-                    continue;
-                }
+            // A final take may trigger đền in the same action. Price it after
+            // recording what actually changed hands, even on a partial take.
+            $seq = count($state['posted']);
+            while (($charge = Settlement::charges($hand->store())[$seq] ?? null) !== null) {
                 $from = $parties[$charge['from']];
                 $to = $parties[$charge['to']];
                 $payer = $from['userId'] === null ? null : $wallets->find($from['userId']);
@@ -535,6 +534,7 @@ final class Vietcoin
                     $charge['amount'] = $amount;
                 }
                 $hand->recordPayment($charge);
+                $seq++;
             }
         }
         $settlement = $hand?->settlement();

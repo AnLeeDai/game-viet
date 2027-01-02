@@ -123,14 +123,13 @@ function Rules() {
                 </Text>
                 <Text size="sm">
                     Người còn bài cuối cùng hoặc có bộ mạnh nhất thắng phần cược
-                    mà mình đủ điều kiện tranh. Bàn cân bằng giới hạn mỗi ghế ở
-                    3 lần cọc, gồm cả tiền cọc. Ở bàn theo ví, mỗi người có thể
-                    dùng toàn bộ số dư khả dụng. Máy chỉ được dùng vốn của mình
-                    tại bàn. Mỗi máy bắt đầu với 5 cọc. Khi không đủ 1 cọc, máy
-                    khác sẽ vào thay ở ván sau. Người không đủ tiền theo vẫn
-                    được so bài cho phần cược mình đã góp. Phần góp cao hơn được
-                    chia thành quỹ phụ cho những người có góp vào phần đó. Phần
-                    cược không có ai theo sẽ được hoàn.
+                    mà mình đủ điều kiện tranh. Mỗi người có thể dùng toàn bộ số
+                    dư khả dụng. Máy chỉ được dùng vốn của mình tại bàn. Mỗi máy
+                    bắt đầu với 5 cọc. Khi không đủ 1 cọc, máy khác sẽ vào thay
+                    ở ván sau. Người không đủ tiền theo vẫn được so bài cho phần
+                    cược mình đã góp. Phần góp cao hơn được chia thành quỹ phụ
+                    cho những người có góp vào phần đó. Phần cược không có ai
+                    theo sẽ được hoàn.
                 </Text>
             </Stack>
         </Modal>
@@ -158,7 +157,7 @@ export default function Lieng(props: Props) {
     const endSolo = useSoloExit(
         !room && game?.stake ? game.id : undefined,
         props.csrfToken,
-        game?.winner === null,
+        game?.winner === null && !busy && !unavailable,
     );
     const graphics = useGameGraphics(gameType);
     const audio = useLiengSound();
@@ -328,6 +327,20 @@ export default function Lieng(props: Props) {
             }
             const result: Reply = await response.json();
             if (revision !== epoch.current) return false;
+            if (
+                !room &&
+                response.status === 409 &&
+                (!result.game ||
+                    (action === 'act' && result.game.id !== game?.id))
+            ) {
+                setUnavailable(true);
+                setError(
+                    result.game
+                        ? 'Bạn đã mở một ván khác. Hãy tiếp tục ở thẻ đang chơi.'
+                        : 'Ván này đã kết thúc. Bạn có thể mở ván mới từ menu.',
+                );
+                return false;
+            }
             if (response.ok && action === 'act' && !room) {
                 for (const frame of result.frames ?? []) {
                     if (document.hidden) break;
@@ -358,7 +371,10 @@ export default function Lieng(props: Props) {
                               'Bàn đã thay đổi. Vui lòng thử lại.'),
                 );
             }
-            if (response.ok && action === 'start') setSetup(false);
+            if (response.ok && action === 'start') {
+                setUnavailable(false);
+                setSetup(false);
+            }
             if (action === 'next' && response.status === 409)
                 setError(undefined);
             return response.ok;
@@ -431,23 +447,57 @@ export default function Lieng(props: Props) {
             });
     });
     useEffect(() => {
-        if (room || !game?.computerTurn || busy || error || setup) return;
+        if (
+            room ||
+            !game?.computerTurn ||
+            busy ||
+            error ||
+            setup ||
+            unavailable
+        )
+            return;
         const timer = window.setTimeout(computer, 80);
         return () => window.clearTimeout(timer);
-    }, [game?.id, game?.version, game?.computerTurn, busy, error, room, setup]);
+    }, [
+        game?.id,
+        game?.version,
+        game?.computerTurn,
+        busy,
+        error,
+        room,
+        setup,
+        unavailable,
+    ]);
 
     const next = useEffectEvent(() => {
         if (game && !document.hidden)
             void request('next', { id: game.id, version: game.version });
     });
     useEffect(() => {
-        if (room || portrait || nextSeconds !== 0 || busy || setup || error)
+        if (
+            room ||
+            portrait ||
+            nextSeconds !== 0 ||
+            busy ||
+            setup ||
+            error ||
+            unavailable
+        )
             return;
         next();
         const resume = () => next();
         document.addEventListener('visibilitychange', resume);
         return () => document.removeEventListener('visibilitychange', resume);
-    }, [room, portrait, nextSeconds, busy, setup, error, game?.id]);
+    }, [
+        room,
+        portrait,
+        nextSeconds,
+        busy,
+        setup,
+        error,
+        game?.id,
+        unavailable,
+    ]);
 
     function play(action: Move, amount?: number) {
         if (!game) return Promise.resolve(false);
@@ -521,7 +571,9 @@ export default function Lieng(props: Props) {
         game?.viewer != null ? game.seats[game.viewer].returned : 0;
     const showdown = game?.showdown;
     const boardStatus = unavailable
-        ? 'Phòng không khả dụng'
+        ? room
+            ? 'Phòng không khả dụng'
+            : 'Ván không còn hoạt động'
         : game?.winner != null
           ? `${game.seats[game.winner].name} thắng`
           : undefined;
@@ -649,7 +701,7 @@ export default function Lieng(props: Props) {
                 <SoloControls
                     awaitingStart={!game}
                     disabled={Boolean(busy)}
-                    setupLabel="Đổi mức cọc"
+                    setupLabel={unavailable ? 'Mở ván mới' : 'Đổi mức cọc'}
                     onSetup={openStake}
                     onExit={result ? leave : undefined}
                 />
@@ -699,7 +751,7 @@ export default function Lieng(props: Props) {
                         />
                     )}
                     <FormError message={error} />
-                    {!room && game?.computerTurn && error && (
+                    {!room && !unavailable && game?.computerTurn && error && (
                         <Button
                             variant="outline"
                             disabled={Boolean(busy)}
@@ -880,12 +932,9 @@ export default function Lieng(props: Props) {
                         allowLocal={false}
                         initialColor="w"
                         initialStake={game?.stake}
-                        initialBalanced={
-                            phom ? undefined : (game?.balanced ?? false)
-                        }
                         reserveMultiplier={props.reserveMultiplier}
                         roomsHref={roomsIndex.url()}
-                        replacing={Boolean(game && game.winner === null)}
+                        replacing={live && !unavailable}
                         activeStake={
                             game?.stake
                                 ? phom

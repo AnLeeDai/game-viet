@@ -53,7 +53,7 @@ final class LiengRoomController extends Controller
     {
         $user = $this->user($request);
         $data = $request->validate([
-            'name' => ['required', 'string', 'min:2', 'max:40'], 'public' => ['required', 'boolean:strict'], 'balanced' => ['sometimes', 'boolean:strict'],
+            'name' => ['required', 'string', 'min:2', 'max:40'], 'public' => ['required', 'boolean:strict'],
             'stake' => Vietcoin::stakeRules(),
         ]);
         $stake = $data['stake'] ?? 0;
@@ -61,7 +61,7 @@ final class LiengRoomController extends Controller
         $room = LiengRoom::query()->create([
             'game' => $this->game(),
             'code' => Str::upper(Str::random(8)), 'name' => $data['name'], 'is_public' => $data['public'],
-            'stake' => $stake, 'balanced' => $data['balanced'] ?? false, 'members' => [$this->newMember($user)], 'waiting_until' => now()->addMinutes(LiengRoom::WAITING_MINUTES),
+            'stake' => $stake, 'members' => [$this->newMember($user)], 'waiting_until' => now()->addMinutes(LiengRoom::WAITING_MINUTES),
         ]);
 
         return response()->json($room->summary(), 201);

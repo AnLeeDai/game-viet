@@ -190,13 +190,15 @@ test('a custom raise is capped by the held stack and all-in contributes exactly 
         ['id' => 2, 'name' => 'B', 'bot' => false],
         ['id' => 3, 'name' => 'C', 'bot' => false],
     ], 'online', 100, 0);
-    expect(fn () => $hand->play(0, 'raise', 201))->toThrow(ValidationException::class);
-    $hand->play(0, 'raise', 41);
-    expect($hand->view(1)['actions']->call)->toBe(41);
-    $hand->play(1, 'all-in');
-    expect($hand->view(2)['actions']->call)->toBe(200)
-        ->and($hand->view(2)['actions']->{'all-in'})->toBe(200);
-    $hand->play(2, 'call');
+    $balances = [1 => 200, 2 => 200, 3 => 200];
+    expect(fn () => $hand->play(0, 'raise', 201, $balances))->toThrow(ValidationException::class);
+    $hand->play(0, 'raise', 41, $balances);
+    $balances[1] -= 41;
+    expect($hand->view(1, $balances)['actions']->call)->toBe(41);
+    $hand->play(1, 'all-in', 200, $balances);
+    expect($hand->view(2, $balances)['actions']->call)->toBe(200)
+        ->and($hand->view(2, $balances)['actions']->{'all-in'})->toBe(200);
+    $hand->play(2, 'call', 200, $balances);
     $hand->leave(1);
     expect($hand->store()['seats'][1]['folded'])->toBeFalse();
     $hand->play(0, 'fold');
@@ -213,7 +215,7 @@ test('online all-in debits the whole balance and settles each layer by its actua
     $users[0]->forceFill(['vietcoin_balance' => 500])->save();
     $users[1]->forceFill(['vietcoin_balance' => 1750])->save();
     $users[2]->forceFill(['vietcoin_balance' => 7000])->save();
-    $code = $this->actingAs($users[0])->postJson(route($route.'create'), ['name' => 'Bàn pot phụ', 'balanced' => false, 'public' => true, 'stake' => 100])
+    $code = $this->actingAs($users[0])->postJson(route($route.'create'), ['name' => 'Bàn pot phụ', 'public' => true, 'stake' => 100])
         ->assertCreated()->json('code');
     foreach ($users->slice(1) as $user) {
         $this->actingAs($user)->postJson(route($route.'join'), ['code' => $code, 'stake' => 100])->assertOk();
@@ -342,7 +344,7 @@ test('online auto-deal pauses before taking any chips when a player cannot fund 
     $this->freezeTime();
     $route = 'games.lieng.rooms.';
     $users = User::factory()->count(2)->create();
-    $code = $this->actingAs($users[0])->postJson(route($route.'create'), ['name' => 'Bàn tất tay', 'balanced' => false, 'public' => true, 'stake' => 3000])
+    $code = $this->actingAs($users[0])->postJson(route($route.'create'), ['name' => 'Bàn tất tay', 'public' => true, 'stake' => 3000])
         ->assertCreated()->json('code');
     $this->actingAs($users[1])->postJson(route($route.'join'), ['code' => $code, 'stake' => 3000])->assertOk();
     foreach ($users as $user) {
@@ -580,7 +582,7 @@ test('a competing loan is cancelled and an all-in can only use funds left after 
     $this->assertDatabaseCount('vietcoin_transfers', 1);
     $this->assertDatabaseHas('lieng_loans', ['id' => $hostOffer, 'status' => 'cancelled']);
 
-    $id = $this->postJson(route('games.lieng.start'), ['mode' => 'computer', 'stake' => 10, 'balanced' => false])
+    $id = $this->postJson(route('games.lieng.start'), ['mode' => 'computer', 'stake' => 10])
         ->assertOk()->assertJsonPath('game.actions.all-in', 90)->json('game.id');
     $this->postJson(route('vietcoin.lieng-loans.repay', $peerRequest))->assertUnprocessable();
     $wallet = app(Vietcoin::class);
@@ -667,7 +669,7 @@ test('two debts reserve the oldest affordable payment and retry a full lender wa
 test('a paid solo move survives stale session writes and expiry settles an all-in exactly once', function () {
     $this->freezeTime();
     $user = User::factory()->create();
-    $id = $this->actingAs($user)->postJson(route('games.lieng.start'), ['mode' => 'computer', 'stake' => 100, 'balanced' => false])
+    $id = $this->actingAs($user)->postJson(route('games.lieng.start'), ['mode' => 'computer', 'stake' => 100])
         ->assertOk()->assertJsonPath('walletBalance', 9900)->json('game.id');
     $stale = session('lieng.hand');
     $wager = LiengWager::query()->where('match_id', $id)->where('user_id', $user->id)->sole();
@@ -707,7 +709,7 @@ test('pruning a disconnected table honors the all-in and returns only its unmatc
     $this->freezeTime();
     $route = 'games.lieng.rooms.';
     $users = User::factory()->count(2)->create();
-    $code = $this->actingAs($users[0])->postJson(route($route.'create'), ['name' => 'Mất mạng', 'balanced' => false, 'public' => false, 'stake' => 100])
+    $code = $this->actingAs($users[0])->postJson(route($route.'create'), ['name' => 'Mất mạng', 'public' => false, 'stake' => 100])
         ->assertCreated()->json('code');
     $this->actingAs($users[1])->postJson(route($route.'join'), ['code' => $code, 'stake' => 100])->assertOk();
     foreach ($users as $user) {
@@ -730,7 +732,7 @@ test('pruning a disconnected table honors the all-in and returns only its unmatc
 
 test('a matched side pot survives both contributors leaving before the short stack responds', function () {
     $players = array_map(fn (int $id): array => ['id' => $id, 'name' => "Ghế {$id}", 'bot' => false], range(1, 4));
-    $hand = Hand::deal($players, 'online', 100, 0, walletBetting: true);
+    $hand = Hand::deal($players, 'online', 100, 0);
     $balances = [1 => 900, 2 => 900, 3 => 100, 4 => 0];
     $hand->startWalletTurns([4]);
     $hand->play(0, 'raise', 400, $balances);
@@ -746,7 +748,7 @@ test('a matched side pot survives both contributors leaving before the short sta
 
 test('winning only a side pot reports the net change after all stakes and refunds', function (int $middle, string $outcome, int $net) {
     $players = array_map(fn (int $id): array => ['id' => $id, 'name' => "Ghế {$id}", 'bot' => false], range(1, 3));
-    $state = Hand::deal($players, 'online', 100, 0, walletBetting: true)->store();
+    $state = Hand::deal($players, 'online', 100, 0)->store();
     $state['seats'][0]['cards'] = [48, 49, 50];
     $state['seats'][1]['cards'] = [40, 41, 42];
     $state['seats'][2]['cards'] = [0, 5, 10];
@@ -920,7 +922,7 @@ test('new paid Liêng games default to private wallet stacks for humans and bots
         $reply = $this->postJson(route('games.lieng.start'), ['mode' => 'computer', 'stake' => 100]);
         $reply->assertJsonPath('game.actions.all-in', 9900);
     }
-    $reply->assertOk()->assertJsonPath('game.balanced', false)->assertJsonMissingPath('game.seats.1.stack')
+    $reply->assertOk()->assertJsonMissingPath('game.balanced')->assertJsonMissingPath('game.seats.1.stack')
         ->assertJsonPath('game.seats.1.cards', null);
     $funds = DB::table('bot_funds')->where('match_id', $reply->json('game.id'))->get();
     expect($funds)->toHaveCount($online ? 1 : 5);

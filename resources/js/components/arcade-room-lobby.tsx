@@ -36,7 +36,6 @@ type LobbyRoom = Pick<
     'code' | 'name' | 'public' | 'status' | 'stake' | 'href'
 > & {
     occupied?: number;
-    balanced?: boolean;
     capacity?: number;
 };
 
@@ -84,7 +83,7 @@ export function ArcadeRoomLobby({
 }) {
     const limit = useStakeLimit(reserveMultiplier);
     const creating = useForm({
-        defaultValues: { name: '', public: true, stake: '', balanced: false },
+        defaultValues: { name: '', public: true, stake: '' },
     });
     const joining = useForm({ defaultValues: { code: invite } });
     const [interactive, setInteractive] = useState(false);
@@ -103,7 +102,6 @@ export function ArcadeRoomLobby({
                   name: string;
                   public: boolean;
                   stake: number;
-                  balanced?: boolean;
               }
             | { code: string; stake?: number; preview?: boolean },
     ) {
@@ -179,8 +177,6 @@ export function ArcadeRoomLobby({
                             ? statusNames[room.status]
                             : `${room.occupied ?? 1}/${room.capacity ?? 2} người`}
                         {room.stake > 0 && ` · ${coinAmount(room.stake)}`}
-                        {room.balanced !== undefined &&
-                            (room.balanced ? ' · Cân bằng' : ' · Theo ví')}
                     </Text>
                 </div>
                 {own ? (
@@ -367,9 +363,6 @@ export function ArcadeRoomLobby({
                         onSubmit={creating.handleSubmit((data) =>
                             submit('create', {
                                 public: data.public,
-                                ...(gameName === 'Liêng'
-                                    ? { balanced: data.balanced }
-                                    : {}),
                                 name: data.name.trim(),
                                 stake: Number(data.stake),
                             }),
@@ -415,15 +408,10 @@ export function ArcadeRoomLobby({
                             <Stack gap="xs" className="room-options">
                                 {phom && (
                                     <Text size="sm" tone="muted">
-                                        Không giữ cọc đầu ván. Ăn chốt trả ngay
-                                        1 cọc, cuối ván tính hạng và phạt.
+                                        Không giữ cọc đầu ván. Mỗi lần ăn nhận
+                                        ngay 1, 2 hoặc 3 cọc theo thứ tự. Ăn
+                                        chốt thêm 1 cọc.
                                     </Text>
-                                )}
-                                {gameName === 'Liêng' && (
-                                    <Checkbox
-                                        label="Chơi cân bằng · Mỗi ghế cược tối đa 3 lần mức cọc."
-                                        {...creating.register('balanced')}
-                                    />
                                 )}
                                 <Checkbox
                                     label="Hiển thị phòng công khai"
@@ -461,14 +449,11 @@ export function ArcadeRoomLobby({
                             : phom
                               ? 'Mức cọc ' +
                                 coinAmount(confirmation.stake) +
-                                '. Chia bài không trừ tiền. Ăn chốt trả ngay 1 cọc, cuối ván tính hạng và phạt theo số dư khả dụng.'
-                              : confirmation.balanced !== undefined
+                                '. Chia bài không trừ tiền. Ăn bài nhận ngay 1, 2, 3 cọc theo thứ tự, thêm 1 cọc nếu ăn chốt. Cuối ván tính hạng và phạt.'
+                              : gameName === 'Liêng'
                                 ? 'Cọc ' +
                                   coinAmount(confirmation.stake) +
-                                  (confirmation.balanced
-                                      ? ' · Cân bằng, mỗi bên góp tối đa ' +
-                                        coinAmount(confirmation.stake * 3)
-                                      : ' · Người chơi và máy cược theo số dư khả dụng.')
+                                  ' · Người chơi và máy cược theo số dư khả dụng.'
                                 : `Mỗi người đặt ${coinAmount(confirmation.stake)} khi cả hai xác nhận sẵn sàng. Người thắng nhận ${coinAmount(confirmation.stake * 2)}.`
                         : undefined
                 }

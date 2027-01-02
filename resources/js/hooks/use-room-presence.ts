@@ -1,7 +1,7 @@
 import { router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 
-import { index as gamesIndex } from '@/routes/games';
+import { toast } from '@/components/toast';
 import { exitSolo, heartbeat } from '@/routes/vietcoin';
 
 export function useSoloExit(
@@ -12,6 +12,8 @@ export function useSoloExit(
     useEffect(() => {
         if (!playing || !matchId) return;
         let pending: AbortController | undefined;
+        let retry: number | undefined;
+        let failures = 0;
         const renew = async () => {
             if (document.hidden || !navigator.onLine || pending) return;
             const controller = new AbortController();
@@ -29,11 +31,23 @@ export function useSoloExit(
                     signal: controller.signal,
                 });
                 if (controller.signal.aborted) return;
-                // Visiting the game URL here could close a newer hand in a different tab.
-                if (response.status === 409)
-                    router.visit(gamesIndex.url(), { replace: true });
-                else if ([401, 403, 419].includes(response.status))
-                    window.location.assign(gamesIndex.url());
+                // A move can settle the wager while the last frames are still
+                // playing. A background pulse must never navigate or send leave.
+                if (response.ok) {
+                    failures = 0;
+                } else if ([401, 403, 409, 419].includes(response.status)) {
+                    failures++;
+                    if (failures === 1) {
+                        retry = window.setTimeout(renew, 2500);
+                    } else if (failures === 2) {
+                        toast(
+                            response.status === 409
+                                ? 'Chưa xác nhận được phiên cược. Hãy kiểm tra trạng thái ván trong menu.'
+                                : 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại để chơi tiếp.',
+                            { variant: 'warning' },
+                        );
+                    }
+                }
             } catch {
                 // The next pulse can still renew a live game during the grace period.
             } finally {
@@ -46,6 +60,7 @@ export function useSoloExit(
         window.addEventListener('online', renew);
         return () => {
             window.clearInterval(timer);
+            window.clearTimeout(retry);
             document.removeEventListener('visibilitychange', renew);
             window.removeEventListener('online', renew);
             pending?.abort();

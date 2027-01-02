@@ -49,7 +49,7 @@ final class LiengController extends Controller
     {
         $data = $request->validate([
             'mode' => ['required', Rule::in(['computer'])],
-            'stake' => Vietcoin::stakeRules(), 'balanced' => ['sometimes', 'boolean:strict'],
+            'stake' => Vietcoin::stakeRules(),
         ]);
         $stake = $data['stake'] ?? 0;
         $user = $request->user();
@@ -58,7 +58,7 @@ final class LiengController extends Controller
         }
         $previous = $this->current($request);
 
-        return $this->deal($request, $stake, $previous, $data['balanced'] ?? false);
+        return $this->deal($request, $stake, $previous);
     }
 
     public function next(Request $request): JsonResponse
@@ -71,7 +71,7 @@ final class LiengController extends Controller
             return $this->conflict($request, $previous);
         }
 
-        return $this->deal($request, $previous->store()['stake'], $previous, $previous->store()['balanced'] ?? false);
+        return $this->deal($request, $previous->store()['stake'], $previous);
     }
 
     public function leave(Request $request): JsonResponse
@@ -95,11 +95,11 @@ final class LiengController extends Controller
         return response()->json(null, 204);
     }
 
-    private function deal(Request $request, int $stake, Hand|PhomHand|null $previous, bool $balanced): JsonResponse
+    private function deal(Request $request, int $stake, Hand|PhomHand|null $previous): JsonResponse
     {
         $user = $request->user();
         $dealer = $previous === null ? 0 : ($previous->store()['dealer'] + 1) % $this->capacity();
-        $deal = function () use ($previous, $stake, $dealer, $user, $balanced): Hand|PhomHand {
+        $deal = function () use ($previous, $stake, $dealer, $user): Hand|PhomHand {
             if ($previous !== null) {
                 $this->closeSolo($previous, $user?->id);
             }
@@ -108,7 +108,7 @@ final class LiengController extends Controller
                 ['id' => $user?->id, 'name' => $user->name ?? 'Bạn', 'bot' => false],
                 ...VietcoinAccountant::cardSeats($this->capacity() - 1, $this->game(), $stake, $prior['id'] ?? null, array_column($prior['seats'] ?? [], 'botId')),
             ];
-            $hand = $this->phom() ? PhomHand::deal($players, 'computer', $stake, $dealer) : Hand::deal($players, 'computer', $stake, $dealer, walletBetting: true, balanced: $balanced);
+            $hand = $this->phom() ? PhomHand::deal($players, 'computer', $stake, $dealer) : Hand::deal($players, 'computer', $stake, $dealer);
             if ($user !== null && ! $this->wallet->holdLieng($hand, [$user->id], previous: $previous?->store()['id'])) {
                 throw ValidationException::withMessages(['stake' => 'Số dư hiện không đủ mức cọc. Hãy chọn mức cọc thấp hơn.']);
             }
@@ -163,8 +163,7 @@ final class LiengController extends Controller
                             $frames[] = $hand->view(0);
                         }
                         $hand->compute($balances);
-                        if ($hand instanceof PhomHand && ($hand->store()['action'] ?? null) === 'take'
-                            && array_last($hand->store()['captures'])['last']) {
+                        if ($hand instanceof PhomHand && ($hand->store()['action'] ?? null) === 'take') {
                             break;
                         }
                     }

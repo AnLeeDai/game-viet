@@ -21,7 +21,6 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $code
  * @property string $name
  * @property bool $is_public
- * @property bool $balanced
  * @property int $stake
  * @property list<Member> $members
  * @property State|PhomState|null $hand
@@ -34,12 +33,12 @@ final class LiengRoom extends Model
 
     public const WAITING_MINUTES = 30;
 
-    protected $fillable = ['game', 'code', 'name', 'is_public', 'balanced', 'stake', 'members', 'hand', 'waiting_until'];
+    protected $fillable = ['game', 'code', 'name', 'is_public', 'stake', 'members', 'hand', 'waiting_until'];
 
     protected function casts(): array
     {
         return [
-            'is_public' => 'boolean', 'balanced' => 'boolean', 'stake' => 'integer', 'members' => 'array',
+            'is_public' => 'boolean', 'stake' => 'integer', 'members' => 'array',
             'hand' => 'array', 'waiting_until' => 'immutable_datetime', 'table_settings' => 'array',
         ];
     }
@@ -110,7 +109,7 @@ final class LiengRoom extends Model
     {
         return [
             'code' => $this->code, 'name' => $this->name, 'public' => $this->is_public,
-            'stake' => $this->stake, ...($this->game === 'phom' ? ['phom' => true] : ['balanced' => $this->balanced]), 'status' => $this->status(),
+            'stake' => $this->stake, 'phom' => $this->game === 'phom', 'status' => $this->status(),
             'occupied' => $this->occupied(), 'capacity' => $this->game === 'phom' ? PhomHand::MAX_SEATS : Hand::MAX_SEATS,
             'href' => route('games.'.($this->game ?? 'lieng').'.rooms.show', $this->code, absolute: false),
         ];

@@ -3,7 +3,7 @@
 namespace App\Phom;
 
 /**
- * @phpstan-type Layout array{melds: list<list<int>>, dead: list<int>, score: int, sent: array<int, list<int>>}
+ * @phpstan-type Layout array{melds: list<list<int>>, dead: list<int>, score: int}
  */
 final class Melds
 {
@@ -12,32 +12,14 @@ final class Melds
         return intdiv($card, 4) + 1;
     }
 
-    /** @param list<int> $group */
-    private static function valid(array $group): bool
-    {
-        sort($group);
-        if (self::rank($group[0]) === self::rank($group[count($group) - 1])) {
-            return true;
-        }
-        foreach ($group as $i => $card) {
-            if ($card !== $group[0] + 4 * $i) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
     /**
      * Enumerate disjoint sets and runs. Each captured card needs its own meld.
-     * The keys of the public groups also identify the destinations of gifts.
      *
      * @param  list<int>  $cards
      * @param  list<int>  $taken
-     * @param  array<int,list<int>>  $table
      * @return Layout|null
      */
-    public static function best(array $cards, array $taken = [], array $table = []): ?array
+    public static function best(array $cards, array $taken = []): ?array
     {
         sort($cards);
         $groups = [];
@@ -63,11 +45,7 @@ final class Melds
         }
         $groups = array_values(array_filter($groups, fn (array $group): bool => count(array_intersect($group, $taken)) <= 1));
 
-        // A card that fits a set and a run can unlock more cards on the run.
-        // Assign to runs first, without changing their public destination keys.
-        uasort($table, static fn (array $a, array $b): int => (self::rank($a[0]) === self::rank($a[1])) <=> (self::rank($b[0]) === self::rank($b[1])));
-
-        return self::search($cards, $taken, $groups, [], $table, count($cards) === 10);
+        return self::search($cards, $taken, $groups, [], count($cards) === 10);
     }
 
     /**
@@ -75,36 +53,19 @@ final class Melds
      * @param  list<int>  $taken
      * @param  list<list<int>>  $groups
      * @param  list<list<int>>  $melds
-     * @param  array<int,list<int>>  $table
      * @return Layout|null
      */
-    private static function search(array $cards, array $taken, array $groups, array $melds, array $table, bool $beforeDiscard): ?array
+    private static function search(array $cards, array $taken, array $groups, array $melds, bool $beforeDiscard): ?array
     {
         $best = null;
         if (! array_intersect($cards, $taken)) {
             $dead = $cards;
-            $sent = [];
-            if ($melds && $table) {
-                // Revisit skipped cards after extending a run, e.g. 3 then 2 on 4-5-6.
-                do {
-                    $before = count($dead);
-                    foreach ($table as $target => $group) {
-                        foreach ($dead as $i => $card) {
-                            if (self::valid([...$group, ...($sent[$target] ?? []), $card])) {
-                                $sent[$target][] = $card;
-                                unset($dead[$i]);
-                            }
-                        }
-                    }
-                } while (count($dead) < $before);
-            }
-            $dead = array_values($dead);
             $score = array_sum(array_map(self::rank(...), $dead));
-            $best = compact('melds', 'dead', 'score', 'sent');
+            $best = compact('melds', 'dead', 'score');
         }
         foreach ($groups as $i => $group) {
             if (! array_diff($group, $cards)) {
-                $choice = self::search(array_values(array_diff($cards, $group)), $taken, array_slice($groups, $i + 1), [...$melds, $group], $table, $beforeDiscard);
+                $choice = self::search(array_values(array_diff($cards, $group)), $taken, array_slice($groups, $i + 1), [...$melds, $group], $beforeDiscard);
                 if ($choice && (! $best || self::priority($choice, $beforeDiscard) < self::priority($best, $beforeDiscard))) {
                     $best = $choice;
                 }
@@ -128,14 +89,13 @@ final class Melds
     /**
      * @param  list<int>  $cards
      * @param  list<int>  $taken
-     * @param  array<int,list<int>>  $table
      * @return array<int,Layout>
      */
-    public static function choices(array $cards, array $taken, array $table = []): array
+    public static function choices(array $cards, array $taken): array
     {
         $choices = [];
         foreach (array_diff($cards, $taken) as $card) {
-            $layout = self::best(array_values(array_diff($cards, [$card])), $taken, $table);
+            $layout = self::best(array_values(array_diff($cards, [$card])), $taken);
             if ($layout !== null) {
                 $choices[$card] = $layout;
             }

@@ -51,19 +51,19 @@ Trang quản trị và sổ giao dịch tự cập nhật khi PostgreSQL báo c�
 
 ## Bàn Liêng
 
-Bàn Liêng mới mặc định chơi **Theo ví**. Người chơi dùng số dư khả dụng. Mỗi máy dùng số tiền riêng đã được kế toán giữ cho ván đó, trong hạn mức chung của máy ở tất cả các bàn. Người chơi có thể kéo từng lá để nặn bài, chạm để lật hoặc chọn **Mở hết**. Cách xem bài chỉ ảnh hưởng giao diện của chính người chơi. Khi chọn **Cân bằng**, mỗi ghế góp tối đa 3 lần cọc, kể cả phần cọc ban đầu. Bàn đang chơi giữ cấu hình cũ.
+Liêng chỉ chơi **Theo ví**. Người chơi dùng số dư khả dụng. Mỗi máy dùng số tiền riêng đã được kế toán giữ cho ván đó, trong hạn mức chung của máy ở tất cả các bàn. Người chơi có thể kéo từng lá để nặn bài, chạm để lật hoặc chọn **Mở hết**. Cách xem bài chỉ ảnh hưởng giao diện của chính người chơi.
 
 Khi thiếu cọc tại phòng Liêng hoặc Phỏm, vào **Menu → Vay tiền** để chọn người cho vay và nhập số Vietcoin. Chủ phòng cũng có thể đề nghị một số tiền tùy chọn. Hai bên phải đồng ý trước khi chuyển. Nếu số tiền còn thiếu thay đổi, đề nghị cũ mất hiệu lực. Sau khi giải ngân, người vay phải xác nhận sẵn sàng trước khi bàn chia tiếp. Ở Liêng, nếu toàn bộ số dư chỉ vừa đủ cọc thì người chơi sẽ tất tay khi bắt đầu ván.
 
 ## Bàn Phỏm
 
-Mở `/game-online/phom` để đấu với 3 máy hoặc vào `/game-online/phom/phong` để lập bàn từ 2 đến 4 ghế. Bàn online yêu cầu đăng nhập. Mỗi người đánh 4 lượt, không tái. Máy chủ kiểm tra từng lá ăn thuộc một phỏm riêng, tự hạ và gửi bài ở lượt cuối. Khi bằng điểm, người hạ trước xếp trên. Người chơi có 25 giây cho mỗi thao tác online và 90 giây để kết nối lại.
+Mở `/game-online/phom` để đấu với 3 máy hoặc vào `/game-online/phom/phong` để lập bàn từ 2 đến 4 ghế. Bàn online yêu cầu đăng nhập. Bàn 2 người đánh 17 lượt mỗi người, bàn 4 người đánh 4 lượt. Ở bàn 3 người, sau 8 lượt mỗi người, nếu nọc còn đủ cho cả bàn thì đánh lượt 9. Máy chủ kiểm tra từng lá ăn thuộc một phỏm riêng và tự hạ ở lượt cuối. Bài rác chỉ tính trên tay của từng người, không gửi sang phỏm khác. Khi bằng điểm, người hạ trước xếp trên. Người chơi có 25 giây cho mỗi thao tác online và 90 giây để kết nối lại.
 
-Người chơi cần đủ 1 cọc khi vào ván. Chia bài không trừ tiền. Ăn chốt chuyển ngay 1 cọc. Hạng và các khoản phạt khác tính khi ván kết thúc, trừ phần chốt đã thanh toán nếu đền ù. Mỗi khoản được ghi riêng cho hai bên, giới hạn theo số dư khả dụng và không tự tạo dư nợ. Nếu tiền đền lớn hơn quỹ máy, chỉ số tiền thực có được chuyển. Bảng kết quả hiển thị cả mức tính và số đã trả. Bàn cọc 0 chỉ tính điểm.
+Người chơi cần đủ 1 cọc khi vào ván. Chia bài không trừ tiền. Người đánh chuyển ngay cho người ăn 1, 2 hoặc 3 cọc theo thứ tự lá ăn của người nhận trong ván. Ăn chốt thêm 1 cọc. Nếu bàn 3 người không đủ bài cho lượt 9, hệ thống ghi thêm khoản chốt của lượt 8 khi xác định kết thúc. Hạng và các khoản phạt khác tính khi ván kết thúc. Mỗi khoản được ghi riêng cho hai bên, giới hạn theo số dư khả dụng và không tự tạo dư nợ. Nếu tiền đền lớn hơn quỹ máy, chỉ số tiền thực có được chuyển. Bảng kết quả hiển thị cả mức tính và số đã trả. Bàn cọc 0 chỉ tính điểm.
 
 - Hạng 2, 3, 4 trả người thắng lần lượt 1, 2, 3 cọc. Móm hoặc bỏ ván trả 4 cọc thay tiền hạng.
-- Khi ù, mỗi đối thủ trả 5 cọc thay các mức trên. Người bị ăn lá thứ tư trả thêm 1 cọc cho người ăn.
-- Nếu người ù đã ăn chốt hoặc ăn 3 lá của cùng một người, người cho ăn đền thay cả bàn, tối đa 15 cọc, đã gồm khoản chốt của họ.
+- Khi ù, mỗi đối thủ trả 5 cọc thay các mức trên.
+- Nếu người ù đã ăn chốt hoặc ăn 3 lá của cùng một người, người cho ăn đền thay cả bàn, tối đa 15 cọc, trừ đi các khoản người đó đã trả cho người ù khi bị ăn bài.
 
 Phỏm dùng chung hạ tầng phòng, vay và quyết toán với Liêng. Cột `game` phân biệt dữ liệu trong `lieng_rooms` và `lieng_wagers`. Không cần biến môi trường mới. Bộ kiểm thử riêng nằm ở `tests/Feature/PhomTest.php`.
 

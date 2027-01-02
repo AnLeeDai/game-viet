@@ -2,10 +2,8 @@
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Arcade\BotPerformance;
-use App\Arcade\GameBots;
 use App\Arcade\Vietcoin;
 use App\Arcade\VietcoinAccountant;
-use App\Lieng\Hand;
 use App\Models\User;
 use App\Models\VietcoinAccount;
 use Illuminate\Database\QueryException;
@@ -46,33 +44,19 @@ test('wallet totals include all posts and the database rejects a direct balance 
     expect($sender->refresh()->vietcoin_balance)->toBe(9_999_500);
 });
 
-test('balanced Liêng caps both seats including the ante even after a wallet credit', function () {
-    $seats = [['id' => 1, 'name' => 'Test', 'bot' => false], ...GameBots::liengSeats(1)];
-    $hand = Hand::deal($seats, 'computer', 100, 0, walletBetting: true, balanced: true);
-    expect($hand->actions([1 => 5000])['all-in'])->toBe(200)
-        ->and($hand->actions([1 => 45])['all-in'])->toBe(45);
-    $hand->play(0, 'raise', 75, [1 => 5000]);
-    expect($hand->actions([1 => 5000])['all-in'])->toBe(200);
-    $hand->play(1, 'all-in', 200, [1 => 5000]);
-    $restored = new Hand($hand->store());
-    expect($restored->actions([1 => 99999])['all-in'])->toBe(125);
-    $restored->play(0, 'call', 125, [1 => 99999]);
-    expect(array_column($restored->store()['seats'], 'paid'))->toBe([300, 300]);
-});
-
-test('opting into balanced solo prevents forged bets increasing the held amount', function () {
+test('legacy clients cannot re-enable a three-ante limit or spend more than the wallet', function () {
     fundedSponsor();
     $user = User::factory()->create();
     $id = $this->actingAs($user)->postJson(route('games.lieng.start'), ['mode' => 'computer', 'stake' => 100, 'balanced' => true])
-        ->assertOk()->assertJsonPath('game.balanced', true)->assertJsonPath('game.actions.all-in', 200)->json('game.id');
+        ->assertOk()->assertJsonMissingPath('game.balanced')->assertJsonPath('game.actions.all-in', 9900)->json('game.id');
     foreach (['raise', 'all-in'] as $action) {
         $this->postJson(route('games.lieng.act'), [
-            'id' => $id, 'version' => 0, 'action' => $action, 'amount' => 201, 'balanced' => false,
+            'id' => $id, 'version' => 0, 'action' => $action, 'amount' => 9901,
         ])->assertUnprocessable();
     }
     expect($user->refresh()->vietcoin_balance)->toBe(9900);
-    $this->postJson(route('games.lieng.act'), ['id' => $id, 'version' => 0, 'action' => 'all-in', 'amount' => 200])
-        ->assertOk()->assertJsonPath('walletBalance', 9700)->assertJsonPath('game.seats.0.paid', 300);
+    $this->postJson(route('games.lieng.act'), ['id' => $id, 'version' => 0, 'action' => 'raise', 'amount' => 501])
+        ->assertOk()->assertJsonPath('walletBalance', 9399)->assertJsonPath('game.seats.0.paid', 601);
 });
 
 test('bot adjustments are per seat and use only prior settled results', function () {

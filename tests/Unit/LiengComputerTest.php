@@ -11,11 +11,12 @@ test('only a bot on turn gets a decision and changing every hidden hand cannot a
         ['id' => 41, 'name' => 'Player', 'bot' => false],
         ...GameBots::liengSeats(5),
     ];
-    $state = Hand::deal($players, $mode, 100, 0, walletBetting: true)->store();
+    $state = Hand::deal($players, $mode, 100, 0)->store();
     expect(fn () => (new Hand($state))->computer())->toThrow(LogicException::class);
 
     foreach (range(1, 5) as $turn) {
         $state['turn'] = $turn;
+        $state['seats'][$turn]['stack'] = 300;
         $state['seats'][$turn]['cards'] = [0, 7, 14];
         $other = $state;
         $other['id'] = 'different-table';
@@ -44,6 +45,7 @@ test('only a bot on turn gets a decision and changing every hidden hand cannot a
 
 test('a bot protects its side pot against a short stack and ignores folded opponents', function () {
     $state = Hand::deal(GameBots::liengSeats(4), 'computer', 100, 0)->store();
+    $state['seats'][0]['stack'] = 300;
     $state['seats'][0]['cards'] = [0, 7, 14];
     $state['seats'][1]['folded'] = true;
     $state['seats'][2]['allIn'] = true;

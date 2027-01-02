@@ -15,8 +15,8 @@ use Illuminate\Validation\ValidationException;
  * @phpstan-import-type Payment from Settlement
  *
  * @phpstan-type Seat array{id:?int,name:string,bot:bool,botId?:string,cards:list<int>,paid:int,folded:bool,taken:list<int>,discards:list<int>,layout?:Layout,place?:int,focus?:float}
- * @phpstan-type Capture array{from:int,to:int,last:bool,card:int}
- * @phpstan-type State array{game:'phom',id:string,mode:string,stake:int,dealer:int,turn:int,version:int,seats:list<Seat>,stock:list<int>,top:?int,from:?int,captures:list<Capture>,laid:list<int>,winner:?int,u:bool,liable:?int,deadline:?int,botAt?:int,nextAt?:int,action?:string,picked?:int,posted?:list<Payment>}
+ * @phpstan-type Capture array{from:int,to:int,last:bool,card:int,round?:int}
+ * @phpstan-type State array{game:'phom',id:string,mode:string,stake:int,dealer:int,turn:int,version:int,seats:list<Seat>,stock:list<int>,top:?int,from:?int,captures:list<Capture>,rounds?:int,laid:list<int>,winner:?int,u:bool,liable:?int,deadline:?int,botAt?:int,nextAt?:int,action?:string,picked?:int,posted?:list<Payment>}
  */
 final class Hand
 {
@@ -49,6 +49,9 @@ final class Hand
         $hand = new self([
             'game' => 'phom', 'id' => (string) Str::uuid(), 'mode' => $mode, 'stake' => $stake, 'dealer' => $dealer,
             'turn' => $dealer, 'version' => 0, 'seats' => $seats, 'stock' => $stock, 'top' => null, 'from' => null, 'captures' => [],
+            // The dealer's first discard consumes no stock. Check the last
+            // partial round against the actual stock after any captures.
+            'rounds' => (int) ceil((count($stock) + 1) / count($seats)),
             'posted' => [], 'laid' => [], 'winner' => null, 'u' => false, 'liable' => null, 'deadline' => null,
         ]);
         $hand->schedule();
@@ -143,23 +146,31 @@ final class Hand
         return null;
     }
 
-    /** @return array<int,list<int>> */
-    private function table(): array
+    private function rounds(): int
     {
-        $groups = [];
-        foreach ($this->state['laid'] as $i) {
-            $layout = $this->state['seats'][$i]['layout'] ?? null;
-            foreach ($layout['sent'] ?? [] as $target => $cards) {
-                $previous = $groups[$target] ?? throw new \LogicException('Missing destination');
-                $groups[$target] = [...$previous, ...$cards];
-                sort($groups[$target]);
-            }
-            foreach ($layout['melds'] ?? [] as $key => $group) {
-                $groups[10 * $i + $key] = $group;
+        // Hands already open at deployment used four turns.
+        return $this->state['rounds'] ?? 4;
+    }
+
+    private function shortFinalRound(): bool
+    {
+        $rounds = $this->rounds();
+        $playing = array_filter($this->state['seats'], static fn (array $seat): bool => ! $seat['folded']);
+        if (count($this->state['stock']) >= count($playing)
+            || ! array_all($playing, static fn (array $seat): bool => count($seat['discards']) === $rounds - 1)) {
+            return false;
+        }
+        $this->state['rounds'] = $rounds - 1;
+        // Lay in the same order as the completed round, including a rotating dealer.
+        $count = count($this->state['seats']);
+        for ($step = 0; $step < $count; $step++) {
+            $i = ($this->state['dealer'] + $step) % $count;
+            if (isset($playing[$i])) {
+                $this->state['laid'][] = $i;
             }
         }
 
-        return $groups;
+        return true;
     }
 
     public function computer(): Computer
@@ -169,14 +180,14 @@ final class Hand
         $seen = [];
         foreach ($this->state['seats'] as $other) {
             array_push($seen, ...$other['discards']);
-        }
-        foreach ($this->table() as $group) {
-            array_push($seen, ...$group);
+            foreach ($other['layout']['melds'] ?? [] as $group) {
+                array_push($seen, ...$group);
+            }
         }
         $next = $this->nextSeat($i);
 
         return new Computer($seat['cards'], $seat['taken'], $seen, $this->state['seats'][$next]['taken'] ?? [],
-            $this->table(), count($seat['discards']) === 3, 1.0 + ($seat['focus'] ?? 0.0));
+            count($seat['discards']) + 1 === $this->rounds(), 1.0 + ($seat['focus'] ?? 0.0));
     }
 
     /** @param array<int,int> $balances */
@@ -215,7 +226,8 @@ final class Hand
             if ($action === 'take' && $from !== null && $state['top'] !== null && $this->canTake()) {
                 $picked = $state['top'];
                 $seat['taken'][] = $picked;
-                $state['captures'][] = ['from' => $from, 'to' => $i, 'card' => $picked, 'last' => count($state['seats'][$from]['discards']) === 4];
+                $round = count($state['seats'][$from]['discards']);
+                $state['captures'][] = ['from' => $from, 'to' => $i, 'card' => $picked, 'round' => $round, 'last' => $round === $this->rounds()];
             } elseif ($action === 'draw' && $state['stock']) {
                 $picked = array_pop($state['stock']);
             } else {
@@ -233,7 +245,7 @@ final class Hand
                 throw ValidationException::withMessages(['card' => 'Hãy chọn một lá trên tay để đánh.']);
             }
             $cards = array_values(array_diff($seat['cards'], [$card]));
-            $layout = Melds::best($cards, $seat['taken'], $this->table());
+            $layout = Melds::best($cards, $seat['taken']);
             if (in_array($card, $seat['taken'], true) || ! $layout) {
                 throw ValidationException::withMessages(['card' => 'Cần giữ phỏm chứa lá đã ăn.']);
             }
@@ -244,14 +256,14 @@ final class Hand
             $state['from'] = $i;
             $state['action'] = $action;
             $state['version']++;
-            if (count($seat['discards']) === 4 || ! $layout['dead']) {
+            if (count($seat['discards']) === $this->rounds() || ! $layout['dead']) {
                 $seat['layout'] = $layout;
                 $state['laid'][] = $i;
             }
             $next = $this->nextSeat($i);
             if (! $layout['dead']) {
                 $this->finish($i);
-            } elseif ($next === null) {
+            } elseif ($next === null || $this->shortFinalRound()) {
                 $this->finish();
             } else {
                 $state['turn'] = $next;
@@ -263,7 +275,7 @@ final class Hand
     private function checkU(int $i): bool
     {
         $seat = $this->state['seats'][$i];
-        $layout = Melds::best($seat['cards'], $seat['taken'], $this->table());
+        $layout = Melds::best($seat['cards'], $seat['taken']);
         if (! $layout || count($layout['dead']) > count($seat['cards']) - 9) {
             return false;
         }
@@ -372,25 +384,28 @@ final class Hand
                 'awarded' => $totals['awards'][$i], 'returned' => $totals['refunds'][$i], 'allIn' => false, 'folded' => $seat['folded'],
                 'action' => null, 'cards' => $visible ? $seat['cards'] : null, 'rank' => $rank];
             $details[] = ['taken' => $seat['taken'], 'discards' => $seat['discards'], 'count' => count($seat['cards']),
-                'place' => $seat['place'] ?? null, 'melds' => $seat['folded'] ? [] : ($layout['melds'] ?? []), 'sent' => array_values($layout['sent'] ?? []),
+                'place' => $seat['place'] ?? null, 'melds' => $seat['folded'] ? [] : ($layout['melds'] ?? []),
                 'dead' => $visible ? ($layout['dead'] ?? []) : []];
         }
         $mine = $viewer !== null && ! $done && $viewer === $s['turn'];
         $current = $s['seats'][$s['turn']];
-        $draw = count($current['cards']) === 9;
+        $draw = count($current['cards']) === 9 && $s['stock'] !== [];
+        $canTake = $mine && $this->canTake();
+        $last = $s['from'] !== null && count($s['seats'][$s['from']]['discards']) === $this->rounds();
         $mineSeat = $viewer === null ? null : $s['seats'][$viewer];
         $arrangement = $mineSeat === null ? null : Melds::best($mineSeat['cards'], $mineSeat['taken']);
         $net = $viewer === null ? 0 : $totals['awards'][$viewer] - $totals['debits'][$viewer];
 
         return [
-            'id' => $s['id'], 'mode' => $s['mode'], 'stake' => $s['stake'], 'balanced' => true,
+            'id' => $s['id'], 'mode' => $s['mode'], 'stake' => $s['stake'],
             'seats' => $seats, 'turn' => $s['turn'], 'dealer' => $s['dealer'], 'viewer' => $viewer,
             'version' => $s['version'], 'winner' => $s['winner'], 'showdown' => $done, 'result' => $done && $viewer !== null
                 ? ['net' => $net, 'outcome' => $s['winner'] === $viewer ? 'win' : 'loss'] : null,
             'deadline' => $s['deadline'], 'serverTime' => now()->getTimestampMs(), 'turnSeconds' => self::TURN_SECONDS,
             'lastMove' => null, 'computerTurn' => $this->computerTurn(), 'pot' => 0, 'nextAt' => $this->nextAt(), 'actions' => (object) [], 'toCall' => 0,
-            'phom' => ['groups' => $arrangement['melds'] ?? [], 'stock' => count($s['stock']), 'top' => $s['top'], 'from' => $s['from'], 'details' => $details,
-                'picked' => $mine ? ($s['picked'] ?? null) : null, 'canDraw' => $mine && $draw, 'canTake' => $mine && $this->canTake(),
+            'phom' => ['rounds' => $this->rounds(), 'groups' => $arrangement['melds'] ?? [], 'stock' => count($s['stock']), 'top' => $s['top'], 'from' => $s['from'], 'details' => $details,
+                'picked' => $mine ? ($s['picked'] ?? null) : null, 'canDraw' => $mine && $draw, 'canTake' => $canTake,
+                'takeUnits' => $canTake ? Settlement::captureUnits(count($current['taken']) + 1, $last) : null,
                 'discardable' => $mine && ! $draw ? array_keys(Melds::choices($current['cards'], $current['taken'])) : [],
                 'action' => $s['action'] ?? null, 'u' => $s['u'], 'liable' => $s['liable'], 'payments' => $totals['payments']],
         ];
