@@ -57,7 +57,7 @@ Khi thiếu cọc tại phòng Liêng hoặc Phỏm, vào **Menu → Vay tiền*
 
 ## Bàn Phỏm
 
-Mở `/game-online/phom` để đấu với 3 máy hoặc vào `/game-online/phom/phong` để lập bàn từ 2 đến 4 ghế. Bàn online yêu cầu đăng nhập. Bàn 2 người đánh 17 lượt mỗi người, bàn 4 người đánh 4 lượt. Ở bàn 3 người, sau 8 lượt mỗi người, nếu nọc còn đủ cho cả bàn thì đánh lượt 9. Máy chủ kiểm tra từng lá ăn thuộc một phỏm riêng và tự hạ ở lượt cuối. Bài rác chỉ tính trên tay của từng người, không gửi sang phỏm khác. Khi bằng điểm, người hạ trước xếp trên. Người chơi có 25 giây cho mỗi thao tác online và 90 giây để kết nối lại.
+Mở `/game-online/phom` để đấu với 3 máy hoặc vào `/game-online/phom/phong` để lập bàn từ 2 đến 4 ghế. Bàn online yêu cầu đăng nhập. Bàn 2 người đánh 17 lượt mỗi người, bàn 4 người đánh 4 lượt. Ở bàn 3 người, sau 8 lượt mỗi người, nếu còn đủ lá cho cả bàn thì đánh lượt 9. Máy chủ kiểm tra từng lá ăn thuộc một phỏm riêng và tự hạ ở lượt cuối. Bài rác chỉ tính trên tay của từng người, không gửi sang phỏm khác. Khi bằng điểm, người hạ trước xếp trên. Người chơi có 25 giây cho mỗi thao tác online và 90 giây để kết nối lại.
 
 Người chơi cần đủ 1 cọc khi vào ván. Chia bài không trừ tiền. Người đánh chuyển ngay cho người ăn 1, 2 hoặc 3 cọc theo thứ tự lá ăn của người nhận trong ván. Ăn chốt thêm 1 cọc. Nếu bàn 3 người không đủ bài cho lượt 9, hệ thống ghi thêm khoản chốt của lượt 8 khi xác định kết thúc. Hạng và các khoản phạt khác tính khi ván kết thúc. Mỗi khoản được ghi riêng cho hai bên, giới hạn theo số dư khả dụng và không tự tạo dư nợ. Nếu tiền đền lớn hơn quỹ máy, chỉ số tiền thực có được chuyển. Bảng kết quả hiển thị cả mức tính và số đã trả. Bàn cọc 0 chỉ tính điểm.
 

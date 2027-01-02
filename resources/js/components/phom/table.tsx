@@ -33,8 +33,8 @@ export function PhomRules() {
             <Stack gap="sm">
                 <Text size="sm">
                     Bàn 2–4 người. Người đi đầu cầm 10 lá và đánh trước, các ghế
-                    khác nhận 9 lá. Đến lượt, ăn lá vừa đánh hoặc bốc một lá từ
-                    nọc rồi chọn lá để đánh.
+                    khác nhận 9 lá. Đến lượt, ăn lá vừa đánh hoặc bốc một lá mới
+                    rồi chọn lá để đánh.
                 </Text>
                 <Text size="sm">
                     Phỏm gồm 3–4 lá cùng số hoặc ít nhất 3 lá liên tiếp cùng
@@ -44,9 +44,9 @@ export function PhomRules() {
                 </Text>
                 <Text size="sm">
                     Bàn 2 người đánh 17 lượt mỗi người, bàn 4 người đánh 4 lượt.
-                    Bàn 3 người đánh 8 lượt và chỉ chơi lượt 9 khi nọc đủ cho cả
-                    bàn. Lượt cuối tự hạ phỏm. Mỗi người tính điểm bài rác của
-                    mình. Hết bài rác là ù. Nếu không ai ù, ít điểm rác nhất
+                    Bàn 3 người đánh 8 lượt và chỉ chơi lượt 9 khi còn đủ lá cho
+                    cả bàn. Lượt cuối tự hạ phỏm. Mỗi người tính điểm bài rác
+                    của mình. Hết bài rác là ù. Nếu không ai ù, ít điểm rác nhất
                     thắng. Bằng điểm ưu tiên người hạ trước. Không có phỏm là
                     móm.
                 </Text>
@@ -319,7 +319,7 @@ export function PhomTable({
                                 >
                                     <PlayingCard card={null} />
                                 </button>
-                                <span>Nọc · {p.stock}</span>
+                                <span>Lá · {p.stock}</span>
                             </div>
                             <div>
                                 <button
