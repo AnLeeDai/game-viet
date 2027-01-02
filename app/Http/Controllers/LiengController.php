@@ -7,6 +7,7 @@ use App\Arcade\VietcoinAccountant;
 use App\Lieng\Hand;
 use App\Models\LiengWager;
 use App\Phom\Hand as PhomHand;
+use App\Poker\Hand as PokerHand;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +20,7 @@ use Inertia\Response;
 /**
  * @phpstan-import-type State from Hand
  * @phpstan-import-type State from PhomHand as PhomState
+ * @phpstan-import-type State from PokerHand as PokerState
  */
 final class LiengController extends Controller
 {
@@ -95,11 +97,11 @@ final class LiengController extends Controller
         return response()->json(null, 204);
     }
 
-    private function deal(Request $request, int $stake, Hand|PhomHand|null $previous): JsonResponse
+    private function deal(Request $request, int $stake, Hand|PhomHand|PokerHand|null $previous): JsonResponse
     {
         $user = $request->user();
         $dealer = $previous === null ? 0 : ($previous->store()['dealer'] + 1) % $this->capacity();
-        $deal = function () use ($previous, $stake, $dealer, $user): Hand|PhomHand {
+        $deal = function () use ($previous, $stake, $dealer, $user): Hand|PhomHand|PokerHand {
             if ($previous !== null) {
                 $this->closeSolo($previous, $user?->id);
             }
@@ -108,9 +110,11 @@ final class LiengController extends Controller
                 ['id' => $user?->id, 'name' => $user->name ?? 'Bạn', 'bot' => false],
                 ...VietcoinAccountant::cardSeats($this->capacity() - 1, $this->game(), $stake, $prior['id'] ?? null, array_column($prior['seats'] ?? [], 'botId')),
             ];
-            $hand = $this->phom()
-                ? PhomHand::deal($players, 'computer', $stake, $dealer)
-                : Hand::deal($players, 'computer', $stake, $dealer, $previous instanceof Hand ? $previous : null);
+            $hand = match ($this->game()) {
+                'poker' => PokerHand::deal($players, 'computer', $stake, $previous === null ? count($players) - 3 : $dealer, $previous instanceof PokerHand ? $previous : null),
+                'phom' => PhomHand::deal($players, 'computer', $stake, $dealer),
+                default => Hand::deal($players, 'computer', $stake, $dealer, $previous instanceof Hand ? $previous : null),
+            };
             if ($user !== null && ! $this->wallet->holdLieng($hand, [$user->id], previous: $previous?->store()['id'])) {
                 throw ValidationException::withMessages(['stake' => 'Số dư hiện không đủ mức cọc. Hãy chọn mức cọc thấp hơn.']);
             }
@@ -126,7 +130,7 @@ final class LiengController extends Controller
         return response()->json($this->view($request, $hand));
     }
 
-    private function closeSolo(Hand|PhomHand $hand, ?int $userId): void
+    private function closeSolo(Hand|PhomHand|PokerHand $hand, ?int $userId): void
     {
         if ($hand->store()['stake'] > 0 && $hand->nextAt() === null && $userId !== null
             && ($wager = $this->soloWager($hand->store()['id'], $userId, lock: true)) !== null) {
@@ -216,14 +220,14 @@ final class LiengController extends Controller
         ];
     }
 
-    private function conflict(Request $request, Hand|PhomHand|null $hand): JsonResponse
+    private function conflict(Request $request, Hand|PhomHand|PokerHand|null $hand): JsonResponse
     {
         return response()->json($this->view($request, $hand) + ['message' => 'Ván đã thay đổi hoặc chưa tới giờ chia bài.'], 409);
     }
 
-    private function current(Request $request): Hand|PhomHand|null
+    private function current(Request $request): Hand|PhomHand|PokerHand|null
     {
-        /** @var State|PhomState|null $state */
+        /** @var State|PhomState|PokerState|null $state */
         $state = $request->session()->get($this->game().'.hand');
         if ($state === null || $state['mode'] !== 'computer' || $request->session()->get($this->game().'.owner') !== $request->user()?->id) {
             return null;
@@ -246,9 +250,10 @@ final class LiengController extends Controller
         return ($lock ? $query->lockForUpdate() : $query)->first();
     }
 
-    private function save(Request $request, Hand|PhomHand $hand): void
+    private function save(Request $request, Hand|PhomHand|PokerHand $hand): void
     {
-        if ($request->user() === null && $hand->store()['winner'] === 0) {
+        if ($request->user() === null && ($hand instanceof PokerHand
+            ? ($hand->view(0)['result']['outcome'] ?? null) === 'win' : $hand->store()['winner'] === 0)) {
             $request->session()->put('vietcoin.guestReward', [
                 'id' => $hand->store()['id'], 'game' => $this->game(), 'amount' => Vietcoin::GUEST_REWARD,
             ]);
@@ -259,7 +264,7 @@ final class LiengController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function view(Request $request, Hand|PhomHand|null $hand): array
+    private function view(Request $request, Hand|PhomHand|PokerHand|null $hand): array
     {
         $wallet = $this->wallet->liengProps($request, $hand?->store()['id'], $this->game());
 

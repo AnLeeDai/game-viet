@@ -24,7 +24,7 @@ final class VietcoinController extends Controller
         abort_if($user === null, 401);
         $id = $request->validate(['id' => ['required', 'uuid']])['id'];
         foreach (array_keys(GameBots::ROSTERS) as $game) {
-            $key = in_array($game, ['lieng', 'phom'], true) ? 'hand' : 'match';
+            $key = in_array($game, ['lieng', 'phom', 'poker'], true) ? 'hand' : 'match';
             if ($request->session()->get("{$game}.{$key}.id") === $id) {
                 return response()->json(null, Vietcoin::renewSolo($user->id, $game, $id) ? 204 : 409);
             }
@@ -39,7 +39,7 @@ final class VietcoinController extends Controller
         abort_if($user === null, 401);
         $match = $request->validate(['id' => ['required', 'uuid']])['id'];
         $wallet->exitSolo($user->id, $match);
-        foreach (['phom', 'lieng'] as $game) {
+        foreach (['phom', 'lieng', 'poker'] as $game) {
             if ($request->session()->get($game.'.hand.id') === $match) {
                 $request->session()->forget([$game.'.hand', $game.'.owner']);
             }

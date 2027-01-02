@@ -122,7 +122,9 @@ final class Loans
             $borrower->save();
         }
         $transfer = $this->wallet->transfer($lender, (string) Str::uuid(), VietcoinAccount::numberFor($borrower->id),
-            $loan->amount, 'Cho vay Vietcoin · bàn '.($room->game === 'phom' ? 'Phỏm' : 'Liêng')." {$room->code}", purpose: 'loan');
+            $loan->amount, 'Cho vay Vietcoin · bàn '.(match ($room->game) {
+                'poker' => 'Poker','phom' => 'Phỏm',default => 'Liêng'
+            })." {$room->code}", purpose: 'loan');
         $loan->update(['status' => 'active', 'disbursement_id' => $transfer['transfer']->id]);
         $this->pending($room)->where('borrower_id', $borrower->id)->update(['status' => 'cancelled']);
 

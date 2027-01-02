@@ -4,12 +4,14 @@ namespace App\Models;
 
 use App\Lieng\Hand;
 use App\Phom\Hand as PhomHand;
+use App\Poker\Hand as PokerHand;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 
 /**
  * @phpstan-import-type State from Hand
  * @phpstan-import-type State from PhomHand as PhomState
+ * @phpstan-import-type State from PokerHand as PokerState
  *
  * @property string $game
  *
@@ -23,7 +25,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property bool $is_public
  * @property int $stake
  * @property list<Member> $members
- * @property State|PhomState|null $hand
+ * @property State|PhomState|PokerState|null $hand
  * @property ?Settings $table_settings
  * @property ?CarbonImmutable $waiting_until
  */
@@ -43,7 +45,7 @@ final class LiengRoom extends Model
         ];
     }
 
-    public function match(): Hand|PhomHand|null
+    public function match(): Hand|PhomHand|PokerHand|null
     {
         return $this->hand === null ? null : Hand::restore($this->hand);
     }
@@ -109,7 +111,7 @@ final class LiengRoom extends Model
     {
         return [
             'code' => $this->code, 'name' => $this->name, 'public' => $this->is_public,
-            'stake' => $this->stake, 'phom' => $this->game === 'phom', 'status' => $this->status(),
+            'stake' => $this->stake, 'phom' => $this->game === 'phom', 'poker' => $this->game === 'poker', 'status' => $this->status(),
             'occupied' => $this->occupied(), 'capacity' => $this->game === 'phom' ? PhomHand::MAX_SEATS : Hand::MAX_SEATS,
             'href' => route('games.'.($this->game ?? 'lieng').'.rooms.show', $this->code, absolute: false),
         ];

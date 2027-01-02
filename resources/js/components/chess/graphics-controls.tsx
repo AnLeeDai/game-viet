@@ -52,7 +52,7 @@ export function GraphicsControls({
 }) {
     const options = {
         ...graphicsOptions,
-        ...styles[game === 'phom' ? 'lieng' : game],
+        ...styles[game === 'phom' || game === 'poker' ? 'lieng' : game],
     };
     const settings: { setting: keyof GraphicsPreferences; label: string }[] = [
         { setting: 'backdrop', label: 'Phông cảnh' },
@@ -62,7 +62,7 @@ export function GraphicsControls({
             label:
                 game === 'pool'
                     ? 'Bộ bi'
-                    : game === 'lieng' || game === 'phom'
+                    : game === 'lieng' || game === 'phom' || game === 'poker'
                       ? 'Bộ bài'
                       : 'Bộ quân cờ',
         },

@@ -4,6 +4,7 @@ export type Seat = {
     bot: boolean;
     botId: string | null;
     paid: number;
+    bet?: number;
     awarded: number;
     returned: number;
     folded: boolean;
@@ -15,6 +16,16 @@ export type Seat = {
 
 export type PhomAction = 'draw' | 'take' | 'discard';
 export type LiengGame = {
+    poker?: {
+        board: number[];
+        small: number;
+        big: number;
+        blind: number;
+        remaining: number | null;
+        price: number;
+        winners: number[];
+        street: string;
+    };
     phom?: {
         rounds: number;
         stock: number;
@@ -69,6 +80,7 @@ export type LiengGame = {
 
 export type LiengRoom = {
     phom?: boolean;
+    poker?: boolean;
     revision: string | null;
     code: string;
     name: string;

@@ -153,7 +153,7 @@ test('each paid game has complete double entry bookkeeping through a full sessio
         ->and(DB::table('users')->sum('vietcoin_balance'))->toEqual(Vietcoin::OPENING_BALANCE + Vietcoin::ADMIN_OPENING_BALANCE)
         ->and(app(VietcoinAccountant::class)->audit()['findings'])->toBe([]);
     DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
-})->with(['pool', 'xiangqi', 'chess', 'lieng', 'phom']);
+})->with(['pool', 'xiangqi', 'chess', 'lieng', 'phom', 'poker']);
 
 test('the accountant refuses unpaired debits, changed grants and unjournaled balances', function () {
     $admin = fundedSponsor();
@@ -216,7 +216,7 @@ test('leaving an online card room closes all bot accounts and conserves funds', 
         ->and(DB::table('users')->sum('vietcoin_balance'))->toEqual(Vietcoin::OPENING_BALANCE + Vietcoin::ADMIN_OPENING_BALANCE)
         ->and(app(VietcoinAccountant::class)->audit()['findings'])->toBe([]);
     DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
-})->with(['lieng', 'phom']);
+})->with(['lieng', 'phom', 'poker']);
 
 test('wallet Liêng uses the full funded balance, replaces a broke seat between hands and returns each coin once', function () {
     $admin = fundedSponsor();

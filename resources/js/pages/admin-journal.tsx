@@ -30,6 +30,7 @@ const games: Record<string, string> = {
     pool: 'Bi-a',
     lieng: 'Liêng',
     phom: 'Phỏm',
+    poker: 'Poker',
 };
 const filtersList = {
     book: {

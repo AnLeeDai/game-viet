@@ -3,6 +3,7 @@ const art: Record<string, string> = {
     'Cờ tướng': 'co-tuong.jpg',
     'Bi-a 8 bóng': 'bi-a.jpg',
     Liêng: 'lieng.jpg',
+    Poker: 'poker.svg',
     Phỏm: 'phom.svg',
 };
 

@@ -178,7 +178,7 @@ trait ManagesBotFunds
                 self::moveBot($fund, $entries, 'bot_grant', $grant, 0, limit: $headroom, bps: $bps);
             }
             // Only the playable portion is in escrow. Spare cash belongs to this table.
-            $stack = $game === 'lieng' ? min($cash, $headroom) : $amount;
+            $stack = in_array($game, ['lieng', 'poker'], true) ? min($cash, $headroom) : $amount;
             $stacks[$bot] = $stack;
             self::moveBot($fund, $entries, 'lock', -$stack, $stack, limit: $headroom, bps: $bps);
             $funds[] = $fund;

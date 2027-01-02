@@ -259,7 +259,7 @@ function Player({
     );
 }
 
-function TurnIndicator({
+export function TurnIndicator({
     game,
     remaining,
     unavailable,

@@ -16,7 +16,7 @@ import type { LiengRoom } from './types';
 
 export function LiengRoomFunding({
     funding,
-    phom,
+    variableDeposit,
     balance,
     busy,
     error,
@@ -26,7 +26,7 @@ export function LiengRoomFunding({
     onRequest,
 }: {
     funding: LiengRoom['funding'];
-    phom: boolean;
+    variableDeposit: boolean;
     balance: number;
     busy: boolean;
     error?: string;
@@ -118,7 +118,7 @@ export function LiengRoomFunding({
             {asking && funding.missing > 0 && (
                 <LoanDialog
                     missing={funding.missing}
-                    phom={phom}
+                    variableDeposit={variableDeposit}
                     lenders={funding.lenders}
                     busy={busy}
                     error={error}
@@ -174,7 +174,7 @@ export function LiengRoomFunding({
                                                 funding.required -
                                                 request.amount
                                             }
-                                            phom={phom}
+                                            variableDeposit={variableDeposit}
                                         />
                                         <FormError message={error} />
                                     </Modal>
@@ -261,7 +261,7 @@ export function LiengRoomFunding({
             {choice?.action === 'loan' && selected && (
                 <LoanDialog
                     missing={selected.amount}
-                    phom={phom}
+                    variableDeposit={variableDeposit}
                     busy={busy}
                     error={error}
                     borrower={selected}
@@ -301,10 +301,10 @@ export function LiengRoomFunding({
 
 function LenderBalance({
     remaining,
-    phom,
+    variableDeposit,
 }: {
     remaining: number;
-    phom: boolean;
+    variableDeposit: boolean;
 }) {
     if (remaining < 0)
         return (
@@ -314,11 +314,13 @@ function LenderBalance({
         );
     return (
         <Text size="sm" weight="semibold" role="status">
-            {phom
+            {variableDeposit
                 ? 'Sau khi cho vay, phần vượt mức cọc là '
                 : 'Sau khi cho vay và giữ cọc, bạn còn '}
             {coinAmount(remaining)}.
-            {!phom && remaining === 0 && ' Bạn sẽ tất tay khi vào ván.'}
+            {!variableDeposit &&
+                remaining === 0 &&
+                ' Bạn sẽ tất tay khi vào ván.'}
         </Text>
     );
 }
@@ -327,7 +329,7 @@ type Member = { id: number; name: string };
 
 function LoanDialog({
     missing,
-    phom,
+    variableDeposit,
     maximum = Number.MAX_SAFE_INTEGER,
     lenders = [],
     borrower,
@@ -337,7 +339,7 @@ function LoanDialog({
     onClose,
 }: {
     missing: number;
-    phom: boolean;
+    variableDeposit: boolean;
     maximum?: number;
     lenders?: Member[];
     borrower?: Member;
@@ -469,7 +471,7 @@ function LoanDialog({
                                     <span>
                                         {left < 0
                                             ? 'Vẫn còn thiếu'
-                                            : phom
+                                            : variableDeposit
                                               ? 'Vượt mức cọc'
                                               : 'Còn lại sau cọc'}
                                     </span>
@@ -482,10 +484,10 @@ function LoanDialog({
                         {borrower && valid && (
                             <LenderBalance
                                 remaining={maximum - amount}
-                                phom={phom}
+                                variableDeposit={variableDeposit}
                             />
                         )}
-                        {valid && left === 0 && !phom && (
+                        {valid && left === 0 && !variableDeposit && (
                             <Text size="sm" weight="semibold">
                                 {borrower ? borrower.name : 'Bạn'} sẽ tất tay
                                 ngay khi đặt cọc. Bàn có thể lật bài ngay sau

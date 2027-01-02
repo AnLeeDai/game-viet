@@ -7,6 +7,11 @@ use App\Phom\Hand as PhomHand;
 
 trait CardGame
 {
+    private function poker(): bool
+    {
+        return request()->routeIs('games.poker.*');
+    }
+
     private function phom(): bool
     {
         return request()->routeIs('games.phom.*');
@@ -14,7 +19,7 @@ trait CardGame
 
     private function game(): string
     {
-        return $this->phom() ? 'phom' : 'lieng';
+        return $this->poker() ? 'poker' : ($this->phom() ? 'phom' : 'lieng');
     }
 
     private function capacity(): int
@@ -22,9 +27,9 @@ trait CardGame
         return $this->phom() ? PhomHand::MAX_SEATS : Hand::MAX_SEATS;
     }
 
-    /** @return array{phom:bool,reserveMultiplier:int} */
+    /** @return array{phom:bool,poker:bool,reserveMultiplier:int} */
     private function cardProps(): array
     {
-        return ['phom' => $this->phom(), 'reserveMultiplier' => 1];
+        return ['phom' => $this->phom(), 'poker' => $this->poker(), 'reserveMultiplier' => 1];
     }
 }

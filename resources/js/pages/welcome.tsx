@@ -18,6 +18,7 @@ import { index as poolRooms } from '@/routes/games/pool/rooms';
 import { index as chessRooms } from '@/routes/games/chess/rooms';
 import { index as xiangqiRooms } from '@/routes/games/xiangqi/rooms';
 import { index as liengRooms } from '@/routes/games/lieng/rooms';
+import { index as pokerRooms } from '@/routes/games/poker/rooms';
 import { index as phomRooms } from '@/routes/games/phom/rooms';
 
 type Game = {
@@ -42,6 +43,7 @@ const gameModules: Record<string, () => Promise<unknown>> = {
     'bi-a': () => import('./pool'),
     lieng: () => import('./lieng'),
     phom: () => import('./lieng'),
+    poker: () => import('./lieng'),
 };
 
 const rooms: Record<string, () => string> = {
@@ -50,6 +52,7 @@ const rooms: Record<string, () => string> = {
     'co-tuong': xiangqiRooms.url,
     lieng: liengRooms.url,
     phom: phomRooms.url,
+    poker: pokerRooms.url,
 };
 
 function GameLinks({
@@ -109,7 +112,7 @@ function GameGrid({
                         />
                         <span>
                             <UsersRound size={13} aria-hidden />
-                            {game.slug === 'lieng'
+                            {game.slug === 'lieng' || game.slug === 'poker'
                                 ? '2–6'
                                 : game.slug === 'phom'
                                   ? '2–4'

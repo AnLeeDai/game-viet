@@ -7,6 +7,7 @@ use App\Arcade\VietcoinAccountant;
 use App\Models\LiengRoom;
 use App\Models\User;
 use App\Phom\Hand as PhomHand;
+use App\Poker\Hand as PokerHand;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -18,7 +19,7 @@ final class Rooms
 
     public function __construct(private readonly Vietcoin $wallet, private readonly Loans $loans) {}
 
-    public function saveHand(LiengRoom $room, Hand|PhomHand $hand): void
+    public function saveHand(LiengRoom $room, Hand|PhomHand|PokerHand $hand): void
     {
         if ($hand->nextAt() !== null) {
             $this->wallet->finishLieng($hand);
@@ -34,7 +35,11 @@ final class Rooms
         $hand = $room->match();
         if ($hand !== null && $hand->nextAt() === null) {
             // A fully disconnected human-only table has no winner. Refund it.
-            $mustSettle = $hand instanceof PhomHand ? $hand->botReserve() > 0 : $hand->hasHumanAllIn();
+            $mustSettle = match (true) {
+                $hand instanceof PhomHand => $hand->botReserve() > 0,
+                $hand instanceof PokerHand => $hand->hasHumanAllIn() || array_any($hand->store()['seats'], fn ($seat) => $seat['bot'] && ! $seat['folded']),
+                default => $hand->hasHumanAllIn(),
+            };
             if ($hand->usesWallet() && $mustSettle) {
                 if ($hand instanceof PhomHand) {
                     foreach ($hand->store()['seats'] as $i => $seat) {
@@ -91,9 +96,13 @@ final class Rooms
         $players = [...$players, ...VietcoinAccountant::cardSeats($settings['bots'], $room->game ?? 'lieng', $room->stake, $room->hand['id'] ?? null, array_column($room->hand['seats'] ?? [], 'botId'))];
         $dealer = random_int(0, count($players) - 1);
         $previous = $room->match();
-        $hand = $room->game === 'phom'
-            ? PhomHand::deal($players, 'online', $room->stake, $dealer)
-            : Hand::deal($players, 'online', $room->stake, $dealer, $previous instanceof Hand ? $previous : null);
+        $hand = match ($room->game) {
+            'poker' => PokerHand::deal($players, 'online', $room->stake,
+                $previous instanceof PokerHand ? ($previous->store()['dealer'] + 1) % count($players) : $dealer,
+                $previous instanceof PokerHand ? $previous : null),
+            'phom' => PhomHand::deal($players, 'online', $room->stake, $dealer),
+            default => Hand::deal($players, 'online', $room->stake, $dealer, $previous instanceof Hand ? $previous : null),
+        };
         if (! $this->wallet->holdLieng($hand, $ids, $room->id, $room->hand['id'] ?? null)) {
             return false;
         }

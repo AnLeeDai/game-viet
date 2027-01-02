@@ -2,14 +2,14 @@
 
 namespace App\Lieng;
 
-use App\Arcade\BotPerformance;
 use App\Arcade\VietcoinAccountant;
 use App\Phom\Hand as PhomHand;
+use App\Poker\Hand as PokerHand;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 
 /**
  * @phpstan-import-type State from PhomHand as PhomState
+ * @phpstan-import-type State from PokerHand as PokerState
  *
  * @phpstan-type Player array{id: ?int, name: string, bot: bool, botId?: string}
  * @phpstan-type Seat array{id: ?int, name: string, bot: bool, botId?: string, cards: array{int, int, int}, paid: int, folded: bool, acted: bool, action: ?string, allIn?: bool, stack?: int, shoved?: bool, shoveRate?: float}
@@ -17,6 +17,8 @@ use Illuminate\Validation\ValidationException;
  */
 final class Hand
 {
+    use BettingTable;
+
     public const MAX_SEATS = 6;
 
     // Only pre-wallet hands have a shared, fixed stack.
@@ -28,10 +30,14 @@ final class Hand
 
     private const PRACTICE_STACK = 100;
 
-    /** @param State|PhomState $state */
-    public static function restore(array $state): self|PhomHand
+    /** @param State|PhomState|PokerState $state */
+    public static function restore(array $state): self|PhomHand|PokerHand
     {
-        return isset($state['game']) ? new PhomHand($state) : new self($state);
+        if (! isset($state['game'])) {
+            return new self($state);
+        }
+
+        return $state['game'] === 'poker' ? new PokerHand($state) : new PhomHand($state);
     }
 
     /** @param State $state */
@@ -46,12 +52,6 @@ final class Hand
             }
             unset($seat);
         }
-    }
-
-    /** @param Player $player */
-    private static function seatKey(array $player): string
-    {
-        return $player['bot'] ? 'bot:'.($player['botId'] ?? '') : 'user:'.($player['id'] ?? 'guest');
     }
 
     /**
@@ -161,17 +161,6 @@ final class Hand
         return $this->state;
     }
 
-    public function viewersSeat(int $id): ?int
-    {
-        foreach ($this->state['seats'] as $index => $seat) {
-            if ($seat['id'] === $id) {
-                return $index;
-            }
-        }
-
-        return null;
-    }
-
     /**
      * @param  array<int, int>  $balances  Available Vietcoin by user ID.
      * @return array<string, int>
@@ -223,33 +212,15 @@ final class Hand
         return max(0, $balances[$seat['id']] ?? 0);
     }
 
-    /** @param array<int, int> $balances */
-    public function play(int $seat, string $action, ?int $amount = null, array $balances = []): void
+    /** @param array<string,int> $actions */
+    private function defaultRaise(array $actions): int
     {
-        $current = $this->state['seats'][$seat] ?? null;
-        $actions = $action === 'fold' ? ['fold' => 0] : $this->actions($balances);
-        if ($current === null || $current['folded'] || $this->state['winner'] !== null
-            || $this->allIn($current) || $seat !== $this->state['turn'] || ! array_key_exists($action, $actions)) {
-            throw ValidationException::withMessages(['action' => 'Thao tác này không hợp lệ ở lượt hiện tại.']);
-        }
+        return min($actions['all-in'], $actions['raise'] - 1 + max(1, $this->state['stake']));
+    }
 
-        if ($action === 'all-in' && $amount !== null && $amount !== $actions['all-in']) {
-            throw ValidationException::withMessages(['amount' => 'Số dư tất tay đã đổi. Hãy xác nhận lại.']);
-        }
-        if ($action === 'call' && $amount !== null && $amount !== $actions['call']) {
-            throw ValidationException::withMessages(['amount' => 'Số tiền theo đã đổi. Hãy xác nhận lại.']);
-        }
-        $confirmed = $amount !== null;
-        $amount = $action === 'raise' ? ($amount ?? min($actions['all-in'], $actions['raise'] - 1 + max(1, $this->state['stake']))) : $actions[$action];
-        if ($amount < $actions[$action] || ($action === 'raise' && $amount > $actions['all-in'])) {
-            throw ValidationException::withMessages(['amount' => 'Số Vietcoin tố nằm ngoài giới hạn của lượt này.']);
-        }
-        $usesAllFunds = $this->usesWallet() && ! $current['bot'] && in_array($action, ['raise', 'call', 'all-in'], true)
-            && ($balances[$current['id']] ?? 0) === $amount;
-        if ($usesAllFunds && ! $confirmed) {
-            throw ValidationException::withMessages(['amount' => 'Hãy xác nhận số Vietcoin tất tay.']);
-        }
-
+    private function commitMove(int $seat, string $action, int $amount, bool $usesAllFunds): void
+    {
+        $current = $this->state['seats'][$seat];
         $current['paid'] += $amount;
         $raised = $current['paid'] > $this->state['price'];
         if ($raised) {
@@ -267,34 +238,6 @@ final class Hand
         $this->state['seats'][$seat] = $current;
         $this->state['lastMove'] = ['seat' => $seat, 'action' => $current['action']];
         $this->advance();
-    }
-
-    public function leave(int $seat): void
-    {
-        if ($this->state['winner'] !== null || $this->state['seats'][$seat]['folded'] || $this->allIn($this->state['seats'][$seat])) {
-            return;
-        }
-        if ($seat === $this->state['turn']) {
-            $this->play($seat, 'fold');
-
-            return;
-        }
-        $this->state['seats'][$seat]['folded'] = true;
-        $this->state['seats'][$seat]['action'] = 'fold';
-        $this->state['lastMove'] = ['seat' => $seat, 'action' => 'fold'];
-        $this->state['version']++;
-        $this->finishIfPossible();
-    }
-
-    public function expireTurn(): bool
-    {
-        if ($this->state['deadline'] === null || $this->state['deadline'] > now()->getTimestamp()) {
-            return false;
-        }
-        $turn = $this->state['turn'];
-        $this->play($turn, $this->state['seats'][$turn]['paid'] === $this->state['price'] ? 'check' : 'fold');
-
-        return true;
     }
 
     private function advance(): void
@@ -319,17 +262,6 @@ final class Hand
             }
         }
         $this->startClock();
-    }
-
-    private function startClock(): void
-    {
-        unset($this->state['botAt']);
-        if ($this->state['mode'] === 'online') {
-            $this->state['deadline'] = now()->getTimestamp() + self::TURN_SECONDS;
-            if ($this->computerTurn()) {
-                $this->state['botAt'] = now()->getTimestampMs() + random_int(500, 750);
-            }
-        }
     }
 
     private function finishIfPossible(): bool
@@ -357,11 +289,6 @@ final class Hand
         }
 
         return true;
-    }
-
-    public function computerTurn(): bool
-    {
-        return $this->state['winner'] === null && $this->state['seats'][$this->state['turn']]['bot'];
     }
 
     /** @param array<int, int> $balances */
@@ -415,80 +342,9 @@ final class Hand
         return new Computer($actor['cards'], $actions, $reachable, $opponents);
     }
 
-    /** @param array<int, int> $balances */
-    public function compute(array $balances = [], bool $allowRaises = true): void
-    {
-        $decision = $this->computer($balances, $allowRaises);
-        $botId = $this->state['seats'][$this->state['turn']]['botId'] ?? null;
-        $style = $botId === null ? 0.5 : (crc32($botId) % 101) / 100;
-        $move = $decision->choose(focus: $botId === null ? 0.0 : BotPerformance::focus($botId), aggression: $style);
-        $this->play($this->state['turn'], $move['action'], $move['amount'] ?? null, $balances);
-    }
-
-    public function botDue(): bool
-    {
-        return $this->computerTurn() && now()->getTimestampMs() >= ($this->state['botAt'] ?? PHP_INT_MAX);
-    }
-
-    /** @param array<int, int> $balances */
-    public function tick(array $balances = []): void
-    {
-        if ($this->botDue()) {
-            $this->compute($balances);
-        } else {
-            $this->expireTurn();
-        }
-    }
-
-    public function hasHumanAllIn(): bool
-    {
-        foreach ($this->state['seats'] as $seat) {
-            if (! $seat['bot'] && ! $seat['folded'] && $this->allIn($seat)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    public function finishDepartedTable(): void
-    {
-        // Resolve the existing bets when there is nobody left to respond to a raise.
-        foreach ($this->state['seats'] as $index => $seat) {
-            if (! $seat['bot']) {
-                $this->leave($index);
-            }
-        }
-        while ($this->computerTurn()) {
-            $this->compute(allowRaises: false);
-        }
-    }
-
-    public function nextAt(): ?int
-    {
-        return $this->state['winner'] === null ? null : ($this->state['nextAt'] ?? 0);
-    }
-
     private function cap(): int
     {
         return $this->state['cap'] ?? throw new \LogicException('Missing table stack.');
-    }
-
-    public function botReserve(): int
-    {
-        $total = 0;
-        foreach ($this->state['seats'] as $seat) {
-            if ($seat['bot']) {
-                $total += $seat['stack'] ?? $this->cap();
-            }
-        }
-
-        return $total;
-    }
-
-    public function pot(): int
-    {
-        return array_sum(array_column($this->state['seats'], 'paid'));
     }
 
     /**

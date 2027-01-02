@@ -203,6 +203,17 @@ export function MatchSetup({
                             thay ở ván sau.
                         </Text>
                     )}
+                    {name === 'Poker' && !online && (
+                        <Text size="sm" tone="muted">
+                            {canStake && wager > 0
+                                ? 'Cược nhỏ ' +
+                                  coinAmount(Math.ceil(wager / 2)) +
+                                  ' · Cược lớn ' +
+                                  coinAmount(wager) +
+                                  '. Chỉ hai ghế đặt cược trước. Có thể tất tay với số dư khả dụng.'
+                                : 'Chơi thử với 100 điểm mỗi người. Cược nhỏ 5 điểm, cược lớn 10 điểm.'}
+                        </Text>
+                    )}
                     {canStake && phom && (
                         <Text size="sm" tone="muted">
                             Chia bài không trừ tiền. Ăn lá thứ 1, 2, 3 nhận ngay
@@ -212,6 +223,7 @@ export function MatchSetup({
                     )}
                     {canStake &&
                         !phom &&
+                        name !== 'Poker' &&
                         vietcoinBalance != null &&
                         wager > 0 &&
                         wager <= limit && (
@@ -235,11 +247,13 @@ export function MatchSetup({
                         )}
                     {replacing && (
                         <Text size="sm" tone="muted">
-                            {phom && activeStake > 0
-                                ? 'Bắt đầu ván mới sẽ tính ván hiện tại là bỏ ván. Tiền phạt tính theo kết quả ván và số dư khả dụng.'
-                                : activeStake > 0
-                                  ? `Bắt đầu ván mới sẽ kết thúc ván hiện tại và mất ${coinAmount(activeStake)} đang cược.`
-                                  : 'Bắt đầu ván mới sẽ kết thúc ván hiện tại.'}
+                            {name === 'Poker' && activeStake > 0
+                                ? 'Rời bàn sẽ bỏ bài. Nếu đã tất tay, bạn vẫn được so bài khi ván kết thúc.'
+                                : phom && activeStake > 0
+                                  ? 'Bắt đầu ván mới sẽ tính ván hiện tại là bỏ ván. Tiền phạt tính theo kết quả ván và số dư khả dụng.'
+                                  : activeStake > 0
+                                    ? `Bắt đầu ván mới sẽ kết thúc ván hiện tại và mất ${coinAmount(activeStake)} đang cược.`
+                                    : 'Bắt đầu ván mới sẽ kết thúc ván hiện tại.'}
                         </Text>
                     )}
                     <FormError message={error} />
@@ -268,7 +282,7 @@ export function MatchSetup({
                         <div>
                             <span className="club-eyebrow">
                                 <UsersRound size={16} aria-hidden />
-                                {name === 'Liêng'
+                                {name === 'Liêng' || name === 'Poker'
                                     ? '2 – 6'
                                     : phom
                                       ? '2 – 4'

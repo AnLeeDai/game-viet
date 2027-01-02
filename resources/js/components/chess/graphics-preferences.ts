@@ -36,7 +36,13 @@ const defaults: GraphicsPreferences = {
     detail: 'balanced',
 };
 
-export type GraphicsGame = 'chess' | 'xiangqi' | 'pool' | 'lieng' | 'phom';
+export type GraphicsGame =
+    | 'chess'
+    | 'xiangqi'
+    | 'pool'
+    | 'lieng'
+    | 'phom'
+    | 'poker';
 
 function parseValue<Key extends keyof GraphicsPreferences>(
     setting: Key,
@@ -117,6 +123,7 @@ const stores = {
     pool: graphicsStore('pool'),
     lieng: graphicsStore('lieng'),
     phom: graphicsStore('phom'),
+    poker: graphicsStore('poker'),
 };
 
 export function setGraphicsPreference(

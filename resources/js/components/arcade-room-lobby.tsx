@@ -406,6 +406,13 @@ export function ArcadeRoomLobby({
                                 )}
                             />
                             <Stack gap="xs" className="room-options">
+                                {gameName === 'Poker' && (
+                                    <Text size="sm" tone="muted">
+                                        Cọc là mức cược lớn. Chỉ hai ghế đặt
+                                        cược bắt buộc, lần lượt nửa cọc và một
+                                        cọc.
+                                    </Text>
+                                )}
                                 {phom && (
                                     <Text size="sm" tone="muted">
                                         Không giữ cọc đầu ván. Mỗi lần ăn nhận
@@ -450,11 +457,15 @@ export function ArcadeRoomLobby({
                               ? 'Mức cọc ' +
                                 coinAmount(confirmation.stake) +
                                 '. Chia bài không trừ tiền. Ăn bài nhận ngay 1, 2, 3 cọc theo thứ tự, thêm 1 cọc nếu ăn chốt. Cuối ván tính hạng và phạt.'
-                              : gameName === 'Liêng'
-                                ? 'Cọc ' +
+                              : gameName === 'Poker'
+                                ? 'Cược lớn ' +
                                   coinAmount(confirmation.stake) +
-                                  ' · Người chơi và máy cược theo số dư khả dụng.'
-                                : `Mỗi người đặt ${coinAmount(confirmation.stake)} khi cả hai xác nhận sẵn sàng. Người thắng nhận ${coinAmount(confirmation.stake * 2)}.`
+                                  '. Cược nhỏ bằng nửa mức này, làm tròn lên. Bạn có thể tất tay với số dư khả dụng.'
+                                : gameName === 'Liêng'
+                                  ? 'Cọc ' +
+                                    coinAmount(confirmation.stake) +
+                                    ' · Người chơi và máy cược theo số dư khả dụng.'
+                                  : `Mỗi người đặt ${coinAmount(confirmation.stake)} khi cả hai xác nhận sẵn sàng. Người thắng nhận ${coinAmount(confirmation.stake * 2)}.`
                         : undefined
                 }
                 footer={

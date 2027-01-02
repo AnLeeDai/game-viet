@@ -4,12 +4,14 @@ namespace App\Models;
 
 use App\Lieng\Hand;
 use App\Phom\Hand as PhomHand;
+use App\Poker\Hand as PokerHand;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 
 /**
  * @phpstan-import-type State from Hand
  * @phpstan-import-type State from PhomHand as PhomState
+ * @phpstan-import-type State from PokerHand as PokerState
  *
  * @property string $game
  * @property bool $bot_funded
@@ -25,7 +27,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $payout
  * @property string $status
  * @property ?CarbonImmutable $expires_at
- * @property State|PhomState|null $solo_hand
+ * @property State|PhomState|PokerState|null $solo_hand
  */
 final class LiengWager extends Model
 {

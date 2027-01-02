@@ -94,7 +94,7 @@ Route::prefix('/game-online/co-tuong')->name('games.xiangqi.')->group(function (
         });
     });
 });
-foreach (['lieng', 'phom'] as $game) {
+foreach (['lieng', 'phom', 'poker'] as $game) {
     Route::prefix('/game-online/'.$game)->name('games.'.$game.'.')->group(function () {
         Route::get('/', [LiengController::class, 'show'])->name('play')->block(10, 5);
         Route::post('/new', [LiengController::class, 'start'])->name('start')->block(10, 5);

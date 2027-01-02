@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1000" height="563" viewBox="0 0 1000 563">
+  <defs>
+    <radialGradient id="felt" cx=".48" cy=".38" r=".67">
+      <stop stop-color="#218a76"/><stop offset=".56" stop-color="#0a504c"/><stop offset="1" stop-color="#03181f"/>
+    </radialGradient>
+    <linearGradient id="paper" x2=".42" y2="1">
+      <stop stop-color="#fffdf1"/><stop offset=".64" stop-color="#fff3d7"/><stop offset="1" stop-color="#d5b786"/>
+    </linearGradient>
+    <linearGradient id="brass" x2=".25" y2="1">
+      <stop stop-color="#fff6c9"/><stop offset=".36" stop-color="#e4ad61"/><stop offset=".63" stop-color="#fff0a4"/><stop offset="1" stop-color="#a2622d"/>
+    </linearGradient>
+    <pattern id="weave" width="5" height="5" patternUnits="userSpaceOnUse">
+      <path d="M-1 1L1-1M0 5L5 0M4 6L6 4" stroke="#001813" stroke-opacity=".17"/>
+    </pattern>
+    <filter id="shadow" x="-50%" y="-50%" width="210%" height="220%"><feDropShadow dx="5" dy="14" stdDeviation="12" flood-color="#00120e" flood-opacity=".65"/></filter>
+    <g id="card">
+      <rect width="207" height="305" y="5" rx="17" fill="#9c7754"/>
+      <rect width="207" height="305" rx="17" fill="url(#paper)" stroke="#fffce6" stroke-width="2"/>
+      <rect x="10" y="10" width="187" height="285" rx="12" fill="none" stroke="#bf995b"/>
+      <path d="M19 56 32 21H38L52 56H44L41 48H29L26 56ZM31 42H39L35 30Z" fill-rule="evenodd"/>
+    </g>
+    <path id="spade" d="M0-62C-20-36-59-15-55 11C-51 40-18 40-7 20Q-6 42-23 53H23Q6 42 7 20C18 40 51 40 55 11C59-15 20-36 0-62"/>
+    <path id="heart" d="M0 53C-13 32-57 7-57-22C-57-55-19-65 0-38C19-65 57-55 57-22C57 7 13 32 0 53"/>
+    <g id="chip">
+      <circle cy="10" r="56" fill="#0b1e25" stroke="#ad7537" stroke-width="4"/>
+      <circle r="56" fill="currentColor" stroke="url(#brass)" stroke-width="4"/>
+      <circle r="48" fill="none" stroke="url(#brass)" stroke-width="12" stroke-dasharray="15.08 15.08"/>
+      <circle r="36" fill="none" stroke="url(#brass)" stroke-width="3"/>
+      <use xlink:href="#spade" transform="scale(.39)" fill="url(#brass)"/>
+    </g>
+    <g id="stack">
+      <use xlink:href="#chip" y="72"/><use xlink:href="#chip" y="54"/><use xlink:href="#chip" y="36"/><use xlink:href="#chip" y="18"/><use xlink:href="#chip"/>
+    </g>
+  </defs>
+  <path fill="url(#felt)" d="M0 0H1000V563H0Z"/>
+  <path fill="url(#weave)" d="M0 0H1000V563H0Z"/>
+  <g stroke="url(#brass)" fill="none" opacity=".5">
+    <ellipse cx="500" cy="275" rx="550" ry="262" stroke-width="3"/>
+    <ellipse cx="500" cy="275" rx="528" ry="250" stroke-dasharray="5 9"/>
+    <ellipse cx="500" cy="275" rx="446" ry="204"/>
+  </g>
+  <g filter="url(#shadow)" transform="translate(317 94) rotate(-18 104 152)" fill="#b32d32">
+    <use xlink:href="#card"/><use xlink:href="#heart" transform="translate(35 75) scale(.23)"/><use xlink:href="#heart" transform="translate(103 154) scale(1.06)"/>
+  </g>
+  <g filter="url(#shadow)" transform="translate(457 76) rotate(11 104 152)" fill="#102735">
+    <use xlink:href="#card"/><use xlink:href="#spade" transform="translate(35 75) scale(.23)"/><use xlink:href="#spade" transform="translate(103 154) scale(1.12)"/>
+    <path fill="url(#brass)" d="m103 113 11 35-11 22-11-22Z"/>
+  </g>
+  <g filter="url(#shadow)">
+    <use xlink:href="#stack" transform="translate(701 286) scale(1.18 .71)" color="#9c2835"/>
+    <use xlink:href="#stack" transform="translate(616 354) scale(1.27 .82)" color="#0d3138"/>
+    <use xlink:href="#chip" transform="translate(492 410) rotate(12) scale(1.35 .93)" color="#9c2835"/>
+    <use xlink:href="#chip" transform="translate(263 343) rotate(-24) scale(1.16 .84)" color="#0d3138"/>
+  </g>
+</svg>

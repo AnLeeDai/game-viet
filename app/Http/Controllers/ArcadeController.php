@@ -12,11 +12,11 @@ class ArcadeController extends Controller
     {
         $games = collect(Config::array('arcade'))->map(fn (array $game, string $slug) => $game + [
             'slug' => $slug,
-            'cover' => asset("images/games/{$slug}.".($slug === 'phom' ? 'svg' : 'jpg')),
+            'cover' => asset("images/games/{$slug}.".(in_array($slug, ['phom', 'poker'], true) ? 'svg' : 'jpg')),
             'href' => match ($slug) {
                 'bi-a' => route('games.pool.play'),
                 'co-tuong' => route('games.xiangqi.play'),
-                'lieng','phom' => route('games.'.$slug.'.play'),
+                'lieng','phom','poker' => route('games.'.$slug.'.play'),
                 default => route('games.play', $slug),
             },
         ])->values()->all();

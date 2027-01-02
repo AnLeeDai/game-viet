@@ -111,4 +111,4 @@ test('only a live solo owner can renew a paid game and disappearing clients sett
     $this->assertDatabaseMissing('bot_funds', ['closed_at' => null]);
     $this->assertDatabaseMissing('lieng_wagers', ['status' => 'held']);
     $this->assertDatabaseMissing('vietcoin_wagers', ['status' => 'held']);
-})->with(['chess', 'xiangqi', 'pool', 'lieng', 'phom']);
+})->with(['chess', 'xiangqi', 'pool', 'lieng', 'phom', 'poker']);

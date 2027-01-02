@@ -20,6 +20,7 @@ import { LiengBetActions } from '@/components/lieng/bet-actions';
 import { LiengRoomControls } from '@/components/lieng/room-controls';
 import { LiengRoomFunding } from '@/components/lieng/room-funding';
 import { LiengStakeVote } from '@/components/lieng/stake-vote';
+import { PokerTable, PokerRules, pokerResult } from '@/components/poker/table';
 import { LiengTable } from '@/components/lieng/table';
 import type { LiengGame, LiengRoom, Move } from '@/components/lieng/types';
 import { useLiengSound } from '@/components/lieng/use-lieng-sound';
@@ -37,6 +38,7 @@ import { useSoloExit } from '@/hooks/use-room-presence';
 import { useRoomPolling } from '@/hooks/use-room-polling';
 import { index } from '@/routes/games';
 import { PhomTable, PhomRules, PhomPayments } from '@/components/phom/table';
+import { index as pokerRooms } from '@/routes/games/poker/rooms';
 import { index as phomRooms } from '@/routes/games/phom/rooms';
 import { index as liengRooms } from '@/routes/games/lieng/rooms';
 
@@ -67,6 +69,7 @@ type Reply = VietcoinPlayProps & {
 };
 type Props = Reply & {
     phom: boolean;
+    poker: boolean;
     reserveMultiplier: number;
     csrfToken: string;
     endpoints: Partial<Record<Action, string>>;
@@ -137,12 +140,13 @@ function Rules() {
 }
 
 export default function Lieng(props: Props) {
-    const { phom } = props;
+    const { phom, poker } = props;
+    const CardTable = poker ? PokerTable : LiengTable;
     const screen = useTableScreen();
     const portrait = screen === 'portrait';
-    const name = phom ? 'Phỏm' : 'Liêng';
-    const roomsIndex = phom ? phomRooms : liengRooms;
-    const gameType = phom ? 'phom' : 'lieng';
+    const name = poker ? 'Poker' : phom ? 'Phỏm' : 'Liêng';
+    const roomsIndex = poker ? pokerRooms : phom ? phomRooms : liengRooms;
+    const gameType = poker ? 'poker' : phom ? 'phom' : 'lieng';
     const { auth, vietcoinBalance } = usePage().props;
     const [game, setGame] = useState(props.game);
     const [room, setRoom] = useState(props.room);
@@ -263,6 +267,11 @@ export default function Lieng(props: Props) {
             audio.playSound('deal', { delay: 0.35, pan: 0.26 });
         } else if (reply.game && game && reply.game.version > game.version) {
             const move = reply.game.lastMove;
+            if (
+                reply.game.poker &&
+                reply.game.poker.board.length > (game.poker?.board.length ?? 0)
+            )
+                audio.playSound('deal', { delay: 0.09 });
             if (reply.game.phom)
                 audio.playSound(
                     reply.game.phom.action === 'take' ? 'call' : 'deal',
@@ -547,23 +556,25 @@ export default function Lieng(props: Props) {
             ? {
                   id: game.id,
                   outcome: game.result.outcome,
-                  reason: game.phom
-                      ? (game.winner === game.viewer
-                            ? game.phom.u
-                                ? 'Bạn ù'
-                                : 'Bạn về nhất'
-                            : game.seats[game.winner].name +
-                              (game.phom.u ? ' ù' : ' về nhất') +
-                              ' · Bạn hạng ' +
-                              game.phom.details[game.viewer].place) +
-                        ' · ' +
-                        game.seats[game.viewer].rank
-                      : game.winner !== game.viewer &&
-                          game.seats[game.viewer].awarded > 0
-                        ? `${game.seats[game.winner].name} thắng quỹ chính. Bạn nhận phần thưởng từ quỹ phụ.`
-                        : game.showdown
-                          ? `${game.seats[game.winner].name} có bộ mạnh nhất · ${game.seats[game.winner].rank}`
-                          : `${game.seats[game.winner].name} là người còn bài cuối cùng.`,
+                  reason: game.poker
+                      ? pokerResult(game)
+                      : game.phom
+                        ? (game.winner === game.viewer
+                              ? game.phom.u
+                                  ? 'Bạn ù'
+                                  : 'Bạn về nhất'
+                              : game.seats[game.winner].name +
+                                (game.phom.u ? ' ù' : ' về nhất') +
+                                ' · Bạn hạng ' +
+                                game.phom.details[game.viewer].place) +
+                          ' · ' +
+                          game.seats[game.viewer].rank
+                        : game.winner !== game.viewer &&
+                            game.seats[game.viewer].awarded > 0
+                          ? `${game.seats[game.winner].name} thắng quỹ chính. Bạn nhận phần thưởng từ quỹ phụ.`
+                          : game.showdown
+                            ? `${game.seats[game.winner].name} có bộ mạnh nhất · ${game.seats[game.winner].rank}`
+                            : `${game.seats[game.winner].name} là người còn bài cuối cùng.`,
               }
             : null;
     const resultId = result?.id;
@@ -575,7 +586,9 @@ export default function Lieng(props: Props) {
             ? 'Phòng không khả dụng'
             : 'Ván không còn hoạt động'
         : game?.winner != null
-          ? `${game.seats[game.winner].name} thắng`
+          ? game.poker
+              ? pokerResult(game)
+              : `${game.seats[game.winner].name} thắng`
           : undefined;
     useEffect(() => {
         if (!resultId) return;
@@ -624,7 +637,7 @@ export default function Lieng(props: Props) {
     const resultVisible = !!result;
     const tools = (
         <MatchTools roomsHref={roomsIndex.url()} online={Boolean(room)}>
-            {phom ? <PhomRules /> : <Rules />}
+            {poker ? <PokerRules /> : phom ? <PhomRules /> : <Rules />}
             <GraphicsControls game={gameType} graphics={graphics} />
             <AudioControls sound={audio} gameName={name} />
         </MatchTools>
@@ -648,7 +661,7 @@ export default function Lieng(props: Props) {
                     <LiengRoomFunding
                         key={`${room.funding.required}:${room.funding.missing}`}
                         funding={room.funding}
-                        phom={phom}
+                        variableDeposit={phom || poker}
                         balance={vietcoinBalance ?? 0}
                         busy={Boolean(busy)}
                         error={error}
@@ -896,7 +909,7 @@ export default function Lieng(props: Props) {
                             />
                         ) : (
                             <>
-                                <LiengTable
+                                <CardTable
                                     game={game}
                                     graphics={graphics}
                                     remaining={remaining}

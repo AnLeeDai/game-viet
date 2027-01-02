@@ -48,6 +48,7 @@ export function LiengRoomControls({
     const waiting = room.status === 'waiting' || room.status === 'ready';
     const exactAnte =
         !room.phom &&
+        !room.poker &&
         room.funding.required > 0 &&
         vietcoinBalance === room.funding.required;
     const closed = room.status === 'closed';
@@ -108,9 +109,11 @@ export function LiengRoomControls({
                         : 'Cọc ván tiếp theo 0 Vietcoin'}
                 </Text>
                 <Text size="sm" weight="semibold">
-                    {room.phom
-                        ? 'Ăn bài trả ngay 1, 2, 3 cọc theo thứ tự · Ăn chốt thêm 1 cọc'
-                        : 'Theo ví · Mỗi ghế dùng số dư khả dụng'}
+                    {room.poker
+                        ? 'Hai ghế đặt cược nhỏ và lớn · Vị trí đổi sau mỗi ván'
+                        : room.phom
+                          ? 'Ăn bài trả ngay 1, 2, 3 cọc theo thứ tự · Ăn chốt thêm 1 cọc'
+                          : 'Theo ví · Mỗi ghế dùng số dư khả dụng'}
                 </Text>
                 {room.funding.resumeLoan && room.funding.missing === 0 ? (
                     <Stack gap="sm">
@@ -118,14 +121,16 @@ export function LiengRoomControls({
                             Đã nhận khoản vay. Bàn chờ bạn xác nhận chơi tiếp.
                         </Text>
                         <Text size="sm" tone="muted">
-                            {room.phom
+                            {room.phom || room.poker
                                 ? 'Số dư khả dụng '
                                 : 'Sau khi giữ cọc, bạn còn '}
                             {coinAmount(
                                 Math.max(
                                     0,
                                     (vietcoinBalance ?? 0) -
-                                        (room.phom ? 0 : room.funding.required),
+                                        (room.phom || room.poker
+                                            ? 0
+                                            : room.funding.required),
                                 ),
                             )}
                             .
@@ -375,7 +380,13 @@ export function LiengRoomControls({
                 )}
                 {room.status === 'playing' ? (
                     <Modal
-                        title={room.phom ? 'Rời ván Phỏm?' : 'Rời ván Liêng?'}
+                        title={
+                            room.poker
+                                ? 'Rời ván Poker?'
+                                : room.phom
+                                  ? 'Rời ván Phỏm?'
+                                  : 'Rời ván Liêng?'
+                        }
                         description={
                             room.phom
                                 ? 'Bạn bị xử bỏ ván và vẫn phải thanh toán các khoản phạt khi ván kết thúc.'

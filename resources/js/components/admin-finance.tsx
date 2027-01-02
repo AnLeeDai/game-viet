@@ -10,6 +10,7 @@ import {
     Club,
     Coins,
     Crown,
+    Diamond,
     HandCoins,
     ReceiptText,
     Spade,
@@ -29,6 +30,7 @@ const games = {
     xiangqi: { name: 'Cờ tướng', icon: Castle },
     pool: { name: 'Bi-a 8 bóng', icon: CircleDot },
     lieng: { name: 'Liêng', icon: Spade },
+    poker: { name: 'Poker', icon: Diamond },
     phom: { name: 'Phỏm', icon: Club },
 };
 

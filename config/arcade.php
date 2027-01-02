@@ -26,4 +26,9 @@ return [
         'category' => 'Bài',
         'description' => 'Ăn bài, hạ phỏm và gửi bài để về nhất. Đấu với 3 máy hoặc lập bàn 2 đến 4 người.',
     ],
+    'poker' => [
+        'title' => 'Poker',
+        'category' => 'Bài',
+        'description' => 'Texas Hold’em không giới hạn. Đọc tình huống, chọn lúc tố và thử sức ở bàn 2 đến 6 người.',
+    ],
 ];

@@ -49,6 +49,7 @@ const games = {
     xiangqi: 'Cờ tướng',
     lieng: 'Liêng',
     phom: 'Phỏm',
+    poker: 'Poker',
 };
 
 const dateFormat = new Intl.DateTimeFormat('vi-VN', {

@@ -69,9 +69,9 @@ test('all four games reserve against one admin balance and show each active bot 
     $this->assertDatabaseCount('users', 2);
     $this->assertDatabaseCount('vietcoin_accounts', 2);
     $this->actingAs($admin)->get(route('admin.index'))->assertInertia(fn (Assert $page) => $page
-        ->where('stats.reserved', 3100)->where('stats.legacyReserved', 0)->has('stats.bots', 25)
+        ->where('stats.reserved', 3100)->where('stats.legacyReserved', 0)->has('stats.bots', 35)
         ->where('stats.bots', function ($bots) use ($expected) {
-            expect($bots->pluck('id')->unique())->toHaveCount(25);
+            expect($bots->pluck('id')->unique())->toHaveCount(35);
             foreach ($bots as $bot) {
                 expect($bot['reserved'])->toBe($expected[$bot['id']] ?? 0);
             }

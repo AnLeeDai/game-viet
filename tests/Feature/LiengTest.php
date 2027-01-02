@@ -901,12 +901,17 @@ test('card loans use the exact chosen amount, discard stale requests and keep th
     $this->postJson(route($route.'deal', $code))->assertUnprocessable();
     $this->actingAs($player)->postJson(route($route.'ready', $code), ['ready' => true, 'stake' => 100])->assertOk();
     $this->actingAs($lender)->postJson(route($route.'deal', $code))->assertOk();
-    expect($player->refresh()->vietcoin_balance)->toBe($game === 'phom' ? 3010 : 3010 - $required);
     $state = LiengRoom::where('code', $code)->sole()->hand;
+    $deposit = match ($game) {
+        'phom' => 0,
+        'poker' => $state['small'] === 1 ? 50 : 100,
+        default => $required,
+    };
+    expect($player->refresh()->vietcoin_balance)->toBe(3010 - $deposit);
     $this->travel(25)->seconds();
     $this->actingAs($player)->postJson($endpoint, $request)->assertConflict();
     expect(LiengRoom::where('code', $code)->sole()->hand)->toEqual($state);
-})->with(['lieng', 'phom']);
+})->with(['lieng', 'phom', 'poker']);
 
 test('new paid Liêng games default to private wallet stacks for humans and bots', function (bool $online) {
     $player = User::factory()->create(['vietcoin_balance' => 10000]);

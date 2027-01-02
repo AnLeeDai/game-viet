@@ -13,6 +13,7 @@ final class GameBots
         'xiangqi' => ['xiangqi-1' => 'Pháo Đầu', 'xiangqi-2' => 'Bình Phong Mã', 'xiangqi-3' => 'Xe Tuần Hà'],
         'pool' => ['pool-1' => 'Cơ Thủ Băng Dài', 'pool-2' => 'Bi Số Tám', 'pool-3' => 'Tay Cơ Ép Phê'],
         'lieng' => ['lieng-1' => 'Sáp Át', 'lieng-2' => 'Liêng Rồng', 'lieng-3' => 'Chín Nút', 'lieng-4' => 'Ba Tây', 'lieng-5' => 'Tố Cuối', 'lieng-6' => 'Tố Ngược', 'lieng-7' => 'Bảy Đỏ', 'lieng-8' => 'Át Bích', 'lieng-9' => 'Sáp Chín', 'lieng-10' => 'Liêng Thượng'],
+        'poker' => ['poker-1' => 'Át Đôi', 'poker-2' => 'Sảnh Rồng', 'poker-3' => 'Vua Cơ', 'poker-4' => 'Cù Lũ', 'poker-5' => 'Tay Tố', 'poker-6' => 'Đôi K', 'poker-7' => 'Tứ Quý', 'poker-8' => 'Thùng Phá Sảnh', 'poker-9' => 'Dòng Sông', 'poker-10' => 'Đầm Bích'],
         'phom' => ['phom-1' => 'Cạ Đôi', 'phom-2' => 'Hạ Chốt', 'phom-3' => 'Ù Tròn', 'phom-4' => 'Gửi Khéo', 'phom-5' => 'Câu Chốt', 'phom-6' => 'Ù Khan'],
     ];
 
