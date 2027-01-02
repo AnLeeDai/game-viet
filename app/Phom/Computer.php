@@ -44,6 +44,22 @@ final readonly class Computer
         };
     }
 
+    // Count pairs of unseen cards that could turn a discard into an immediate meld.
+    // Discards already out of play cannot complete a pair or a run.
+    /** @param list<int> $available */
+    private function completions(int $card, array $available): int
+    {
+        $remaining = count(array_filter($available, static fn (int $other): bool => $other !== $card && Melds::rank($other) === Melds::rank($card)));
+        $pairs = intdiv($remaining * ($remaining - 1), 2);
+        foreach ([[-8, -4], [-4, 4], [4, 8]] as [$a, $b]) {
+            if (in_array($card + $a, $available, true) && in_array($card + $b, $available, true)) {
+                $pairs++;
+            }
+        }
+
+        return $pairs;
+    }
+
     /** @param Layout $layout */
     private function cost(int $card, array $layout): float
     {
@@ -55,15 +71,13 @@ final readonly class Computer
             $risk += $this->link($card, $public);
         }
         $potential = 0;
-        $unknown = array_diff(range(0, 51), $this->seen, $this->cards);
+        $unknown = array_values(array_diff(range(0, 51), $this->seen, $this->cards));
+        $risk += $this->completions($card, $unknown) * ($this->last ? 0.95 : 0.42);
         foreach ($unknown as $possible) {
             $risk += $this->link($possible, $card) * 0.15;
             if (! $this->last) {
-                $links = 0;
-                foreach ($layout['dead'] as $dead) {
-                    $links += $this->link($possible, $dead);
-                }
-                $potential += $links >= 3 ? 1 : 0;
+                // Distinct live draws, without counting unrelated near misses.
+                $potential += $this->completions($possible, $layout['dead']) > 0 ? 1 : 0;
             }
         }
 

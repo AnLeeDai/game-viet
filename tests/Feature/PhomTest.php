@@ -123,9 +123,9 @@ test('a complete Phỏm game charges only earned payments and balances the share
     $this->actingAs($player)->get(route('games.phom.play'))->assertInertia(fn (Assert $page) => $page->where('phom', true)->where('reserveMultiplier', 1));
     $this->postJson(route('games.phom.start'), ['mode' => 'computer', 'stake' => 10001])->assertUnprocessable();
     $game = $this->postJson(route('games.phom.start'), ['mode' => 'computer', 'stake' => 100])->assertOk()->assertJsonCount(4, 'game.seats')->json('game');
-    expect(array_column(array_slice($game['seats'], 1), 'botId'))->toBe(array_keys(GameBots::ROSTERS['phom']));
+    expect(array_column(array_slice($game['seats'], 1), 'botId'))->toBe(array_slice(array_keys(GameBots::ROSTERS['phom']), 0, 3));
     if ($game['winner'] === null) {
-        expect($player->refresh()->vietcoin_balance)->toBe(10000)->and($admin->refresh()->vietcoin_balance)->toBe(Vietcoin::ADMIN_OPENING_BALANCE - 300)
+        expect($player->refresh()->vietcoin_balance)->toBe(10000)->and($admin->refresh()->vietcoin_balance)->toBe(Vietcoin::ADMIN_OPENING_BALANCE - 1500)
             ->and($game['seats'][1]['cards'])->toBeNull()->and($game['phom']['stock'])->toBe(15);
         $this->postJson(route('games.phom.act'), ['id' => $game['id'], 'version' => 0, 'action' => 'raise', 'amount' => 100])->assertUnprocessable();
         $this->postJson(route('games.lieng.act'), ['id' => $game['id'], 'version' => 0, 'action' => 'check'])->assertConflict();
@@ -330,7 +330,7 @@ test('Phỏm needs only one stake to enter and caps the actual debit without cre
         ->and(app(VietcoinAccountant::class)->audit()['findings'])->toBe([]);
 });
 
-test('the accountant pays chốt during a bot hand and tops up only the remaining liability', function (bool $botPays) {
+test('the accountant pays chốt during a bot hand and uses only the original five-ante grant', function (bool $botPays) {
     $admin = fundedSponsor();
     $human = User::factory()->create();
     $s = phomState();
@@ -381,4 +381,41 @@ test('pre-update Phỏm hands return the unused deposit and never charge it a se
     expect(User::orderBy('id')->pluck('vietcoin_balance')->all())->toBe([9600, 10400])
         ->and(VietcoinEntry::where('kind', 'phom_loss')->count())->toBe(0)
         ->and(app(VietcoinAccountant::class)->audit()['findings'])->toBe([]);
+});
+
+test('a Phỏm bot can pay only its five stakes on đền and its replacement does not displace solvent seats', function () {
+    $admin = fundedSponsor();
+    $player = User::factory()->create();
+    $s = phomState();
+    $s['seats'][0]['id'] = $player->id;
+    $bots = GameBots::liengSeats(3, 'phom');
+    foreach ($bots as $index => $bot) {
+        $s['seats'][$index + 1] = $bot + $s['seats'][$index + 1];
+    }
+    $hand = new Hand($s);
+    $wallet = app(Vietcoin::class);
+    DB::transaction(fn () => $wallet->holdLieng($hand, [$player->id]));
+    $s['captures'][] = ['from' => 1, 'to' => 0, 'card' => 13, 'last' => true];
+    $hand = new Hand($s);
+    DB::transaction(fn () => $wallet->syncPhom($hand));
+    $final = $hand->store();
+    $final['u'] = true;
+    $final['liable'] = 1;
+    $final['winner'] = 0;
+    $final['nextAt'] = now()->getTimestamp() + 12;
+    $hand = new Hand($final);
+    DB::transaction(fn () => $wallet->finishLieng($hand));
+    DB::transaction(fn () => $wallet->finishLieng($hand));
+    $seats = VietcoinAccountant::cardSeats(3, 'phom', 100, $s['id'], array_column($bots, 'botId'));
+    expect(array_column($hand->settlement()['payments'], 'amount'))->toBe([100, 400])
+        ->and($hand->settlement()['payments'][1]['due'])->toBe(1400)
+        ->and($admin->refresh()->vietcoin_balance)->toBe(Vietcoin::ADMIN_OPENING_BALANCE - 1500)
+        ->and($player->refresh()->vietcoin_balance)->toBe(10500)
+        ->and($seats[0]['botId'])->not->toBe($bots[0]['botId'])
+        ->and(array_slice($seats, 1))->toBe(array_slice($bots, 1))
+        ->and(DB::table('bot_entries')->where('kind', 'bot_grant')->count())->toBe(3);
+    VietcoinAccountant::collectBots($s['id']);
+    expect($admin->refresh()->vietcoin_balance)->toBe(Vietcoin::ADMIN_OPENING_BALANCE - 500)
+        ->and(app(VietcoinAccountant::class)->audit()['findings'])->toBe([]);
+    DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
 });

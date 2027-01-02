@@ -16,7 +16,7 @@ use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('each duel escrows both stakes and retains the bot win until exit and then collects exactly once', function (string $game) {
-    $admin = User::factory()->create(['is_admin' => true, 'vietcoin_balance' => 100000]);
+    $admin = User::factory()->create(['is_admin' => true, 'vietcoin_balance' => 300000]);
     $player = User::factory()->create();
     $state = $this->actingAs($player)->postJson(route("games.$game.start"), [
         'mode' => 'computer', 'stake' => 500, 'color' => 'w', 'botId' => 'fake',
@@ -24,18 +24,18 @@ test('each duel escrows both stakes and retains the bot win until exit and then 
     $id = $state['id'];
     $bot = $state['bot'];
     expect(GameBots::ROSTERS[$game][$bot['id']])->toBe($bot['name']);
-    expect($admin->refresh()->vietcoin_balance)->toBe(99500);
+    expect($admin->refresh()->vietcoin_balance)->toBe(297500);
     $this->assertDatabaseHas('vietcoin_wagers', ['id' => $id, 'bot_id' => $bot['id'], 'first_user_id' => $player->id, 'second_user_id' => null, 'bot_funded' => true, 'status' => 'held']);
     $this->postJson(route("games.$game.resign"), ['id' => $id, 'version' => 0])->assertOk()->assertJsonPath('wager.payout', 0)
         ->assertJsonPath('game.bot', $bot);
     $this->postJson(route("games.$game.resign"), ['id' => $id, 'version' => 0])->assertConflict();
     $this->assertDatabaseHas('bot_performances', ['bot_id' => $bot['id'], 'wins' => 1, 'losses' => 0, 'draws' => 0]);
-    expect($admin->refresh()->vietcoin_balance)->toBe(99500);
-    $this->assertDatabaseHas('bot_funds', ['match_id' => $id, 'balance' => 1000, 'held' => 0, 'closed_at' => null]);
+    expect($admin->refresh()->vietcoin_balance)->toBe(297500);
+    $this->assertDatabaseHas('bot_funds', ['match_id' => $id, 'balance' => 3000, 'held' => 0, 'closed_at' => null]);
     foreach ([1, 2] as $retry) {
         $this->postJson(route('vietcoin.exit-solo'), ['id' => $id])->assertNoContent();
     }
-    expect($admin->refresh()->vietcoin_balance)->toBe(100500)
+    expect($admin->refresh()->vietcoin_balance)->toBe(300500)
         ->and($player->refresh()->vietcoin_balance)->toBe(9500)
         ->and(VietcoinWager::findOrFail($id)->winner_id)->toBeNull()
         ->and((int) VietcoinEntry::sum('delta'))->toBe(0);
@@ -48,7 +48,7 @@ test('each duel escrows both stakes and retains the bot win until exit and then 
 })->with(['chess', 'pool', 'xiangqi']);
 
 test('all four games reserve against one admin balance and show each active bot exactly once', function () {
-    $admin = User::factory()->create(['is_admin' => true, 'vietcoin_balance' => 100000]);
+    $admin = User::factory()->create(['is_admin' => true, 'vietcoin_balance' => 200000]);
     $player = User::factory()->create();
     $this->actingAs($player);
     $expected = [];
@@ -64,14 +64,14 @@ test('all four games reserve against one admin balance and show each active bot 
         $expected[$seat['botId']] = 300;
     }
     expect($expected)->toHaveCount(8)
-        ->and($admin->refresh()->vietcoin_balance)->toBe(97900)
+        ->and($admin->refresh()->vietcoin_balance)->toBe(194500)
         ->and($player->refresh()->vietcoin_balance)->toBe(9300);
     $this->assertDatabaseCount('users', 2);
     $this->assertDatabaseCount('vietcoin_accounts', 2);
     $this->actingAs($admin)->get(route('admin.index'))->assertInertia(fn (Assert $page) => $page
-        ->where('stats.reserved', 2100)->where('stats.legacyReserved', 0)->has('stats.bots', 17)
+        ->where('stats.reserved', 2100)->where('stats.legacyReserved', 0)->has('stats.bots', 25)
         ->where('stats.bots', function ($bots) use ($expected) {
-            expect($bots->pluck('id')->unique())->toHaveCount(17);
+            expect($bots->pluck('id')->unique())->toHaveCount(25);
             foreach ($bots as $bot) {
                 expect($bot['reserved'])->toBe($expected[$bot['id']] ?? 0);
             }
@@ -107,7 +107,7 @@ test('a win against a bot debits the admin and the entire draw stake is released
 });
 
 test('expired duels pay the bot once and unbacked legacy games are refunded', function () {
-    $admin = User::factory()->create(['is_admin' => true, 'vietcoin_balance' => 100000]);
+    $admin = User::factory()->create(['is_admin' => true, 'vietcoin_balance' => 300000]);
     $player = User::factory()->create();
     $this->actingAs($player)->postJson(route('games.chess.start'), ['mode' => 'computer', 'stake' => 600, 'color' => 'w'])->assertOk();
     $legacy = VietcoinWager::create(['id' => (string) Str::uuid(), 'game' => 'pool', 'status' => 'held', 'first_user_id' => $player->id, 'amount' => 125, 'expires_at' => now()->addHour()]);
@@ -115,7 +115,7 @@ test('expired duels pay the bot once and unbacked legacy games are refunded', fu
     $this->travel(25)->hours();
     app(Vietcoin::class)->reconcile();
     app(Vietcoin::class)->reconcile();
-    expect($admin->refresh()->vietcoin_balance)->toBe(100600)
+    expect($admin->refresh()->vietcoin_balance)->toBe(300600)
         ->and($player->refresh()->vietcoin_balance)->toBe(9400)
         ->and($legacy->refresh()->status)->toBe('refunded');
 });
@@ -138,26 +138,26 @@ test('missing, shared or insufficient funds cannot start a paid bot game', funct
 })->with(['chess', 'pool', 'xiangqi', 'lieng']);
 
 test('five bot reserves cannot fund another game or transfer and are released after a solo fold', function () {
-    $admin = User::factory()->create(['is_admin' => true, 'vietcoin_balance' => 30000]);
+    $admin = User::factory()->create(['is_admin' => true, 'vietcoin_balance' => 50000]);
     $user = User::factory()->create();
     $id = $this->actingAs($user)->postJson(route('games.lieng.start'), ['mode' => 'computer', 'stake' => 100])
         ->assertOk()->assertJsonPath('walletBalance', 9900)->json('game.id');
-    expect($admin->refresh()->vietcoin_balance)->toBe(28500);
+    expect($admin->refresh()->vietcoin_balance)->toBe(47500);
     $this->assertDatabaseMissing('lieng_wagers', ['user_id' => $admin->id]);
-    expect(DB::table('bot_funds')->where('match_id', $id)->where('held', 300)->count())->toBe(5);
+    expect(DB::table('bot_funds')->where('match_id', $id)->where('held', 500)->count())->toBe(5);
     $this->postJson(route('games.chess.start'), ['mode' => 'computer', 'stake' => 301, 'color' => 'w'])->assertUnprocessable();
-    $this->actingAs($admin)->get(route('admin.index'))->assertInertia(fn (Assert $page) => $page->where('stats.reserved', 1500));
+    $this->actingAs($admin)->get(route('admin.index'))->assertInertia(fn (Assert $page) => $page->where('stats.reserved', 2500));
     $this->get(route('vietcoin.index'))->assertInertia(fn (Assert $page) => $page
         ->where('entries.0.note', fn (string $note) => str_contains($note, 'lieng-')));
     $this->postJson(route('vietcoin.transfer.send'), [
-        'account' => VietcoinAccount::numberFor($user->id), 'amount' => 28501, 'requestId' => (string) Str::uuid(),
+        'account' => VietcoinAccount::numberFor($user->id), 'amount' => 47501, 'requestId' => (string) Str::uuid(),
     ])->assertUnprocessable();
     $this->actingAs($user)->get(route('games.lieng.play'))->assertOk();
     $this->get(route('games.lieng.play'))->assertOk();
     $this->get(route('vietcoin.index'))->assertInertia(fn (Assert $page) => $page
         ->where('entries.0.winner.userId', null)
         ->where('entries.0.winner.botId', fn (string $id) => isset(GameBots::ROSTERS['lieng'][$id])));
-    expect($admin->refresh()->vietcoin_balance)->toBe(30100)
+    expect($admin->refresh()->vietcoin_balance)->toBe(50100)
         ->and($user->refresh()->vietcoin_balance)->toBe(9900)
         ->and(LiengWager::where('match_id', $id)->where('status', 'held')->count())->toBe(0)
         ->and((int) VietcoinEntry::sum('delta'))->toBe(0);
@@ -174,7 +174,7 @@ test('a mixed online hand attributes each bot and refunds unused or unmatched ch
     $wallet = app(Vietcoin::class);
     $hand = Hand::deal($players, 'online', 100, 0, walletBetting: true);
     DB::transaction(fn () => $wallet->holdLieng($hand, [$first->id, $second->id], $room->id));
-    expect($admin->refresh()->vietcoin_balance)->toBe(98000);
+    expect($admin->refresh()->vietcoin_balance)->toBe(99000);
     $state = $hand->store();
     $state['seats'][0]['cards'] = [48, 49, 50];
     $state['seats'][1]['cards'] = [20, 22, 24];
@@ -189,7 +189,7 @@ test('a mixed online hand attributes each bot and refunds unused or unmatched ch
         $wallet->finishLieng($hand);
         $wallet->finishLieng($hand);
     });
-    expect($admin->refresh()->vietcoin_balance)->toBe(98000);
+    expect($admin->refresh()->vietcoin_balance)->toBe(99000);
     VietcoinAccountant::collectBots($hand->store()['id']);
     expect($first->refresh()->vietcoin_balance)->toBe(10650)
         ->and($second->refresh()->vietcoin_balance)->toBe(9900)
@@ -217,18 +217,18 @@ test('neither the funding admin nor a player with an unsettled stake can delete 
 })->with(['chess', 'lieng']);
 
 test('a duplicate payout key rolls back the entire settlement including the stake return', function () {
-    $admin = User::factory()->create(['is_admin' => true, 'vietcoin_balance' => 100000]);
+    $admin = User::factory()->create(['is_admin' => true, 'vietcoin_balance' => 300000]);
     $user = User::factory()->create();
     $id = $this->actingAs($user)->postJson(route('games.chess.start'), ['mode' => 'computer', 'color' => 'w', 'stake' => 500])
         ->assertOk()->json('game.id');
     $botId = VietcoinWager::findOrFail($id)->bot_id;
     VietcoinEntry::create([
         'user_id' => $admin->id, 'event_key' => "bot_profit:{$id}:{$botId}", 'kind' => 'win',
-        'game' => 'chess', 'delta' => 500, 'balance_after' => 99500,
+        'game' => 'chess', 'delta' => 500, 'balance_after' => 297500,
     ]);
     $this->travel(25)->hours();
     expect(fn () => app(Vietcoin::class)->reconcile())->toThrow(LogicException::class, 'Duplicate Vietcoin ledger entry.')
-        ->and($admin->refresh()->vietcoin_balance)->toBe(99500)
+        ->and($admin->refresh()->vietcoin_balance)->toBe(297500)
         ->and($user->refresh()->vietcoin_balance)->toBe(9500)
         ->and(VietcoinWager::findOrFail($id)->status)->toBe('held');
     $this->assertDatabaseMissing('vietcoin_entries', ['kind' => 'bot_return']);
@@ -261,7 +261,7 @@ test('a missing or depleted fund leaves the guest bonus available for a later cl
 
 test('online auto-deal waits for the bot wallet before taking the next ante', function () {
     $this->freezeTime();
-    $admin = User::factory()->create(['is_admin' => true, 'vietcoin_balance' => 29999]);
+    $admin = User::factory()->create(['is_admin' => true, 'vietcoin_balance' => 49999]);
     $player = User::factory()->create();
     $seats = [
         ['id' => $player->id, 'name' => $player->name, 'bot' => false],
@@ -289,5 +289,35 @@ test('online auto-deal waits for the bot wallet before taking the next ante', fu
     $this->postJson($sync)->assertOk()->assertJsonPath('room.paused', false)->assertJsonPath('walletBalance', 9900);
     $this->assertDatabaseCount('lieng_wagers', 1);
     $this->assertDatabaseCount('bot_funds', 1);
-    expect($admin->refresh()->vietcoin_balance)->toBe(29700);
+    expect($admin->refresh()->vietcoin_balance)->toBe(49500);
+});
+
+test('a chess bot stays for five losses, then a new opponent gets a separate fund', function () {
+    $admin = fundedSponsor();
+    $player = User::factory()->create();
+    $this->actingAs($player);
+    $settings = ['mode' => 'computer', 'stake' => 100, 'color' => 'w'];
+    $first = null;
+    foreach (range(1, 5) as $round) {
+        $game = $this->postJson(route('games.chess.start'), $settings)->assertOk()->json('game');
+        $first ??= $game['bot']['id'];
+        expect($game['bot']['id'])->toBe($first);
+        $mate = new ChessMatch($game['id'], 'computer', 'w', '7k/5Q2/6K1/8/8/8/8/8 w - - 0 1', botId: $first);
+        $this->withSession(['chess.match' => $mate->store()]);
+        $this->postJson(route('games.chess.move'), [
+            'id' => $game['id'], 'version' => 0, 'from' => 'f7', 'to' => 'g7',
+        ])->assertOk()->assertJsonPath('wager.payout', 200)->assertJsonPath('game.bot.id', $first);
+        expect(DB::table('bot_funds')->sole()->balance)->toBe(500 - 100 * $round)
+            ->and($admin->refresh()->vietcoin_balance)->toBe(Vietcoin::ADMIN_OPENING_BALANCE - 500)
+            ->and($player->refresh()->vietcoin_balance)->toBe(10000 + $round * 100);
+    }
+    $next = $this->postJson(route('games.chess.start'), $settings)->assertOk()->json('game');
+    $new = $next['bot']['id'];
+    expect($new)->not->toBe($first)
+        ->and(DB::table('bot_funds')->whereNotNull('closed_at')->sole()->bot_id)->toBe($first)
+        ->and(DB::table('bot_funds')->whereNull('closed_at')->sole()->bot_id)->toBe($new)
+        ->and(DB::table('bot_entries')->where('kind', 'bot_grant')->pluck('delta')->all())->toBe([500, 500])
+        ->and(VietcoinWager::findOrFail($next['id'])->bot_id)->toBe($new)
+        ->and(app(VietcoinAccountant::class)->audit()['findings'])->toBe([]);
+    DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
 });

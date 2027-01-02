@@ -925,7 +925,7 @@ test('new paid Liêng games default to private wallet stacks for humans and bots
     $funds = DB::table('bot_funds')->where('match_id', $reply->json('game.id'))->get();
     expect($funds)->toHaveCount($online ? 1 : 5);
     foreach ($funds as $fund) {
-        expect($fund->held)->toBe(1000)->and($fund->granted)->toBe(1000);
+        expect($fund->held)->toBe(500)->and($fund->granted)->toBe(500);
     }
 })->with([true, false]);
 

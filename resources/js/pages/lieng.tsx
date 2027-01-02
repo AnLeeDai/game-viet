@@ -14,8 +14,8 @@ import { AudioControls } from '@/components/chess/audio-controls';
 import { GraphicsControls } from '@/components/chess/graphics-controls';
 import { useGameGraphics } from '@/components/chess/graphics-preferences';
 import { FormError } from '@/components/form-error';
-import { GameResultDialog } from '@/components/game-result-dialog';
-import type { GameResult } from '@/components/game-result-dialog';
+import { GameResultPanel, useResultSound } from '@/components/game-result';
+import type { GameResult } from '@/components/game-result';
 import { LiengBetActions } from '@/components/lieng/bet-actions';
 import { LiengRoomControls } from '@/components/lieng/room-controls';
 import { LiengRoomFunding } from '@/components/lieng/room-funding';
@@ -126,10 +126,11 @@ function Rules() {
                     mà mình đủ điều kiện tranh. Bàn cân bằng giới hạn mỗi ghế ở
                     3 lần cọc, gồm cả tiền cọc. Ở bàn theo ví, mỗi người có thể
                     dùng toàn bộ số dư khả dụng. Máy chỉ được dùng vốn của mình
-                    tại bàn, do kế toán cấp trước ván. Người không đủ tiền theo
-                    vẫn được so bài cho phần cược mình đã góp. Phần góp cao hơn
-                    được chia thành quỹ phụ cho những người có góp vào phần đó.
-                    Phần cược không có ai theo sẽ được hoàn.
+                    tại bàn. Mỗi máy bắt đầu với 5 cọc. Khi không đủ 1 cọc, máy
+                    khác sẽ vào thay ở ván sau. Người không đủ tiền theo vẫn
+                    được so bài cho phần cược mình đã góp. Phần góp cao hơn được
+                    chia thành quỹ phụ cho những người có góp vào phần đó. Phần
+                    cược không có ai theo sẽ được hoàn.
                 </Text>
             </Stack>
         </Modal>
@@ -152,7 +153,6 @@ export default function Lieng(props: Props) {
     const [unavailable, setUnavailable] = useState(false);
     const [kicked, setKicked] = useState(false);
     const [dismissed, setDismissed] = useState(false);
-    const [viewedResult, setViewedResult] = useState<string>();
     const [revealedResult, setRevealedResult] = useState<string>();
     const vietcoin = usePlayVietcoin(props);
     const endSolo = useSoloExit(
@@ -238,6 +238,27 @@ export default function Lieng(props: Props) {
         )
             audio.playSound('ready');
         if (reply.game?.id && reply.game.id !== game?.id) {
+            if (game?.stake && reply.game.stake) {
+                const old = game.seats.filter((seat) => seat.bot);
+                const current = reply.game.seats.filter((seat) => seat.bot);
+                const subs = current.filter(
+                    (seat) =>
+                        !old.some((previous) => previous.botId === seat.botId),
+                );
+                const leaving = old.filter(
+                    (seat) =>
+                        !current.some((next) => next.botId === seat.botId),
+                );
+                if (subs.length && leaving.length) {
+                    toast('Thay máy đầu ván', {
+                        description:
+                            leaving.map((seat) => seat.name).join(', ') +
+                            ' nghỉ. ' +
+                            subs.map((seat) => seat.name).join(', ') +
+                            ' vào bàn.',
+                    });
+                }
+            }
             audio.playSound('deal');
             audio.playSound('deal', { delay: 0.18, pan: -0.26 });
             audio.playSound('deal', { delay: 0.35, pan: 0.26 });
@@ -515,14 +536,13 @@ export default function Lieng(props: Props) {
         return () => window.clearTimeout(timer);
     }, [resultId, showdown]);
 
-    const rotate =
-        portrait &&
-        !unavailable &&
-        room?.status !== 'closed' &&
-        (!result ||
-            viewedResult === resultId ||
-            setup ||
-            (!room && nextSeconds === 0));
+    useResultSound(
+        revealedResult === resultId && !unavailable ? result : null,
+        (outcome) => {
+            if (outcome !== 'draw') audio.playSound(outcome);
+        },
+    );
+    const rotate = portrait && !unavailable && room?.status !== 'closed';
     const compact = screen !== 'desktop' && Boolean(game) && !unavailable;
     const waiting = room?.status === 'waiting' || room?.status === 'ready';
     const funding = room?.funding;
@@ -545,7 +565,7 @@ export default function Lieng(props: Props) {
                       : error
                         ? 'Kiểm tra'
                         : undefined;
-    const resultVisible = !!result && viewedResult !== result.id;
+    const resultVisible = !!result;
     const tools = (
         <MatchTools roomsHref={roomsIndex.url()} online={Boolean(room)}>
             {phom ? <PhomRules /> : <Rules />}
@@ -745,6 +765,55 @@ export default function Lieng(props: Props) {
                                 {sidebar}
                             </GameMenu>
                         )}
+                        {game && result && !unavailable && (
+                            <GameResultPanel
+                                result={result}
+                                guestReward={vietcoin.guestReward}
+                                net={
+                                    game.stake > 0
+                                        ? game.result?.net
+                                        : undefined
+                                }
+                                onExit={leave}
+                                disabled={Boolean(busy)}
+                                exiting={busy === 'leave'}
+                                actions={
+                                    !room && (
+                                        <Button
+                                            size="sm"
+                                            icon={Coins}
+                                            disabled={Boolean(busy)}
+                                            onClick={openStake}
+                                        >
+                                            Đổi cọc
+                                        </Button>
+                                    )
+                                }
+                            >
+                                <FormError message={error} />
+                                {!phom && returned > 0 && (
+                                    <p>
+                                        Hoàn{' '}
+                                        {game.stake
+                                            ? coinAmount(returned)
+                                            : returned + ' điểm'}{' '}
+                                        chưa có người theo.
+                                    </p>
+                                )}
+                                {phom && !!game.phom?.payments.length && (
+                                    <details key={game.id}>
+                                        <summary>Chi tiết từng khoản</summary>
+                                        <PhomPayments game={game} />
+                                    </details>
+                                )}
+                                {!!funding?.missing && (
+                                    <p>
+                                        Thiếu {coinAmount(funding.missing)}. Mở
+                                        mục Vay tiền để chơi tiếp.
+                                    </p>
+                                )}
+                            </GameResultPanel>
+                        )}
                         {phom ? (
                             <PhomTable
                                 key={game?.id}
@@ -778,7 +847,7 @@ export default function Lieng(props: Props) {
                                     nextSeconds={nextSeconds}
                                     unavailable={unavailable}
                                 />
-                                {game && (
+                                {game && !result && (
                                     <LiengBetActions
                                         key={`${game.id}:${game.version}:${game.actions['all-in']}`}
                                         game={game}
@@ -835,72 +904,6 @@ export default function Lieng(props: Props) {
                         onLeave={leave}
                     />
                 )}
-                <GameResultDialog
-                    onDismiss={() => setViewedResult(resultId)}
-                    onExit={leave}
-                    exitDisabled={Boolean(busy)}
-                    exiting={busy === 'leave'}
-                    result={
-                        !rotate &&
-                        !setup &&
-                        !unavailable &&
-                        revealedResult === resultId
-                            ? result
-                            : null
-                    }
-                    wager={phom ? null : vietcoin.wager}
-                    guestReward={
-                        result?.outcome === 'win' ? vietcoin.guestReward : null
-                    }
-                    onSound={(outcome) => {
-                        if (outcome !== 'draw') audio.playSound(outcome);
-                    }}
-                >
-                    <Stack gap="sm">
-                        <FormError message={error} />
-                        {game?.result && game.stake > 0 && (
-                            <Text weight="bold">
-                                Kết quả ván này {game.result.net > 0 ? '+' : ''}
-                                {coinAmount(game.result.net)}
-                            </Text>
-                        )}
-                        {phom && game && <PhomPayments game={game} />}
-                        {!phom && returned > 0 && game && (
-                            <Text size="sm">
-                                Đã hoàn{' '}
-                                {game.stake > 0
-                                    ? coinAmount(returned)
-                                    : `${returned} điểm`}{' '}
-                                phần cược không có ai theo.
-                            </Text>
-                        )}
-                        {room && room.funding.missing > 0 && (
-                            <Text size="sm" role="alert">
-                                Bạn còn thiếu {coinAmount(room.funding.missing)}{' '}
-                                cho ván tiếp theo. Chọn Xem bàn để mở mục vay
-                                tiền.
-                            </Text>
-                        )}
-                        {nextSeconds !== undefined && game && (
-                            <Text size="sm" role="timer">
-                                {nextSeconds > 0
-                                    ? `Ván mới sau ${nextSeconds} giây`
-                                    : 'Đang chờ chia bài'}{' '}
-                                · Cọc {coinAmount(room?.stake ?? game.stake)}
-                            </Text>
-                        )}
-                        {!room && (
-                            <Button
-                                icon={Coins}
-                                variant="outline"
-                                disabled={Boolean(busy)}
-                                onClick={openStake}
-                            >
-                                Đổi mức cọc
-                            </Button>
-                        )}
-                    </Stack>
-                </GameResultDialog>
                 <Modal
                     title={'Bạn đã rời phòng ' + name}
                     description="Chủ phòng đã mời bạn rời bàn trước ván tiếp theo."

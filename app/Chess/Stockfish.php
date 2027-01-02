@@ -15,9 +15,11 @@ final class Stockfish
     public function choose(ChessMatch $match): ?string
     {
         $native = Config::string('chess.engine_binary');
-        $opening = $match->inStandardOpening();
+        $last = $match->store()['lastMove'];
+        $opening = $match->inStandardOpening() && ($last['captured'] ?? null) === null
+            && ! str_contains($last['san'] ?? '', '+');
         // On a losing run spend the same time searching one principal variation more deeply.
-        $lines = $opening && BotPerformance::focus(GameBots::opponent('chess', $match->id)['id']) < 0.25
+        $lines = $opening && BotPerformance::focus(GameBots::opponent('chess', $match->id, $match->botId)['id']) < 0.25
             ? BoardEngine::OPENING_LINES : 1;
         if ($native === '' && BoardEngine::enabled()) {
             $output = BoardEngine::search('chess', $match->uciPosition(), $lines);

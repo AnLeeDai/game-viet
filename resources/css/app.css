@@ -84,3 +84,14 @@ a:focus-visible {
     outline-offset: 2px;
     box-shadow: none;
 }
+
+/* Keep focused text fields at the native mobile reading size, including in dialogs. */
+@media (any-pointer: coarse) {
+    :is(input, textarea, select, [contenteditable='true']):not(
+        [type='checkbox'],
+        [type='radio'],
+        [type='range']
+    ) {
+        font-size: max(16px, 1rem) !important;
+    }
+}

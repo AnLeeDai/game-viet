@@ -2,7 +2,7 @@ import { GameMenu } from '@/components/arcade/game-menu';
 import { Link } from '@inertiajs/react';
 import { ArrowLeftRight, LogIn, UsersRound } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { Button, Modal, Stack, Text } from '@/components';
+import { Button, Modal, Stack, Text, toast } from '@/components';
 import {
     MatchTools,
     MatchSetup,
@@ -35,8 +35,8 @@ import type {
 import { colorNames } from '@/components/chess/types';
 import { useChessSound } from '@/components/chess/use-chess-sound';
 import { FormError } from '@/components/form-error';
-import { GameResultDialog } from '@/components/game-result-dialog';
-import type { GameResult } from '@/components/game-result-dialog';
+import { GameResultPanel, useResultSound } from '@/components/game-result';
+import type { GameResult } from '@/components/game-result';
 import { usePlayVietcoin, VietcoinMatchNotice } from '@/components/vietcoin';
 import type { VietcoinPlayProps } from '@/components/vietcoin';
 import { XiangqiBoard } from '@/components/xiangqi/board';
@@ -98,7 +98,6 @@ function ChessMatch({
     const [dismissedTimeout, setDismissedTimeout] = useState(false);
     const [connectionLost, setConnectionLost] = useState(false);
     const [sessionExpired, setSessionExpired] = useState(false);
-    const [viewedResult, setViewedResult] = useState<string>();
     const [setupOpen, setSetupOpen] = useState(vietcoin.awaitingStart);
     const activeStake =
         vietcoin.wager?.status === 'held' ? vietcoin.wager.stake : 0;
@@ -238,6 +237,16 @@ function ChessMatch({
                     );
                 }
             }
+        }
+        if (
+            next.id !== game.id &&
+            vietcoin.wager &&
+            result.wager &&
+            game.bot &&
+            next.bot &&
+            game.bot.id !== next.bot.id
+        ) {
+            toast(game.bot.name + ' nghỉ. ' + next.bot.name + ' vào bàn.');
         }
         setGame(next);
         vietcoin.update(result);
@@ -495,6 +504,7 @@ function ChessMatch({
               }
             : null;
 
+    useResultSound(result, (outcome) => playSound(outcome, { delay: 0.16 }));
     const replay =
         result && !setupOpen ? (
             <ReplayControls
@@ -506,7 +516,6 @@ function ChessMatch({
                 onPlay={() => {
                     if (vietcoin.wager?.stake) {
                         setError(undefined);
-                        setViewedResult(game.id);
                         setSetupOpen(true);
                     } else {
                         void request('start', {
@@ -543,13 +552,9 @@ function ChessMatch({
                         }
                         busy={pending !== null || exiting}
                         onBack={leaveRoom}
-                        key={[
-                            game.id,
-                            room?.status,
-                            !!result,
-                            viewedResult,
-                            invited,
-                        ].join(':')}
+                        key={[game.id, room?.status, !!result, invited].join(
+                            ':',
+                        )}
                         openOnEntry={waiting}
                         prompt={
                             waiting
@@ -682,17 +687,28 @@ function ChessMatch({
                     </div>
                     <div className="chess-sidebar">
                         <div className="chess-match-status">
-                            <MatchStatus
-                                variant={variant}
-                                game={game}
-                                awaitingStart={vietcoin.awaitingStart}
-                                pending={
-                                    pending === 'move' || pending === 'start'
-                                }
-                                roomStatus={room?.status}
-                                connectionLost={connectionLost}
-                            />
-                            {viewedResult === game.id && replay}
+                            {result ? (
+                                <GameResultPanel
+                                    result={result}
+                                    wager={vietcoin.wager}
+                                    guestReward={vietcoin.guestReward}
+                                    onExit={leaveRoom}
+                                    exiting={exiting}
+                                    actions={replay}
+                                />
+                            ) : (
+                                <MatchStatus
+                                    variant={variant}
+                                    game={game}
+                                    awaitingStart={vietcoin.awaitingStart}
+                                    pending={
+                                        pending === 'move' ||
+                                        pending === 'start'
+                                    }
+                                    roomStatus={room?.status}
+                                    connectionLost={connectionLost}
+                                />
+                            )}
                             {frame.lastMove && (
                                 <div className="chess-last-move">
                                     <span>Nước vừa đi</span>
@@ -745,23 +761,7 @@ function ChessMatch({
                     onStart={(settings) => void request('start', settings)}
                 />
             )}
-            <GameResultDialog
-                onDismiss={() => setViewedResult(game.id)}
-                result={viewedResult === game.id ? null : result}
-                replay={
-                    replay && (
-                        <>
-                            <FormError message={error} />
-                            {replay}
-                        </>
-                    )
-                }
-                onExit={leaveRoom}
-                exiting={exiting}
-                wager={vietcoin.wager}
-                guestReward={vietcoin.guestReward}
-                onSound={(outcome) => playSound(outcome, { delay: 0.16 })}
-            />
+
             <PromotionPicker
                 choices={promotions}
                 color={game.turn}

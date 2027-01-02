@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Arcade\Vietcoin;
+use App\Arcade\VietcoinAccountant;
 use App\Pool\PoolComputer;
 use App\Pool\PoolMatch;
 use Illuminate\Http\JsonResponse;
@@ -52,9 +53,13 @@ class PoolController extends Controller
             'color' => ['required', Rule::in(['w', 'b'])],
             'stake' => Vietcoin::stakeRules(),
         ]);
-        $match = new PoolMatch((string) Str::uuid(), $data['mode'], $data['color']);
+        $previous = $this->current($request);
+        $stake = $data['stake'] ?? 0;
+        $id = (string) Str::uuid();
+        $botId = VietcoinAccountant::duelSeat('pool', $id, $stake, $previous?->id, $previous?->botId);
+        $match = new PoolMatch($id, $data['mode'], $data['color'], botId: $botId);
 
-        $this->wallet->startSolo($request, 'pool', $match->id, $this->current($request)?->id, $data['mode'], $data['stake'] ?? 0);
+        $this->wallet->startSolo($request, 'pool', $match->id, $previous?->id, $data['mode'], $stake, $botId);
         $request->session()->forget('pool.preview');
 
         return $this->save($request, $match, 0);

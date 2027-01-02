@@ -302,7 +302,7 @@ final class LiengRoomController extends Controller
             }
             $settings = $room->settings();
             if ($data['count'] < $settings['bots'] && $room->hand !== null) {
-                VietcoinAccountant::collectBots($room->hand['id'], array_column(GameBots::liengSeats($data['count'], $this->game()), 'botId'));
+                VietcoinAccountant::collectBots($room->hand['id'], array_column(GameBots::liengSeats($data['count'], $this->game(), array_column($room->hand['seats'], 'botId')), 'botId'));
             }
             $settings['bots'] = $data['count'];
             $room->table_settings = $settings;
@@ -559,7 +559,7 @@ final class LiengRoomController extends Controller
                 'waitingUntil' => $room->waiting_until?->getTimestamp(),
                 'serverTime' => now()->getTimestampMs(),
                 'bots' => $settings['bots'], 'running' => $settings['running'], 'paused' => $settings['paused'],
-                'botSeats' => GameBots::liengSeats($settings['bots'], $this->game()),
+                'botSeats' => GameBots::liengSeats($settings['bots'], $this->game(), array_column($room->hand['seats'] ?? [], 'botId')),
                 'dealAfter' => $settings['dealAfter'] > 0 ? $settings['dealAfter'] : null,
                 'nextAt' => ! $room->awaitingResume() && $settings['running'] && ! $settings['paused'] && $proposal === null && $shortages === []
                     && $room->occupied() >= 2 && $nextAt !== null ? max($nextAt, $settings['dealAfter']) : null,

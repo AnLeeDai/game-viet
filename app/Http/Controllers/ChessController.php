@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Arcade\Vietcoin;
+use App\Arcade\VietcoinAccountant;
 use App\Chess\ChessComputer;
 use App\Chess\ChessMatch;
 use Illuminate\Http\JsonResponse;
@@ -54,9 +55,13 @@ class ChessController extends Controller
             'color' => ['required', Rule::in(['w', 'b'])],
             'stake' => Vietcoin::stakeRules(),
         ]);
-        $match = new ChessMatch((string) Str::uuid(), $settings['mode'], $settings['color']);
+        $previous = $this->current($request);
+        $stake = $settings['stake'] ?? 0;
+        $id = (string) Str::uuid();
+        $botId = VietcoinAccountant::duelSeat('chess', $id, $stake, $previous?->id, $previous?->botId);
+        $match = new ChessMatch($id, $settings['mode'], $settings['color'], botId: $botId);
         $this->computerMove($match, $computer);
-        $this->wallet->startSolo($request, 'chess', $match->id, $this->current($request)?->id, $settings['mode'], $settings['stake'] ?? 0);
+        $this->wallet->startSolo($request, 'chess', $match->id, $previous?->id, $settings['mode'], $stake, $botId);
         $request->session()->forget('chess.preview');
         $request->session()->put('chess.match', $match->store());
 

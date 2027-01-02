@@ -597,15 +597,6 @@ body:has([data-phone-table]) .ui-toast .ui-description {
     font-size: 0.72rem;
     color: var(--palette-brand-muted);
 }
-[data-phone-table] .pool-replay {
-    grid-area: 4/2;
-    max-height: 50dvh;
-    overflow: auto;
-}
-[data-phone-table] .pool-replay .ui-stack {
-    flex-wrap: wrap;
-    justify-content: center;
-}
 [data-phone-table] .pool-shot-panel {
     grid-area: 4/2;
     gap: 0;

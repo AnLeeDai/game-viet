@@ -27,8 +27,8 @@ import { useGameGraphics } from '@/components/chess/graphics-preferences';
 import type { GraphicsPreferences } from '@/components/chess/graphics-preferences';
 import type { Color, RematchAction } from '@/components/chess/types';
 import { FormError } from '@/components/form-error';
-import { GameResultDialog } from '@/components/game-result-dialog';
-import type { GameResult } from '@/components/game-result-dialog';
+import { GameResultPanel, useResultSound } from '@/components/game-result';
+import type { GameResult } from '@/components/game-result';
 import { AnimatedPoolTable } from '@/components/pool/animated-table';
 import {
     playPoolResult,
@@ -408,7 +408,9 @@ export default function Pool(props: PoolProps) {
         screen !== 'desktop' &&
         (playing || Boolean(motion) || Boolean(game.winner)) &&
         !unavailable;
-    const [viewedResult, setViewedResult] = useState<string>();
+    useResultSound(result, (outcome) => {
+        if (sound) playPoolResult(outcome);
+    });
     const replay =
         result && !setupOpen ? (
             <ReplayControls
@@ -420,7 +422,6 @@ export default function Pool(props: PoolProps) {
                 onPlay={() => {
                     if (vietcoin.wager?.stake) {
                         match.clearMessage();
-                        setViewedResult(game.id);
                         setSetupOpen(true);
                     } else {
                         void match.request('start', {
@@ -517,11 +518,7 @@ export default function Pool(props: PoolProps) {
             )}
         </aside>
     );
-    const rotate =
-        portrait &&
-        !unavailable &&
-        room?.status !== 'closed' &&
-        (!result || viewedResult === game.id || setupOpen);
+    const rotate = portrait && !unavailable && room?.status !== 'closed';
     const menu = !rotate && !setupOpen && (
         <GameMenu
             name="Bi-a 8 bóng"
@@ -532,14 +529,7 @@ export default function Pool(props: PoolProps) {
             busy={Boolean(pending || match.exiting)}
             onBack={match.leave}
             tools={header}
-            key={[
-                game.id,
-                room?.status,
-                !!result,
-                viewedResult,
-                invited,
-                !!notice,
-            ].join(':')}
+            key={[game.id, room?.status, !!result, invited, !!notice].join(':')}
             prompt={
                 notice
                     ? 'Kiểm tra'
@@ -575,42 +565,52 @@ export default function Pool(props: PoolProps) {
                     <div className="pool-main">
                         {compact && menu}
                         <Scoreboard game={game} playing={playing && !motion} />
-                        <div className="pool-status" role="status">
-                            <span
-                                className="pool-status-dot"
-                                data-playing={playing || undefined}
-                            />
-                            <div>
-                                <Text weight="bold">{status}</Text>
-                                {!motion && game.winner && game.reason && (
-                                    <Text size="sm" tone="muted">
-                                        {poolOutcomeReasons[game.reason]}
-                                    </Text>
-                                )}
-                                {!motion &&
-                                    !game.winner &&
-                                    playing &&
-                                    game.last?.foul && (
+                        {result ? (
+                            <GameResultPanel
+                                result={result}
+                                wager={vietcoin.wager}
+                                guestReward={vietcoin.guestReward}
+                                onExit={match.leave}
+                                exiting={match.exiting}
+                                actions={replay}
+                            >
+                                <FormError message={message} />
+                            </GameResultPanel>
+                        ) : (
+                            <div className="pool-status" role="status">
+                                <span
+                                    className="pool-status-dot"
+                                    data-playing={playing || undefined}
+                                />
+                                <div>
+                                    <Text weight="bold">{status}</Text>
+                                    {!motion && game.winner && game.reason && (
                                         <Text size="sm" tone="muted">
-                                            {foulNames[game.last.foul]} Đối thủ
-                                            được đặt lại bi cái.
+                                            {poolOutcomeReasons[game.reason]}
                                         </Text>
                                     )}
-                                {!motion && playing && !game.last && (
-                                    <Text
-                                        size="sm"
-                                        tone="muted"
-                                        className="pool-break-hint"
-                                    >
-                                        {compact && game.canShoot
-                                            ? 'Kéo ngược rồi thả để phá bi.'
-                                            : 'Phá bi để bắt đầu ván.'}
-                                    </Text>
-                                )}
+                                    {!motion &&
+                                        !game.winner &&
+                                        playing &&
+                                        game.last?.foul && (
+                                            <Text size="sm" tone="muted">
+                                                {foulNames[game.last.foul]} Đối
+                                                thủ được đặt lại bi cái.
+                                            </Text>
+                                        )}
+                                    {!motion && playing && !game.last && (
+                                        <Text
+                                            size="sm"
+                                            tone="muted"
+                                            className="pool-break-hint"
+                                        >
+                                            {compact && game.canShoot
+                                                ? 'Kéo ngược rồi thả để phá bi.'
+                                                : 'Phá bi để bắt đầu ván.'}
+                                        </Text>
+                                    )}
+                                </div>
                             </div>
-                        </div>
-                        {viewedResult === game.id && replay && (
-                            <div className="pool-replay">{replay}</div>
                         )}
                         <Station
                             key={game.id}
@@ -637,25 +637,7 @@ export default function Pool(props: PoolProps) {
                     onLeave={() => void match.leave()}
                 />
             )}
-            <GameResultDialog
-                onDismiss={() => setViewedResult(game.id)}
-                result={viewedResult === game.id ? null : result}
-                replay={
-                    replay && (
-                        <>
-                            <FormError message={message} />
-                            {replay}
-                        </>
-                    )
-                }
-                onExit={match.leave}
-                exiting={match.exiting}
-                wager={vietcoin.wager}
-                guestReward={vietcoin.guestReward}
-                onSound={(outcome) => {
-                    if (sound) playPoolResult(outcome);
-                }}
-            />
+
             {!room && setupOpen && (
                 <MatchSetup
                     name="Bi-a 8 bóng"

@@ -107,7 +107,7 @@ final class Vietcoin
         }
     }
 
-    public function startSolo(Request $request, string $game, string $id, ?string $previous, string $mode, int $stake): void
+    public function startSolo(Request $request, string $game, string $id, ?string $previous, string $mode, int $stake, ?string $botId = null): void
     {
         $user = $request->user();
         if ($stake > 0 && ($user === null || $mode !== 'computer')) {
@@ -121,7 +121,7 @@ final class Vietcoin
             return;
         }
 
-        DB::transaction(function () use ($user, $game, $id, $previous, $stake) {
+        DB::transaction(function () use ($user, $game, $id, $previous, $stake, $botId) {
             if ($previous !== null) {
                 $held = $this->locked($previous);
                 if ($held !== null && $held->expires_at !== null && $held->first_user_id === $user->id) {
@@ -129,10 +129,10 @@ final class Vietcoin
                 }
             }
             if ($previous !== null) {
-                VietcoinAccountant::collectBots($previous, $stake > 0 ? [GameBots::opponent($game, $id)['id']] : []);
+                VietcoinAccountant::collectBots($previous, $stake > 0 ? [GameBots::opponent($game, $id, $botId)['id']] : [], $stake);
             }
             if ($stake > 0) {
-                $this->hold($id, $game, $stake, $user->id, null, previous: $previous);
+                $this->hold($id, $game, $stake, $user->id, null, previous: $previous, botId: $botId);
             }
         }, 3);
         if ($stake > 0) {
@@ -348,7 +348,7 @@ final class Vietcoin
         $botSeats = array_filter($state['seats'], fn (array $seat): bool => $seat['bot']);
         $bots = array_column($botSeats, 'botId');
         if ($previous !== null) {
-            VietcoinAccountant::collectBots($previous, $amount > 0 ? $bots : []);
+            VietcoinAccountant::collectBots($previous, $amount > 0 ? $bots : [], $amount);
         }
         if ($amount === 0) {
             return true;
@@ -377,7 +377,7 @@ final class Vietcoin
         if ($adminId !== null) {
             $walletTable = $hand instanceof Hand && $hand->isWalletTable();
             $stacks = VietcoinAccountant::allocate($wallets->findOrFail($adminId), $game, $id, $bots,
-                $walletTable ? $amount : intdiv($reserve, count($bots)),
+                $amount,
                 $room === null ? $ids[0] : null, $room, $previous, $walletTable);
         }
         if ($hand instanceof Hand) {
@@ -855,7 +855,7 @@ final class Vietcoin
         return User::query()->where('is_admin', true)->whereNull('blocked_at')->value('id');
     }
 
-    private function hold(string $id, string $game, int $amount, int $first, ?int $second, ?int $room = null, ?string $previous = null): void
+    private function hold(string $id, string $game, int $amount, int $first, ?int $second, ?int $room = null, ?string $previous = null, ?string $botId = null): void
     {
         $solo = $room === null;
         $other = $second ?? VietcoinAccountant::sponsor([$first]);
@@ -866,7 +866,7 @@ final class Vietcoin
                 'stake' => $solo ? 'Số dư Vietcoin không đủ mức cược này.' : 'Một trong hai người không đủ Vietcoin cho mức cược của phòng.',
             ]);
         }
-        $bot = $solo ? GameBots::opponent($game, $id)['id'] : null;
+        $bot = $solo ? GameBots::opponent($game, $id, $botId)['id'] : null;
         if ($bot !== null) {
             VietcoinAccountant::allocate($wallets->findOrFail($other), $game, $id, [$bot], $amount, $first, null, $previous);
         }

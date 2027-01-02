@@ -12,28 +12,35 @@ final class GameBots
         'chess' => ['chess-1' => 'Mã Khai Cuộc', 'chess-2' => 'Hậu Đen', 'chess-3' => 'Vua Nhập Thành'],
         'xiangqi' => ['xiangqi-1' => 'Pháo Đầu', 'xiangqi-2' => 'Bình Phong Mã', 'xiangqi-3' => 'Xe Tuần Hà'],
         'pool' => ['pool-1' => 'Cơ Thủ Băng Dài', 'pool-2' => 'Bi Số Tám', 'pool-3' => 'Tay Cơ Ép Phê'],
-        'lieng' => ['lieng-1' => 'Sáp Át', 'lieng-2' => 'Liêng Rồng', 'lieng-3' => 'Chín Nút', 'lieng-4' => 'Ba Tây', 'lieng-5' => 'Tố Cuối'],
-        'phom' => ['phom-1' => 'Cạ Đôi', 'phom-2' => 'Hạ Chốt', 'phom-3' => 'Ù Tròn'],
+        'lieng' => ['lieng-1' => 'Sáp Át', 'lieng-2' => 'Liêng Rồng', 'lieng-3' => 'Chín Nút', 'lieng-4' => 'Ba Tây', 'lieng-5' => 'Tố Cuối', 'lieng-6' => 'Tố Ngược', 'lieng-7' => 'Bảy Đỏ', 'lieng-8' => 'Át Bích', 'lieng-9' => 'Sáp Chín', 'lieng-10' => 'Liêng Thượng'],
+        'phom' => ['phom-1' => 'Cạ Đôi', 'phom-2' => 'Hạ Chốt', 'phom-3' => 'Ù Tròn', 'phom-4' => 'Gửi Khéo', 'phom-5' => 'Câu Chốt', 'phom-6' => 'Ù Khan'],
     ];
 
     /** @return Bot */
-    public static function opponent(string $game, string $matchId): array
+    public static function opponent(string $game, string $matchId, ?string $botId = null): array
     {
         // The server issues a random match UUID. Replaying a frame must not reroll the opponent.
         $roster = self::ROSTERS[$game] ?? throw new InvalidArgumentException('Unknown game.');
         $index = crc32($matchId) % count($roster);
 
-        return ['id' => array_keys($roster)[$index], 'name' => array_values($roster)[$index]];
+        $botId ??= array_keys($roster)[$index];
+
+        return ['id' => $botId, 'name' => $roster[$botId]];
     }
 
-    /** @return list<array{id: null, name: string, bot: true, botId: string}> */
-    public static function liengSeats(int $count, string $game = 'lieng'): array
+    /**
+     * @param  list<string>  $preferred
+     * @return list<array{id: null, name: string, bot: true, botId: string}>
+     */
+    public static function liengSeats(int $count, string $game = 'lieng', array $preferred = []): array
     {
-        if ($count < 0 || $count > count(self::ROSTERS[$game])) {
+        if ($count < 0 || $count > ($game === 'phom' ? 3 : 5)) {
             throw new InvalidArgumentException('Invalid number of card bots.');
         }
         $seats = [];
-        foreach (array_slice(self::ROSTERS[$game], 0, $count) as $id => $name) {
+        $order = array_unique([...$preferred, ...array_keys(self::ROSTERS[$game])]);
+        foreach (array_slice($order, 0, $count) as $id) {
+            $name = self::ROSTERS[$game][$id];
             $seats[] = ['id' => null, 'name' => $name, 'bot' => true, 'botId' => $id];
         }
 

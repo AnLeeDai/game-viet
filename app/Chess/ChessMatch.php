@@ -12,7 +12,7 @@ use PChess\Chess\Move;
  * @phpstan-type PlayedMove array{from: string, to: string, color: string, piece: string, promotion: ?string, san: string, captured: ?string, rook: ?Movement}
  * @phpstan-type Frame array{ply: int, pieces: array<string, string>, turn: string, check: ?string, lastMove: ?PlayedMove}
  * @phpstan-type StoredMatch array{
- *     id: string, mode: string, playerColor: string,
+ *     id: string, botId?: ?string, mode: string, playerColor: string,
  *     fen: string, ply: int, opening: bool, lastMove: ?PlayedMove, repetitions: array<string, int>, resigned: ?string
  * }
  * @phpstan-type LegacyMatch array{id: string, mode: string, playerColor: string, positions: non-empty-list<string>, moves: list<PlayedMove>, repetitions: array<string, int>, resigned: ?string}
@@ -41,6 +41,7 @@ class ChessMatch
         public readonly string $mode,
         public readonly string $playerColor,
         string $startingFen = Board::DEFAULT_POSITION,
+        public readonly ?string $botId = null,
     ) {
         $this->fen = $startingFen;
         $this->opening = $startingFen === Board::DEFAULT_POSITION;
@@ -50,7 +51,7 @@ class ChessMatch
     /** @param StoredMatch|LegacyMatch $state */
     public static function restore(array $state): self
     {
-        $match = new self($state['id'], $state['mode'], $state['playerColor']);
+        $match = new self($state['id'], $state['mode'], $state['playerColor'], botId: $state['botId'] ?? null);
         if (isset($state['positions'])) {
             $match->ply = count($state['moves']);
             $match->fen = $state['positions'][$match->ply];
@@ -74,7 +75,7 @@ class ChessMatch
     public function store(): array
     {
         return [
-            'id' => $this->id, 'mode' => $this->mode, 'playerColor' => $this->playerColor,
+            'id' => $this->id, 'botId' => $this->botId, 'mode' => $this->mode, 'playerColor' => $this->playerColor,
             'fen' => $this->fen, 'ply' => $this->ply, 'opening' => $this->opening, 'lastMove' => $this->lastMove,
             'repetitions' => $this->repetitions, 'resigned' => $this->resigned,
         ];
@@ -229,7 +230,7 @@ class ChessMatch
         return $this->frame($position) + [
             'id' => $this->id,
             'mode' => $this->mode,
-            'bot' => $ready && $this->mode === 'computer' ? GameBots::opponent('chess', $this->id) : null,
+            'bot' => $ready && $this->mode === 'computer' ? GameBots::opponent('chess', $this->id, $this->botId) : null,
             'playerColor' => $viewerColor ?? $this->playerColor,
             'version' => $this->version(),
             'status' => $status,

@@ -22,7 +22,7 @@ final class PoolComputer
     /** @return array{angle: float, power: float, x: float, y: float} */
     public static function choose(PoolMatch $match): array
     {
-        $focus = BotPerformance::focus(GameBots::opponent('pool', $match->id)['id']);
+        $focus = BotPerformance::focus(GameBots::opponent('pool', $match->id, $match->botId)['id']);
 
         return self::planShot($match->table(), $focus);
     }
@@ -359,16 +359,28 @@ final class PoolComputer
             $targets = array_filter($balls, static fn (array $ball): bool => $ball[0] === 8);
         }
         $quality = 0.0;
+        $visible = 0;
+        $routes = 0;
         foreach ($targets as $target) {
+            if (self::clearPath($balls, $target[0], $cue[1], $cue[2], $target[1], $target[2])) {
+                $visible++;
+            }
             foreach (PoolPhysics::POCKETS as $pocket) {
                 $pot = self::pot($balls, $cue, $target, $pocket);
                 if ($pot !== null) {
+                    $routes++;
                     $quality = max($quality, min(1.0, $pot['merit'] / 400));
                 }
             }
         }
 
-        return $quality;
+        // Prefer a safety that hides the object balls to a miss leaving
+        // a direct hit. When retaining the table, value multiple pot routes.
+        if ($routes === 0) {
+            return $visible === 0 ? 0.0 : 0.12;
+        }
+
+        return min(1.0, 0.14 + 0.78 * $quality + 0.04 * min(2, $routes - 1));
     }
 
     /**

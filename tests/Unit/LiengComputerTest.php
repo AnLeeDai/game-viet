@@ -95,3 +95,20 @@ test('six-seat value bets can leave chips behind and stay within the same limits
     }
     expect($actions)->toContain('raise', 'all-in');
 });
+
+test('a checked pot allows a selective steal while an all-in shuts down the bluff', function () {
+    $moves = ['check' => 0, 'fold' => 0, 'raise' => 1, 'all-in' => 400];
+    $weak = new Computer([0, 8, 22], $moves, 200, [['action' => 'check', 'contest' => 200]]);
+    $committed = new Computer([0, 8, 22], $moves, 200, [['action' => 'all-in', 'contest' => 200]]);
+    expect($weak->choose(new Randomizer(new Mt19937(5)))['action'])->toBe('raise')
+        ->and($weak->choose(new Randomizer(new Mt19937(0)))['action'])->toBe('check')
+        ->and($committed->choose(new Randomizer(new Mt19937(5)))['action'])->toBe('check');
+});
+
+test('a strong hand can disguise its strength but does not check away its last chance to bet', function () {
+    $moves = ['check' => 0, 'fold' => 0, 'raise' => 1, 'all-in' => 400];
+    $first = new Computer([48, 49, 50], $moves, 200, [['action' => null, 'contest' => 200]]);
+    $last = new Computer([48, 49, 50], $moves, 200, [['action' => 'check', 'contest' => 200]]);
+    expect($first->choose(new Randomizer(new Mt19937(5)))['action'])->toBe('check')
+        ->and($last->choose(new Randomizer(new Mt19937(5)))['action'])->toBeIn(['raise', 'all-in']);
+});

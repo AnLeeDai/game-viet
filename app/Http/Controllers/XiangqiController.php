@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Arcade\Vietcoin;
+use App\Arcade\VietcoinAccountant;
 use App\Xiangqi\XiangqiComputer;
 use App\Xiangqi\XiangqiMatch;
 use Illuminate\Http\JsonResponse;
@@ -53,9 +54,13 @@ class XiangqiController extends Controller
             'color' => ['required', Rule::in(['w', 'b'])],
             'stake' => Vietcoin::stakeRules(),
         ]);
-        $match = new XiangqiMatch((string) Str::uuid(), $settings['mode'], $settings['color']);
+        $previous = $this->current($request);
+        $stake = $settings['stake'] ?? 0;
+        $id = (string) Str::uuid();
+        $botId = VietcoinAccountant::duelSeat('xiangqi', $id, $stake, $previous?->id, $previous?->botId);
+        $match = new XiangqiMatch($id, $settings['mode'], $settings['color'], botId: $botId);
         $computer->takeTurn($match);
-        $this->wallet->startSolo($request, 'xiangqi', $match->id, $this->current($request)?->id, $settings['mode'], $settings['stake'] ?? 0);
+        $this->wallet->startSolo($request, 'xiangqi', $match->id, $previous?->id, $settings['mode'], $stake, $botId);
         $request->session()->forget('xiangqi.preview');
         $request->session()->put('xiangqi.match', $match->store());
 

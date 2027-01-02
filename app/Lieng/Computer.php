@@ -28,7 +28,7 @@ final readonly class Computer
     ) {}
 
     /** @return array{action: string, amount?: int} */
-    public function choose(?Randomizer $random = null, float $focus = 0.0): array
+    public function choose(?Randomizer $random = null, float $focus = 0.0, float $aggression = 0.5): array
     {
         // Independent of the real shuffle and every other seat's simulations.
         $random ??= new Randomizer(new Xoshiro256StarStar);
@@ -46,13 +46,24 @@ final readonly class Computer
 
         if (isset($this->legal['raise'], $this->legal['all-in'])) {
             $value = $equity + $variation >= max(0.38, 1.35 / $field, $cost + 0.15);
-            // Bluff selectively in small, unopened pots. Never bluff into an all-in.
-            $bluff = $field <= 3 && $call === 0 && $equity > 0.12
-                && $this->legal['all-in'] > $this->potAfterCall * 0.5
-                && ! array_intersect(['all-in', 'raise', 'call'], array_column($this->opponents, 'action'))
-                && $random->getInt(1, 100) <= round(7 * (1 - $focus));
+            $actions = array_column($this->opponents, 'action');
+            $unopened = $call === 0 && ! array_intersect(['all-in', 'raise', 'call'], $actions);
+            $checks = count(array_filter($actions, static fn ($move) => $move === 'check'));
+            // Trap only if a player still has an opportunity to bet behind us.
+            if ($unopened && $equity > 0.82 && in_array(null, $actions, true)
+                && $random->getInt(1, 100) <= 26 - 14 * $aggression) {
+                return ['action' => 'check'];
+            }
+            // Attack a checked pot more often in late position. Use the same
+            // sizing for a steal and a thin value bet to avoid a fixed tell.
+            $frequency = (5 + 10 * $aggression + 5 * $checks) * (1 - 0.4 * $focus);
+            $bluff = ! $value && $unopened && $field <= 3 && $equity > 0.09
+                && $this->legal['all-in'] > $this->potAfterCall * 0.75
+                && $random->getInt(1, 100) <= $frequency;
             if ($value || $bluff) {
-                $fraction = $bluff ? 0.38 : min(0.9, 0.2 + 0.7 * $equity - 0.1 * $focus * (1 - $equity));
+                $fraction = $bluff || $equity < 0.72
+                    ? 0.36 + 0.16 * $aggression
+                    : ($random->getInt(1, 100) <= 30 ? 0.38 : 0.68 + 0.21 * $aggression);
                 $raise = $call + (int) round($this->potAfterCall * $fraction * $random->getInt(75, 110) / 100);
                 $maximum = $this->legal['all-in'];
                 // Keep room for calls and re-raises instead of always shoving.

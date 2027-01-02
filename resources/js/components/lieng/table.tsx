@@ -1,4 +1,5 @@
 import { Bot, Coins, Timer, UserRound } from 'lucide-react';
+import { useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Text } from '@/components';
 import { sceneBackdrop } from '@/components/arcade/scene-backdrop';
@@ -67,6 +68,141 @@ function Cards({
                 <PlayingCard key={slot} card={cards?.[slot] ?? null} />
             ))}
         </div>
+    );
+}
+
+function SqueezeCard({
+    card,
+    index,
+    reveal,
+}: {
+    card: number;
+    index: number;
+    reveal: () => void;
+}) {
+    const drag = useRef<{
+        id: number;
+        x: number;
+        y: number;
+        progress: number;
+    } | null>(null);
+    const [progress, setProgress] = useState(0);
+    const reset = () => {
+        drag.current = null;
+        setProgress(0);
+    };
+    return (
+        <button
+            type="button"
+            className="lieng-peel"
+            aria-label={'Nặn lá ' + (index + 1)}
+            style={{ '--peel': progress } as CSSProperties}
+            onPointerDown={(e) => {
+                if (!e.isPrimary || e.button !== 0 || drag.current) return;
+                e.currentTarget.setPointerCapture(e.pointerId);
+                drag.current = {
+                    id: e.pointerId,
+                    x: e.clientX,
+                    y: e.clientY,
+                    progress: 0,
+                };
+            }}
+            onPointerMove={(e) => {
+                const touch = drag.current;
+                if (!touch || touch.id !== e.pointerId) return;
+                const distance = Math.max(
+                    Math.abs(touch.x - e.clientX),
+                    Math.abs(touch.y - e.clientY),
+                );
+                touch.progress = Math.min(
+                    1,
+                    distance / (e.currentTarget.offsetHeight * 0.84),
+                );
+                setProgress(touch.progress);
+            }}
+            onPointerUp={(e) => {
+                const touch = drag.current;
+                if (!touch || touch.id !== e.pointerId) return;
+                if (touch.progress < 0.08 || touch.progress >= 0.46) reveal();
+                reset();
+            }}
+            onClick={(e) => {
+                if (e.detail === 0) reveal();
+            }}
+            onLostPointerCapture={reset}
+            onPointerCancel={reset}
+            onContextMenu={(e) => e.preventDefault()}
+        >
+            <span className="lieng-peel-face" aria-hidden>
+                {progress > 0 && <PlayingCard card={card} />}
+            </span>
+            <PlayingCard card={null} />
+            <span className="lieng-curl" aria-hidden />
+        </button>
+    );
+}
+
+function MyCards({ mine, game }: { mine: Seat; game: LiengGame }) {
+    const [revealed, setRevealed] = useState<number[]>([]);
+    const open =
+        game.winner !== null ||
+        !mine.cards ||
+        revealed.length === mine.cards.length;
+    return (
+        <>
+            <div className="lieng-cards" aria-label="Bài của bạn">
+                {mine.cards?.map((card, index) =>
+                    open || revealed.includes(card) ? (
+                        <PlayingCard key={card} card={card} />
+                    ) : (
+                        <SqueezeCard
+                            key={card}
+                            card={card}
+                            index={index}
+                            reveal={() =>
+                                setRevealed((prev) =>
+                                    prev.includes(card)
+                                        ? prev
+                                        : [...prev, card],
+                                )
+                            }
+                        />
+                    ),
+                )}
+            </div>
+            <div className="lieng-hand-caption">
+                {open ? (
+                    <Text size="sm" weight="bold" role="status">
+                        Bài của bạn{mine.rank ? ' · ' + mine.rank : ''}
+                    </Text>
+                ) : (
+                    <>
+                        <span className="lieng-peel-hint">Kéo để nặn</span>
+                        <button
+                            className="lieng-show-hand"
+                            type="button"
+                            onClick={() => setRevealed(mine.cards ?? [])}
+                        >
+                            Mở hết
+                        </button>
+                    </>
+                )}
+                <span className="lieng-own-paid">
+                    Đã góp{' '}
+                    {game.stake ? coinAmount(mine.paid) : mine.paid + ' điểm'}
+                </span>
+                {mine.action && (
+                    <MoveLabel
+                        action={mine.action}
+                        revision={
+                            game.lastMove?.seat === game.viewer
+                                ? game.version
+                                : 0
+                        }
+                    />
+                )}
+            </div>
+        </>
     );
 }
 
@@ -277,30 +413,11 @@ export function LiengTable({
                                     game.winner === game.viewer || undefined
                                 }
                             >
-                                <Cards cards={mine.cards} />
-                                <div className="lieng-hand-caption">
-                                    <Text size="sm" weight="bold">
-                                        Bài của bạn
-                                        {mine.rank ? ` · ${mine.rank}` : ''}
-                                    </Text>
-                                    <span className="lieng-own-paid">
-                                        Đã góp{' '}
-                                        {game.stake
-                                            ? coinAmount(mine.paid)
-                                            : mine.paid + ' điểm'}
-                                    </span>
-                                    {mine.action && (
-                                        <MoveLabel
-                                            action={mine.action}
-                                            revision={
-                                                game.lastMove?.seat ===
-                                                game.viewer
-                                                    ? game.version
-                                                    : 0
-                                            }
-                                        />
-                                    )}
-                                </div>
+                                <MyCards
+                                    key={game.id}
+                                    mine={mine}
+                                    game={game}
+                                />
                             </div>
                         )}
                         <div className="lieng-turn-slot">

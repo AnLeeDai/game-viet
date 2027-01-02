@@ -647,3 +647,257 @@ body:has([data-phone-table])
         padding: 0.82rem;
     }
 }
+
+/* Results occupy the controls area so the final position stays visible. */
+.game-result {
+    display: grid;
+    align-content: center;
+    gap: 0.72rem;
+    min-width: 0;
+    padding: 0.85rem;
+    border-radius: var(--ui-radius-panel);
+    border: 1px solid var(--palette-line);
+    background: var(--palette-surface);
+    overflow-wrap: anywhere;
+    color: var(--palette-foreground);
+}
+.game-result-info {
+    min-width: 0;
+    font-size: 0.88rem;
+    line-height: 1.35;
+}
+.game-result-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    vertical-align: middle;
+    font-size: 1.08em;
+    font-weight: 800;
+}
+.game-result[data-outcome='win'] .game-result-title,
+.game-result-net[data-sign='1'] {
+    color: var(--palette-success);
+}
+.game-result[data-outcome='loss'] .game-result-title,
+.game-result-net[data-sign='-1'] {
+    color: var(--palette-danger);
+}
+.game-result-net {
+    display: inline-block;
+    margin-inline-start: 0.6em;
+    vertical-align: middle;
+    font-variant-numeric: tabular-nums;
+}
+.game-result p {
+    margin-top: 0.22em;
+    color: var(--palette-muted);
+}
+.game-result .vietcoin-notice {
+    margin-top: 0.45rem;
+    font-size: 0.82rem;
+    padding: 0.35rem;
+}
+.game-result summary {
+    cursor: pointer;
+    color: var(--palette-primary);
+    font-weight: 650;
+    margin-block: 0.2rem;
+}
+.game-result-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.38rem;
+}
+.game-result-actions > :first-child {
+    flex: 1 1 8rem;
+    min-width: 0;
+}
+.game-result-actions .ui-stack[data-direction='row'] {
+    flex-wrap: wrap;
+}
+.game-result-actions .ui-button {
+    min-height: 2.5rem;
+    min-width: 0;
+}
+@media (min-width: 45rem) {
+    .portal:not([data-phone-table]) .lieng-main .game-result {
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        padding: 0.55rem 0.8rem;
+    }
+    .portal:not([data-phone-table]) .lieng-main .game-result-actions {
+        flex-wrap: nowrap;
+    }
+    .portal:not([data-phone-table]) .lieng-main .game-result-actions > * {
+        flex: none;
+    }
+    .portal:not([data-phone-table]) .game-result + .phom-stage {
+        gap: 0.55rem;
+        padding-block: 0.85rem;
+    }
+    .portal:not([data-phone-table])
+        .game-result
+        + .phom-stage
+        .phom-center
+        > div {
+        display: flex;
+        align-items: center;
+    }
+    .portal:not([data-phone-table])
+        .game-result
+        + .phom-stage
+        :is(.phom-pile, .phom-pile .lieng-card) {
+        width: 2.4rem;
+        font-size: 1.2rem;
+    }
+}
+@media (min-width: 56rem) and (min-height: 33.01rem) {
+    .pool-main .game-result {
+        grid-area: 2/2/span 2;
+    }
+}
+[data-phone-table] .lieng-main:has(.game-result) {
+    grid-template-columns: minmax(0, 1fr) clamp(9.7rem, 25vw, 15rem);
+}
+[data-phone-table] .lieng-main .game-result {
+    grid-area: 2/2;
+}
+[data-phone-table] .pool-main .game-result {
+    grid-area: 3/2/span 2;
+}
+[data-phone-table] .game-result {
+    min-height: 0;
+    padding: clamp(0.28rem, 1.25dvh, 0.7rem);
+    gap: 0.35rem;
+    overflow: auto;
+    align-content: safe center;
+    overscroll-behavior: contain;
+}
+[data-phone-table] .game-result-info {
+    font-size: clamp(0.76rem, 3.5dvh, 0.95rem);
+}
+[data-phone-table] .game-result-net {
+    display: block;
+    margin: 0;
+}
+[data-phone-table] .game-result-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.3rem;
+}
+[data-phone-table] .game-result .ui-button {
+    width: 100%;
+    padding: 0.25rem 0.35rem;
+    font-size: clamp(0.78rem, 3.5dvh, 0.95rem);
+    min-height: clamp(2.25rem, 10dvh, 2.8rem);
+    height: auto;
+    white-space: normal;
+}
+[data-phone-table] .game-result .ui-stack {
+    gap: 0.25rem;
+}
+@media (max-height: 360px) {
+    [data-phone-table] .game-result-title {
+        font-size: 1em;
+    }
+    [data-phone-table] .game-result .game-result-actions {
+        gap: 0.2rem;
+    }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .game-result {
+        animation: table-outcome-in 240ms ease-out both;
+    }
+    @keyframes table-outcome-in {
+        from {
+            opacity: 0;
+            transform: translateY(0.35rem);
+        }
+        to {
+            opacity: 1;
+            transform: none;
+        }
+    }
+}
+
+.lieng-peel,
+.lieng-show-hand {
+    appearance: none;
+    font: inherit;
+    cursor: pointer;
+    color: inherit;
+    padding: 0;
+    border: 0;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+.lieng-peel {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border-radius: 0.46rem;
+    touch-action: none;
+    cursor: grab;
+    box-shadow: 0 0.2rem 0.55rem var(--palette-shadow);
+    background: var(--lieng-sheet);
+}
+.lieng-peel:active {
+    cursor: grabbing;
+}
+.lieng-peel:focus-visible,
+.lieng-show-hand:focus-visible {
+    outline: 2px solid var(--palette-wallet-card-gold);
+    outline-offset: 2px;
+}
+.lieng-hand .lieng-peel .lieng-card {
+    rotate: none !important;
+    animation: none;
+    pointer-events: none;
+}
+.lieng-peel-face {
+    position: absolute;
+    inset: 0;
+}
+.lieng-peel > .lieng-card[data-back] {
+    clip-path: polygon(
+        0 0,
+        100% 0,
+        100% calc(100% - var(--peel)*125%),
+        0 calc(100% - var(--peel)*85%)
+    );
+}
+.lieng-curl {
+    position: absolute;
+    pointer-events: none;
+    left: -12%;
+    width: 124%;
+    bottom: calc(var(--peel)*105% - 1px);
+    height: calc(8% + var(--peel)*26%);
+    transform-origin: bottom center;
+    transform: rotate(calc(-30deg * var(--peel)));
+    background: linear-gradient(
+        0deg,
+        var(--palette-muted),
+        var(--lieng-sheet) 24%,
+        var(--palette-muted) 92%
+    );
+    box-shadow: 0 -0.12rem 0.24rem var(--palette-shadow);
+}
+.lieng-show-hand {
+    padding: 0.22rem 0.6rem;
+    border-radius: 2rem;
+    background: var(--palette-wallet-card-gold);
+    color: var(--palette-lieng-ink);
+    font-weight: 800;
+    touch-action: manipulation;
+}
+.lieng-peel-hint,
+.lieng-show-hand {
+    font-size: clamp(0.72rem, 3.4cqh, 0.92rem);
+}
+@media (max-height: 360px) {
+    [data-phone-table] .lieng-peel-hint {
+        display: none;
+    }
+}

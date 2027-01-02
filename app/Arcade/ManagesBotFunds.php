@@ -2,6 +2,7 @@
 
 namespace App\Arcade;
 
+use App\Lieng\Hand;
 use App\Lieng\Loans;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +20,58 @@ use stdClass;
  */
 trait ManagesBotFunds
 {
+    public const TABLE_STAKES = 5;
+
+    /**
+     * Reserve a different identity for each seat that cannot afford the next ante.
+     * Only public seat IDs and the accountant's funds enter this decision.
+     *
+     * @param  list<string>  $preferred
+     * @return list<string>
+     */
+    public static function lineup(string $game, ?string $previous, int $stake, array $preferred): array
+    {
+        if (! $previous || ! $stake || ! $preferred) {
+            return $preferred;
+        }
+        $funds = DB::table('bot_funds')->where('match_id', $previous)->where('game', $game)
+            ->whereNull('closed_at')->get(['bot_id', 'balance', 'held'])->keyBy('bot_id');
+        $bench = array_values(array_diff(array_keys(GameBots::ROSTERS[$game]), $preferred, $funds->keys()->all()));
+        shuffle($bench);
+        foreach ($preferred as $i => $id) {
+            $fund = $funds->get($id);
+            if ($fund && $fund->balance + $fund->held < $stake) {
+                $preferred[$i] = array_pop($bench) ?? throw new LogicException('Missing substitute bot.');
+            }
+        }
+
+        return $preferred;
+    }
+
+    /**
+     * @param  list<string>  $priorSeats
+     * @return list<array{id: null, name: string, bot: true, botId: string}>
+     */
+    public static function cardSeats(int $count, string $game, int $stake, ?string $previous, array $priorSeats): array
+    {
+        $seats = GameBots::liengSeats($count, $game, $priorSeats);
+        $ids = self::lineup($game, $previous, $stake, array_column($seats, 'botId'));
+
+        return GameBots::liengSeats($count, $game, $ids);
+    }
+
+    public static function duelSeat(string $game, string $match, int $stake, ?string $previous, ?string $incumbent): ?string
+    {
+        if ($stake <= 0) {
+            return null;
+        }
+        if ($previous === null || $incumbent === null) {
+            return GameBots::opponent($game, $match)['id'];
+        }
+
+        return self::lineup($game, $previous, $stake, [$incumbent])[0];
+    }
+
     public static function rate(string $level): int
     {
         return match ($level) {
@@ -94,9 +147,7 @@ trait ManagesBotFunds
         $profiles = DB::table('bot_performances')->whereIn('bot_id', $bots)->get()->keyBy('bot_id');
         $funds = $entries = $stacks = [];
         $available = $admin->vietcoin_balance - Loans::reservedForRepayment($admin, true);
-        // Reserve each seat's minimum before sharing the spare cash for top-ups.
-        $minimum = array_sum(array_map(fn (string $id): int => max(0, $amount - ($old[$id]->balance ?? 0)), $bots));
-        $extra = max(0, $available - $minimum);
+        $initial = self::TABLE_STAKES * $amount;
         $needed = 0;
         foreach ($bots as $bot) {
             if (! isset(GameBots::ROSTERS[$game][$bot])) {
@@ -114,31 +165,27 @@ trait ManagesBotFunds
             $limit = self::limit($funding['capital'], $bps);
             $base = min((int) $fund->granted, (int) $fund->balance);
             $other = ($funding['exposure'][$bot] ?? 0) - $base;
-            if ($other + max($amount, $base) > $limit) {
-                $remaining = number_format(max(0, $limit - $other), 0, ',', '.');
-                throw ValidationException::withMessages(['stake' => GameBots::ROSTERS[$game][$bot]." chỉ còn hạn mức {$remaining} Vietcoin cho bàn này. Hãy giảm cọc hoặc chơi thử."]);
+            $grant = isset($old[$bot]) ? 0 : $initial;
+            $cash = (int) $fund->balance + $grant;
+            $headroom = $limit - $other;
+            if ($cash < $amount || max($amount, $base, $grant) > $headroom) {
+                throw ValidationException::withMessages(['stake' => GameBots::ROSTERS[$game][$bot].' không đủ hạn mức cho bàn này. Hãy giảm cọc hoặc chọn bàn khác.']);
             }
             $fund->match_id = $match;
             $fund->expires_at = null;
-            $stack = $amount;
-            if ($walletTable) {
-                // Top up between hands only. A winning seat can play more than
-                // the refill target, but cannot pledge another table's funds.
-                $stack = min($limit - $other, max($amount, (int) $fund->balance));
-                if ($fund->balance < 3 * $amount) {
-                    $topUp = min(10 * $amount - $stack, $limit - $other - $stack, intdiv($extra, count($bots) - count($funds)));
-                    $stack += $topUp;
-                    $extra -= $topUp;
-                }
-            }
-            $stacks[$bot] = $stack;
-            $grant = max(0, $stack - (int) $fund->balance);
             if ($grant > 0) {
                 $needed += $grant;
-                $fund->granted += $grant;
-                self::moveBot($fund, $entries, 'bot_grant', $grant, 0, limit: $limit, bps: $bps);
+                $fund->granted = $grant;
+                self::moveBot($fund, $entries, 'bot_grant', $grant, 0, limit: $headroom, bps: $bps);
             }
-            self::moveBot($fund, $entries, 'lock', -$stack, $stack, limit: $limit, bps: $bps);
+            // Only the playable portion is in escrow. Spare cash belongs to this table.
+            $maximum = match ($game) {
+                'lieng' => $walletTable ? $cash : Hand::BALANCED_STAKE_MULTIPLIER * $amount,
+                default => $amount,
+            };
+            $stack = min($cash, $headroom, $maximum);
+            $stacks[$bot] = $stack;
+            self::moveBot($fund, $entries, 'lock', -$stack, $stack, limit: $headroom, bps: $bps);
             $funds[] = $fund;
         }
         if ($needed > $available) {
@@ -198,10 +245,15 @@ trait ManagesBotFunds
      *
      * @param  list<string>|null  $keep
      */
-    public static function collectBots(string $match, ?array $keep = null): void
+    public static function collectBots(string $match, ?array $keep = null, ?int $stake = null): void
     {
-        DB::transaction(function () use ($match, $keep) {
-            $funds = DB::table('bot_funds')->where('match_id', $match)->whereNull('closed_at')->where(fn ($q) => $q->whereNotIn('bot_id', $keep ?? [])->orWhere('expires_at', '<=', now()))
+        DB::transaction(function () use ($match, $keep, $stake) {
+            $funds = DB::table('bot_funds')->where('match_id', $match)->whereNull('closed_at')->where(function ($q) use ($keep, $stake) {
+                $q->whereNotIn('bot_id', $keep ?? [])->orWhere('expires_at', '<=', now());
+                if ($stake !== null) {
+                    $q->orWhere('granted', '<>', self::TABLE_STAKES * $stake);
+                }
+            })
                 ->orderBy('bot_id')->lockForUpdate()->get()->all();
             if (! $funds) {
                 return;
@@ -235,8 +287,7 @@ trait ManagesBotFunds
     }
 
     /**
-     * Debit and credit the actual seats, using the table's capital before
-     * asking the accountant for a top-up. Reuse the sponsor's locked wallet.
+     * A running Phỏm hand can only spend its own prefunded table balance.
      *
      * @param  Party  $from
      * @param  Party  $to
@@ -264,14 +315,8 @@ trait ManagesBotFunds
                 $principal = min($fund->granted, $fund->held + $fund->balance);
                 $other = $funding['exposure'][$fund->bot_id] - max((int) $fund->held, (int) $principal);
                 $limit = max((int) $fund->held, self::limit($funding['capital'], $bps) - $other);
-                $available = $admin->blocked_at === null ? max(0, $admin->vietcoin_balance - Loans::reservedForRepayment($admin, true)) : 0;
-                $amount = min($amount, $limit, (int) $fund->balance + (int) $fund->held + $available);
+                $amount = min($amount, $limit, (int) $fund->balance + (int) $fund->held);
                 $lock = $amount - $fund->held;
-                $grant = max(0, $lock - $fund->balance);
-                if ($grant > 0) {
-                    $fund->granted += $grant;
-                    self::moveBot($fund, $entries, 'bot_grant', $grant, 0, limit: $limit, bps: $bps, sequence: $sequence);
-                }
                 if ($lock > 0) {
                     self::moveBot($fund, $entries, 'lock', -$lock, $lock, limit: $limit, bps: $bps, sequence: $sequence);
                 }
@@ -284,7 +329,7 @@ trait ManagesBotFunds
             self::moveBot($recipient, $entries, 'receipt', $amount, 0, $from, sequence: $sequence);
         }
         if ($entries) {
-            self::writeFunds(array_values($funds), $entries, $admin);
+            self::writeFunds(array_values($funds), $entries);
         }
 
         return $amount;

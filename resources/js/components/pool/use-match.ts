@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { toast } from '@/components';
 import type { Room } from '@/components/chess/types';
 import { usePlayVietcoin } from '@/components/vietcoin';
 import type { VietcoinPlayProps } from '@/components/vietcoin';
@@ -88,6 +89,16 @@ export function usePoolMatch(
                     if (strike) audio?.event(strike, 0);
                     audio?.stop(true);
                 }
+            }
+            if (
+                next.id !== game.id &&
+                vietcoin.wager &&
+                reply.wager &&
+                game.bot &&
+                next.bot &&
+                game.bot.id !== next.bot.id
+            ) {
+                toast(game.bot.name + ' nghỉ. ' + next.bot.name + ' vào bàn.');
             }
             setGame(next);
             vietcoin.update(reply);

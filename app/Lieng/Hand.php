@@ -18,7 +18,7 @@ final class Hand
 {
     public const MAX_SEATS = 6;
 
-    private const BALANCED_STAKE_MULTIPLIER = 3;
+    public const BALANCED_STAKE_MULTIPLIER = 3;
 
     public const TURN_SECONDS = 20;
 
@@ -87,7 +87,7 @@ final class Hand
     public function startWalletTurns(array $ids, array $stacks = []): void
     {
         foreach ($this->state['seats'] as $index => $seat) {
-            if ($seat['bot'] && $this->isWalletTable()) {
+            if ($seat['bot'] && ($stacks || $this->isWalletTable())) {
                 $stack = $stacks[$seat['botId'] ?? ''] ?? 0;
                 if ($stack < $seat['paid']) {
                     throw new \LogicException('Unfunded bot ante.');
@@ -376,7 +376,8 @@ final class Hand
     {
         $decision = $this->computer($balances, $allowRaises);
         $botId = $this->state['seats'][$this->state['turn']]['botId'] ?? null;
-        $move = $decision->choose(focus: $botId === null ? 0.0 : BotPerformance::focus($botId));
+        $style = $botId === null ? 0.5 : (crc32($botId) % 101) / 100;
+        $move = $decision->choose(focus: $botId === null ? 0.0 : BotPerformance::focus($botId), aggression: $style);
         $this->play($this->state['turn'], $move['action'], $move['amount'] ?? null, $balances);
     }
 

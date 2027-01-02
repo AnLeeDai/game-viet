@@ -30,7 +30,7 @@ Khi cài local, chạy `php artisan db:seed --class=AdminSeeder` sau migration. 
 
 ### Vốn của máy
 
-Bot kế toán cấp vốn từ ví quản trị vào quỹ riêng của từng máy tại từng bàn. Khi chơi tiếp cùng bàn, máy dùng lại số còn trong quỹ. Cờ vua, cờ tướng và bi-a giữ một lần mức cược. Liêng giữ theo chế độ của bàn. Với Phỏm, kế toán cấp 1 cọc cho mỗi máy lúc vào ván và bổ sung phần thiếu trong hạn mức khi phát sinh khoản phải trả.
+Bot kế toán cấp đúng **5 cọc** từ ví quản trị cho mỗi máy khi vào bàn có cược. Máy giữ số còn lại cùng tiền thắng qua các ván và chỉ được dùng quỹ của bàn này. Kế toán không cấp thêm giữa ván. Khi quỹ không đủ 1 cọc, kế toán thu phần dư rồi cấp quỹ riêng cho máy mới vào thay từ ván sau. Đổi mức cọc sẽ tất toán quỹ cũ trước khi cấp quỹ theo mức mới. Cờ vua, cờ tướng và bi-a giữ một lần mức cược cho mỗi ván.
 
 | Xếp loại                   | Hạn mức một máy trên tất cả các bàn |
 | -------------------------- | ----------------------------------: |
@@ -51,7 +51,7 @@ Trang quản trị và sổ giao dịch tự cập nhật khi PostgreSQL báo c�
 
 ## Bàn Liêng
 
-Bàn Liêng mới mặc định chơi **Theo ví**. Người chơi dùng số dư khả dụng. Mỗi máy dùng số tiền riêng đã được kế toán giữ cho ván đó, trong hạn mức chung của máy ở tất cả các bàn. Trước khi chia, nếu quỹ còn dưới 3 cọc, kế toán xem xét bổ sung tới 10 cọc tùy vốn khả dụng. Máy đã tích lũy nhiều hơn có thể cược vượt 10 cọc. Khi chọn **Cân bằng**, mỗi ghế góp tối đa 3 lần cọc, kể cả phần cọc ban đầu. Bàn đang chơi giữ cấu hình cũ.
+Bàn Liêng mới mặc định chơi **Theo ví**. Người chơi dùng số dư khả dụng. Mỗi máy dùng số tiền riêng đã được kế toán giữ cho ván đó, trong hạn mức chung của máy ở tất cả các bàn. Người chơi có thể kéo từng lá để nặn bài, chạm để lật hoặc chọn **Mở hết**. Cách xem bài chỉ ảnh hưởng giao diện của chính người chơi. Khi chọn **Cân bằng**, mỗi ghế góp tối đa 3 lần cọc, kể cả phần cọc ban đầu. Bàn đang chơi giữ cấu hình cũ.
 
 Khi thiếu cọc tại phòng Liêng hoặc Phỏm, vào **Menu → Vay tiền** để chọn người cho vay và nhập số Vietcoin. Chủ phòng cũng có thể đề nghị một số tiền tùy chọn. Hai bên phải đồng ý trước khi chuyển. Nếu số tiền còn thiếu thay đổi, đề nghị cũ mất hiệu lực. Sau khi giải ngân, người vay phải xác nhận sẵn sàng trước khi bàn chia tiếp. Ở Liêng, nếu toàn bộ số dư chỉ vừa đủ cọc thì người chơi sẽ tất tay khi bắt đầu ván.
 
@@ -59,7 +59,7 @@ Khi thiếu cọc tại phòng Liêng hoặc Phỏm, vào **Menu → Vay tiền*
 
 Mở `/game-online/phom` để đấu với 3 máy hoặc vào `/game-online/phom/phong` để lập bàn từ 2 đến 4 ghế. Bàn online yêu cầu đăng nhập. Mỗi người đánh 4 lượt, không tái. Máy chủ kiểm tra từng lá ăn thuộc một phỏm riêng, tự hạ và gửi bài ở lượt cuối. Khi bằng điểm, người hạ trước xếp trên. Người chơi có 25 giây cho mỗi thao tác online và 90 giây để kết nối lại.
 
-Người chơi cần đủ 1 cọc khi vào ván. Chia bài không trừ tiền. Ăn chốt chuyển ngay 1 cọc. Hạng và các khoản phạt khác tính khi ván kết thúc, trừ phần chốt đã thanh toán nếu đền ù. Mỗi khoản được ghi riêng cho hai bên, giới hạn theo số dư khả dụng và không tự tạo dư nợ. Kế toán cấp vốn ban đầu 1 cọc mỗi máy, bổ sung khi cần trong hạn mức. Bàn cọc 0 chỉ tính điểm.
+Người chơi cần đủ 1 cọc khi vào ván. Chia bài không trừ tiền. Ăn chốt chuyển ngay 1 cọc. Hạng và các khoản phạt khác tính khi ván kết thúc, trừ phần chốt đã thanh toán nếu đền ù. Mỗi khoản được ghi riêng cho hai bên, giới hạn theo số dư khả dụng và không tự tạo dư nợ. Nếu tiền đền lớn hơn quỹ máy, chỉ số tiền thực có được chuyển. Bảng kết quả hiển thị cả mức tính và số đã trả. Bàn cọc 0 chỉ tính điểm.
 
 - Hạng 2, 3, 4 trả người thắng lần lượt 1, 2, 3 cọc. Móm hoặc bỏ ván trả 4 cọc thay tiền hạng.
 - Khi ù, mỗi đối thủ trả 5 cọc thay các mức trên. Người bị ăn lá thứ tư trả thêm 1 cọc cho người ăn.

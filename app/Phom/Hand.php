@@ -219,7 +219,7 @@ final class Hand
             } elseif ($action === 'draw' && $state['stock']) {
                 $picked = array_pop($state['stock']);
             } else {
-                throw ValidationException::withMessages(['action' => 'Bốc nọc hoặc ăn lá vừa đánh để tạo phỏm hợp lệ.']);
+                throw ValidationException::withMessages(['action' => 'Bốc bài hoặc ăn lá vừa đánh để tạo phỏm hợp lệ.']);
             }
             $seat['cards'][] = $picked;
             $state['picked'] = $picked;

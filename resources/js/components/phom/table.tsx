@@ -50,7 +50,8 @@ export function PhomRules() {
                 </Text>
                 <Text size="sm" weight="bold">
                     Cần đủ 1 cọc để vào ván. Không trừ tiền khi chia bài. Mỗi
-                    khoản trả tối đa bằng số dư khả dụng, không tự vay.
+                    khoản trả tối đa bằng số dư khả dụng, không tự vay. Máy bắt
+                    đầu với 5 cọc. Hết quỹ thì máy nghỉ sau ván đó.
                 </Text>
                 <Text size="sm">
                     Hạng 2, 3, 4 trả người nhất lần lượt 1, 2, 3 cọc. Móm hoặc
@@ -169,8 +170,8 @@ export function PhomTable({
                   ? 'Đánh chốt · Tự hạ và gửi bài'
                   : 'Chọn một lá để đánh'
               : p?.canTake
-                ? 'Ăn bài hoặc bốc nọc'
-                : 'Bốc một lá từ nọc';
+                ? 'Ăn bài hoặc bốc bài'
+                : 'Bốc bài';
     return (
         <>
             <section
@@ -294,7 +295,7 @@ export function PhomTable({
                                 <button
                                     type="button"
                                     className="phom-pile"
-                                    aria-label="Bốc bài từ nọc"
+                                    aria-label="Bốc bài"
                                     disabled={busy || !p.canDraw}
                                     onClick={() => onPlay('draw')}
                                 >
@@ -439,7 +440,7 @@ export function PhomTable({
                         icon={ArrowDownToLine}
                         onClick={() => onPlay('draw')}
                     >
-                        Bốc nọc
+                        Bốc bài
                     </Button>
                     <Button
                         size="sm"

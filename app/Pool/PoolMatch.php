@@ -13,17 +13,17 @@ use App\Arcade\GameBots;
  * @phpstan-type Table array{balls: Frame, breaking: bool, ballInHand: bool, targets: list<int>, group: ?string, otherGroup: ?string}
  * @phpstan-type Motion array{version: int, interval: int, frames: list<Frame>, sounds?: list<SoundEvent>, duration?: int}
  * @phpstan-type Turn array{seat: string, pocketed: list<int>, foul: ?string}
- * @phpstan-type StoredMatch array{id: string, mode: string, level?: string, playerColor: string, turn: string, balls: Frame, groups: array{w: ?string, b: ?string}, breaking: bool, ballInHand: bool, winner: ?string, reason: ?string, version: int, last: ?Turn, motion: ?Motion}
+ * @phpstan-type StoredMatch array{id: string, botId?: ?string, mode: string, level?: string, playerColor: string, turn: string, balls: Frame, groups: array{w: ?string, b: ?string}, breaking: bool, ballInHand: bool, winner: ?string, reason: ?string, version: int, last: ?Turn, motion: ?Motion}
  */
 final class PoolMatch
 {
     /** @var StoredMatch */
     private array $state;
 
-    public function __construct(public readonly string $id, string $mode, string $playerColor)
+    public function __construct(public readonly string $id, string $mode, string $playerColor, public readonly ?string $botId = null)
     {
         $this->state = [
-            'id' => $id, 'mode' => $mode, 'playerColor' => $playerColor,
+            'id' => $id, 'botId' => $botId, 'mode' => $mode, 'playerColor' => $playerColor,
             'turn' => 'w', 'balls' => PoolPhysics::rack(), 'groups' => ['w' => null, 'b' => null],
             'breaking' => true, 'ballInHand' => false, 'winner' => null, 'reason' => null,
             'version' => 0, 'last' => null, 'motion' => null,
@@ -33,7 +33,7 @@ final class PoolMatch
     /** @param StoredMatch $state */
     public static function restore(array $state): self
     {
-        $match = new self($state['id'], $state['mode'], $state['playerColor']);
+        $match = new self($state['id'], $state['mode'], $state['playerColor'], botId: $state['botId'] ?? null);
         unset($state['level']);
         $match->state = $state;
 
@@ -102,7 +102,7 @@ final class PoolMatch
 
         return array_replace($state, [
             'playerColor' => $color,
-            'bot' => $ready && $state['mode'] === 'computer' ? GameBots::opponent('pool', $this->id) : null,
+            'bot' => $ready && $state['mode'] === 'computer' ? GameBots::opponent('pool', $this->id, $this->botId) : null,
             'status' => $this->statusAtCurrentPosition(),
             'canShoot' => $ready && $this->canShoot($color),
             'computerTurn' => $ready && $this->computerTurn(),

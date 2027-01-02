@@ -223,6 +223,12 @@ export function MatchSetup({
                                   : 'Khách chơi với mức cược 0 Vietcoin.'}
                         </Text>
                     )}
+                    {canStake && wager > 0 && wager <= limit && (
+                        <Text size="sm" tone="muted">
+                            Mỗi máy vào bàn với 5 cọc. Máy không đủ cọc sẽ được
+                            thay ở ván sau.
+                        </Text>
+                    )}
                     {canStake && phom && (
                         <Text size="sm" tone="muted">
                             Chia bài không trừ tiền. Ăn chốt trả ngay 1 cọc.

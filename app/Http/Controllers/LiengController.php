@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Arcade\GameBots;
 use App\Arcade\Vietcoin;
 use App\Arcade\VietcoinAccountant;
 use App\Lieng\Hand;
@@ -100,15 +99,16 @@ final class LiengController extends Controller
     {
         $user = $request->user();
         $dealer = $previous === null ? 0 : ($previous->store()['dealer'] + 1) % $this->capacity();
-        $players = [
-            ['id' => $user?->id, 'name' => $user->name ?? 'Bạn', 'bot' => false],
-            ...GameBots::liengSeats($this->capacity() - 1, $this->game()),
-        ];
-        $deal = function () use ($previous, $players, $stake, $dealer, $user, $balanced): Hand|PhomHand {
-            $hand = $this->phom() ? PhomHand::deal($players, 'computer', $stake, $dealer) : Hand::deal($players, 'computer', $stake, $dealer, walletBetting: true, balanced: $balanced);
+        $deal = function () use ($previous, $stake, $dealer, $user, $balanced): Hand|PhomHand {
             if ($previous !== null) {
                 $this->closeSolo($previous, $user?->id);
             }
+            $prior = $previous?->store();
+            $players = [
+                ['id' => $user?->id, 'name' => $user->name ?? 'Bạn', 'bot' => false],
+                ...VietcoinAccountant::cardSeats($this->capacity() - 1, $this->game(), $stake, $prior['id'] ?? null, array_column($prior['seats'] ?? [], 'botId')),
+            ];
+            $hand = $this->phom() ? PhomHand::deal($players, 'computer', $stake, $dealer) : Hand::deal($players, 'computer', $stake, $dealer, walletBetting: true, balanced: $balanced);
             if ($user !== null && ! $this->wallet->holdLieng($hand, [$user->id], previous: $previous?->store()['id'])) {
                 throw ValidationException::withMessages(['stake' => 'Số dư hiện không đủ mức cọc. Hãy chọn mức cọc thấp hơn.']);
             }
